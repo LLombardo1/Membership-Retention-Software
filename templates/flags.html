@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% block content %}
+<h2>At-Risk Members</h2>
+<p>Sorted by revenue at risk (highest first).</p>
+
+<table>
+    <tr>
+        <th>Member</th>
+        <th>Type</th>
+        <th>Reason</th>
+        <th>Revenue at Risk</th>
+        <th>Status</th>
+        <th></th>
+    </tr>
+    {% for f in flags %}
+    <tr>
+        <td>{{ f.name }} ({{ f.member_id }})</td>
+        <td>{{ f.flag_type }}</td>
+        <td>{{ f.reason }}</td>
+        <td>${{ "%.2f"|format(f.revenue_at_risk) }}</td>
+        <td>{{ f.status }}</td>
+        <td><a href="{{ url_for('flag_detail', flag_id=f.id) }}">View</a></td>
+    </tr>
+    {% else %}
+    <tr><td colspan="6">No flagged members right now.</td></tr>
+    {% endfor %}
+</table>
+{% endblock %}

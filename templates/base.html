@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Member Retention Advisor</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+    <div class="navbar">
+        <b>Member Retention Advisor</b>
+        {% if session.username %}
+            <a href="{{ url_for('flags') }}">Flags</a>
+            <a href="{{ url_for('members') }}">Members</a>
+            <a href="{{ url_for('import_csv') }}">Import</a>
+            {% if session.role == 'owner' %}
+                <a href="{{ url_for('escalations') }}">Escalations</a>
+                <a href="{{ url_for('summary') }}">Summary</a>
+                <a href="{{ url_for('audit') }}">Audit Log</a>
+            {% endif %}
+            <span class="right">Logged in as {{ session.username }} ({{ session.role }}) | <a href="{{ url_for('logout') }}">Log out</a></span>
+        {% endif %}
+    </div>
+
+    <div class="content">
+        {% for message in get_flashed_messages() %}
+            <p class="message">{{ message }}</p>
+        {% endfor %}
+
+        {% block content %}{% endblock %}
+    </div>
+</body>
+</html>
