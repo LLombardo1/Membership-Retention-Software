@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block title %}Log in{% endblock %}
+{% block content %}
+<section class="card narrow">
+  <h1>Log in</h1>
+  <p class="muted">Staff review flagged members. The owner also sees escalations, the outcome summary, and the audit log.</p>
+  <form method="post">
+    <label for="username">Username</label>
+    <input id="username" name="username" autocomplete="username" required autofocus>
+    <label for="password">Password</label>
+    <input id="password" name="password" type="password" autocomplete="current-password" required>
+    <button type="submit">Log in</button>
+  </form>
+  <p class="hint">Demo accounts: <code>staff</code> / <code>staff123</code> and <code>owner</code> / <code>owner123</code></p>
+</section>
+{% endblock %}

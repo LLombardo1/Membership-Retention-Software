@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block title %}Escalations{% endblock %}
+{% block content %}
+<h1>Escalated requests</h1>
+<p class="muted">Staff escalate discount and freeze requests here. Your decision sends the flag back to Contacted.</p>
+{% if flags %}
+<table>
+  <thead><tr><th>Member</th><th>Request</th><th>Why flagged</th><th class="num">Revenue at risk</th><th>Decision</th></tr></thead>
+  <tbody>
+    {% for f in flags %}
+    <tr>
+      <td><a href="{{ url_for('staff.flag_detail', flag_id=f['id']) }}"><strong>{{ f['name'] }}</strong></a><br><span class="muted">{{ f['member_id'] }} · {{ f['plan'] }}</span></td>
+      <td>{{ (f['request_type'] or '—')|capitalize }}</td>
+      <td>{{ f['explanation'] }}</td>
+      <td class="num">${{ '{:,.2f}'.format(f['revenue_at_risk']) }}</td>
+      <td>
+        <form method="post" action="{{ url_for('owner.decide', flag_id=f['id']) }}" class="actions">
+          <button name="decision" value="approve">Approve</button>
+          <button name="decision" value="decline" class="secondary">Decline</button>
+        </form>
+      </td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% else %}
+<div class="empty">No requests waiting for a decision.</div>
+{% endif %}
+{% endblock %}

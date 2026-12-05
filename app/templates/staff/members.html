@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block title %}Members{% endblock %}
+{% block content %}
+<h1>Members</h1>
+<p class="muted">{{ members|length }} members loaded. All records are synthetic.</p>
+{% if members %}
+<table>
+  <thead><tr><th>ID</th><th>Name</th><th>Joined</th><th>Plan</th><th class="num">Monthly price</th><th>Status</th></tr></thead>
+  <tbody>
+    {% for m in members %}
+    <tr>
+      <td>{{ m['id'] }}</td><td>{{ m['name'] }}</td><td>{{ m['join_date'] }}</td>
+      <td>{{ m['plan'] }}</td><td class="num">${{ '%.2f'|format(m['monthly_price']) }}</td>
+      <td>{{ m['status']|capitalize }}</td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% else %}
+<div class="empty">No members yet. Import a members CSV to get started.</div>
+{% endif %}
+{% endblock %}
