@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% block content %}
+<h2>Escalated Requests</h2>
+<p>Requests from staff that need the owner's decision.</p>
+
+<table>
+    <tr>
+        <th>Member</th>
+        <th>Request</th>
+        <th>Reason</th>
+        <th>Revenue at Risk</th>
+        <th>Decision</th>
+    </tr>
+    {% for f in flags %}
+    <tr>
+        <td>{{ f.name }} ({{ f.member_id }})</td>
+        <td>{{ f.request_type }}</td>
+        <td>{{ f.reason }}</td>
+        <td>${{ "%.2f"|format(f.revenue_at_risk) }}</td>
+        <td>
+            <form method="POST">
+                <input type="hidden" name="flag_id" value="{{ f.id }}">
+                <button name="decision" value="approve">Approve</button>
+                <button name="decision" value="decline">Decline</button>
+            </form>
+        </td>
+    </tr>
+    {% else %}
+    <tr><td colspan="5">No requests right now.</td></tr>
+    {% endfor %}
+</table>
+{% endblock %}

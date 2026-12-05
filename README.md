@@ -1,107 +1,75 @@
 # Member Retention Advisor
 
-A CEN4010 final project prototype that helps independent gyms catch **silent churn**: members who keep paying but stop showing up, weeks before they cancel. Staff get a short list of at-risk members ranked by revenue at risk, each with a plain-language reason, and the owner sees escalated requests and how follow-up is working.
+CEN4010 Final Project by Luca Lombardo.
 
-> **Status: initial UI.** The app runs end to end (login → pages → database), but the core features are still placeholders: CSV import, flag detection, flag status actions, and owner decisions. The pages show a small set of synthetic demo records so the flow can be clicked through.
+Gyms usually find out a member is leaving only when they cancel, but most members stop showing up weeks before that. This app is meant to help gym staff find members who are slowly dropping off so they can reach out before the member cancels. Staff see a list of at-risk members sorted by how much money the gym could lose, and the owner can see escalated requests (like a discount or a freeze) and a summary.
 
-## Architecture
+**Current status:** the basic website and login are done. The main features (importing CSV files, finding at-risk members, and changing a flag's status) are not built yet. The pages show some fake data so you can click through everything.
 
-A small full-stack web app with no build step and no JavaScript framework.
+## Tech used
 
-| Layer | Technology | Where |
-| --- | --- | --- |
-| Frontend | Server-rendered HTML (Jinja templates) and one CSS file | `app/templates/`, `app/static/style.css` |
-| Backend | Python 3 + Flask, split into blueprints | `app/auth.py`, `app/staff.py`, `app/owner.py` |
-| Database | SQLite through Python's built-in `sqlite3` | `app/schema.sql`, `app/db.py` |
-| Tests | pytest with Flask's test client | `tests/` |
+- **Python** and **Flask** for the backend
+- **SQLite** for the database
+- **HTML/CSS** with Flask's Jinja templates for the frontend
+- **pytest** for testing
 
-How a request flows: the browser requests a page → Flask checks the login and role (`auth.py`) → the view reads SQLite (`db.py`) → Jinja renders the HTML → every login, logout, and refused access is written to the audit log.
+## Project files
 
-The modules map to the components in the design report:
+```
+app.py            all the Flask routes, login, and database code
+schema.sql        the database tables
+templates/        HTML pages
+static/style.css  styling
+tests/            pytest tests
+```
 
-| Design component | Code |
-| --- | --- |
-| C1 Import and Validation | `staff.import_data` (upload form; validation not built yet) |
-| C2 Member Data Store | `schema.sql`, `db.py` |
-| C3–C6 Patterns, flags, explanations | tables ready in `schema.sql`; logic not built yet |
-| C7 Staff Review Workspace | `staff.py`, `templates/staff/` |
-| C8 Owner View | `owner.py`, `templates/owner/` |
-| C9 Access Control and Audit Log | `auth.py`, `audit_log` table, `/owner/audit` |
+## How to set it up
 
-### Pages
-
-| Page | URL | Who |
-| --- | --- | --- |
-| Log in | `/login` | everyone |
-| Flagged members (ranked by revenue at risk) | `/staff/flags` | staff, owner |
-| Flag detail with action buttons | `/staff/flags/<id>` | staff, owner |
-| Members | `/staff/members` | staff, owner |
-| Import weekly CSVs | `/staff/import` | staff, owner |
-| Escalated requests | `/owner/escalations` | owner |
-| Outcome summary | `/owner/summary` | owner |
-| Audit log | `/owner/audit` | owner |
-| Health check (JSON) | `/health` | everyone |
-
-## Prerequisites
-
-- Python 3.10 or newer
-- Git
-
-## Setup
+You need Python 3.10 or newer.
 
 ```bash
 git clone https://github.com/LLombardo1/Membership-Retention-Software.git
 cd Membership-Retention-Software
-python -m venv .venv
-source .venv/bin/activate        # Windows: .venv\Scripts\activate
+python -m venv venv
+source venv/bin/activate        # on Windows: venv\Scripts\activate
 pip install -r requirements.txt
 ```
 
-## Run
+## How to run it
 
 ```bash
-flask --app app run
+python app.py
 ```
 
-Open http://127.0.0.1:5000 and log in with a demo account:
+Then open http://127.0.0.1:5000 in your browser.
 
-| Role | Username | Password |
-| --- | --- | --- |
-| Front Desk Staff | `staff` | `staff123` |
-| Gym Owner | `owner` | `owner123` |
+The database (`retention.db`) gets created automatically the first time you run it. To reset it, just delete `retention.db` and run the app again.
 
-The SQLite database is created automatically at `instance/retention.sqlite` on first run, with the demo data. To start over:
+### Demo logins
 
-```bash
-flask --app app init-db          # reset with demo data
-flask --app app init-db --empty  # reset with empty tables
-```
+| Role  | Username | Password |
+|-------|----------|----------|
+| Staff | staff    | staff123 |
+| Owner | owner    | owner123 |
 
-### Configuration
+Staff can see the flags, members, and import pages. The owner can see those plus escalations, the summary, and the audit log.
 
-| Variable | Purpose | Default |
-| --- | --- | --- |
-| `SECRET_KEY` | Signs the login session cookie. Set your own value anywhere other than your own machine. | `dev-only-change-me` |
-
-## Test
+## How to run the tests
 
 ```bash
 python -m pytest
 ```
 
-The tests check that every page loads for the right role, that logins and refused access are logged, that staff cannot open owner pages, and that the flag list is ranked by revenue at risk.
-
 ## Data
 
-The prototype uses **synthetic data only**. No real member data should ever be loaded. The demo seed in `app/db.py` holds six made-up members and four flags; the synthetic data generator from the design report (a 500-member file with planted cases, a bad-row file, and a 2,000-member load file) is a later step.
+This project only uses **fake (synthetic) data**. No real gym member data is used.
 
 ## Known limitations
 
-- CSV import, flag detection, flag status changes, and owner decisions are placeholders that show a message.
-- The demo passwords are public and for local use only.
-- Data is not yet encrypted at rest.
-- The system never contacts members or changes the gym's own records, by design.
+- CSV import, flag detection, flag actions, and owner decisions are not done yet (the buttons just show a message).
+- The demo passwords are only for testing on your own computer.
+- The app never contacts members. Staff do that themselves.
 
 ## License
 
-MIT. See [LICENSE](LICENSE).
+MIT, see [LICENSE](LICENSE).

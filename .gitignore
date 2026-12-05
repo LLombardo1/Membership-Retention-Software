@@ -1,12 +1,7 @@
-# Python
 __pycache__/
-*.py[cod]
-.venv/
+*.pyc
 venv/
+.venv/
 .pytest_cache/
-
-# Local database and instance config (created on first run)
-instance/
-
-# OS files
+retention.db
 .DS_Store

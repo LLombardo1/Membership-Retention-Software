@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% block content %}
+<a href="{{ url_for('flags') }}">&lt; Back to list</a>
+<h2>{{ flag.name }}</h2>
+
+<div class="box wide">
+    <h3>Why they were flagged</h3>
+    <p>{{ flag.reason }}</p>
+
+    <h3>Member Info</h3>
+    <p>
+        Member ID: {{ flag.member_id }}<br>
+        Plan: {{ flag.plan }} (${{ "%.2f"|format(flag.monthly_price) }}/month)<br>
+        Joined: {{ flag.join_date }}<br>
+        Revenue at risk: ${{ "%.2f"|format(flag.revenue_at_risk) }}<br>
+        Status: {{ flag.status }}<br>
+        Outcome: {{ flag.outcome }}
+        {% if flag.request_type %}<br>Request: {{ flag.request_type }}{% endif %}
+    </p>
+</div>
+
+<div class="box wide">
+    <h3>Actions</h3>
+    <form method="POST">
+        <button name="action" value="confirm">Confirm</button>
+        <button name="action" value="contact">Mark Contacted</button>
+        <button name="action" value="escalate">Escalate to Owner</button>
+        <button name="action" value="dismiss">Dismiss</button>
+    </form>
+</div>
+{% endblock %}

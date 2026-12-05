@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block content %}
+<h2>Import Data</h2>
+<p>Upload the weekly CSV export from the gym system.</p>
+
+<div class="box">
+    <form method="POST" enctype="multipart/form-data">
+        <input type="file" name="file" accept=".csv">
+        <button type="submit">Upload</button>
+    </form>
+</div>
+{% endblock %}
