@@ -131,6 +131,11 @@ To refresh `docs/validation_results.md` after changing a rule, run `WRITE_VALIDA
 tests/test_flagging.py`. A normal test run writes it to a temporary folder instead.
 
 ## Testing with sample exports
+**Quick demo:** on **Upload CSVs** the owner has 4 buttons above the uploader: **ClubReady (Main build)**,
+**Test gym: Mindbody**, **Test gym: Spreadsheet** and **Bad files**. Each one clears the member data and
+imports that sample gym month by month; then click **Run report**. (Bad files' old-system visit files need
+their columns matched, so the app lists them to upload by hand.)
+
 `tests/test_files/` has 4 folders of made-up exports, one per gym. Each has a `plan_prices.csv` and one
 subfolder per month (`2026-09`, `2026-10`, ...) holding that month's exports. To test one, start with an
 empty database, upload `plan_prices.csv`, then upload each month's folder in order (every file in the month
@@ -444,8 +449,8 @@ a line to the activity log.
 
 ## Demo
 1. Run the app and log in as **owner** / owner123.
-2. Open **Upload CSVs** and upload `tests/test_files/01_clubready/plan_prices.csv` with the files in
-   `2026-08/`, click **Import files**, then do the same for `2026-09/`, `2026-10/` and `2026-11/`.
+2. Open **Upload CSVs** and click **ClubReady (Main build)** (or upload `tests/test_files/01_clubready/`
+   by hand: `plan_prices.csv` with `2026-08/`, **Import files**, then each later month).
 3. After the November import click **Run report**, choose AI on or off, and click **Run**. The
    **Flagged** number shows how many members are at risk. (To run it again later, use **Run report**
    at the top of At-Risk Members.)

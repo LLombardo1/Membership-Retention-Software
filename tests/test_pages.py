@@ -2,7 +2,7 @@ import os
 
 from streamlit.testing.v1 import AppTest
 
-from backend.database import execute
+from backend.database import execute, fetch_value
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PAGES = ["dashboard", "at_risk", "member_detail", "follow_ups", "owner_review", "upload", "gym_setup", "help"]
@@ -299,3 +299,16 @@ def test_staff_never_see_upload_or_run_report(empty_db):
     app.session_state["username"], app.session_state["role"] = "staff", "Staff"
     app.run()
     assert not [b for b in app.button if b.label == "Run report"]
+
+
+def test_demo_button_loads_a_sample_gym(empty_db):
+    """The ClubReady (Main build) button clears the data and imports every month of the sample files."""
+    execute("INSERT INTO members (member_id, name) VALUES ('OLD', 'Old Member')")
+    app = load("pages/upload.py", "owner", "Owner")
+    app.button(key="sample_01_clubready").click().run()
+    assert not app.exception and not app.error
+    assert app.status[0].label == "Done: ClubReady (Main build) loaded"
+    assert fetch_value("SELECT COUNT(*) FROM members WHERE member_id = 'OLD'") == 0  # replaced
+    assert fetch_value("SELECT COUNT(*) FROM checkins") > 10000
+    assert fetch_value("SELECT COUNT(*) FROM flags") == 0  # the report is still its own button
+    assert app.button(key="run_report")

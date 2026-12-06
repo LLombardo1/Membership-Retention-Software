@@ -51,7 +51,7 @@ def staff_help():
 
 def owner_help():
     with st.expander("1. Your weekly routine", expanded=True):
-        st.write("1. Export this week's CSV files from your gym software.")
+        st.write("1. Export this week's CSV files from your gym software (or, for a demo, click a sample gym button on **Upload CSVs**).")
         st.write("2. Drop them on **Upload CSVs** and click **Import files**. This only saves the rows.")
         st.write("3. Click **Run report**, choose AI on or off in the pop-up, and click **Run**. The app checks "
                  "every member and ranks them by risk.")
