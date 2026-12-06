@@ -128,12 +128,6 @@ RULES = {f.__name__[5:]: f for f in [rule_gone_silent, rule_declining_regular, r
 VISIT_RULES = ["declining_regular", "gone_silent", "steady_slide", "routine_break"]  # need 11 weeks of check-ins
 MINOR_RULES = ["steady_slide", "routine_break", "class_dropoff", "spending_stop", "payment_problem"]
 LABELS = {name: name.replace("_", " ").capitalize() for name in RULES}
-RULE_TABLE = [(LABELS[name], " ".join(rule.__doc__.split())) for name, rule in RULES.items()]
-SEVERITY_TABLE = [
-    ("High", "Gone silent; or declining regular plus any other signal; or a payment problem plus any visit signal"),
-    ("Medium", "Declining regular on its own; new with no routine; or 2+ of the other signals"),
-    ("Low", "Any one of the other signals on its own"),
-]
 SEVERITY_RANK = {"High": 3, "Medium": 2, "Low": 1}
 
 # The template's 2nd sentence (why check in now) and next step, by the flag's main type.

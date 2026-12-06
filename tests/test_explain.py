@@ -472,14 +472,6 @@ def test_upload_page_error_screen(empty_db, monkeypatch):
     assert (app.status[-1].label, app.status[-1].state) == ("The report stopped", "error")
 
 
-def test_gym_setup_says_if_ai_is_on(empty_db):
-    app = report_page("pages/gym_setup.py")
-    assert "AI explanations: off (no key set)" in [c.value for c in app.caption]
-    app = report_page("pages/gym_setup.py", key=FAKE_KEY)
-    assert "AI explanations: on" in [c.value for c in app.caption]
-    key_is_nowhere(app)
-
-
 # ---------- "database is locked" ----------
 
 def test_import_flag_and_explain_twice_without_a_lock(empty_db, monkeypatch):

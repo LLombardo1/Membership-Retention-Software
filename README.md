@@ -103,7 +103,7 @@ address as staff shows "Only the owner can view this page."
 | At-Risk Members | **Run report**, then every open flag in one table with filters. Click a row to open the member. |
 | Members | Search all members; one member's card, visits chart, classes, purchases, history and notes. |
 | Upload CSVs | Demo gym buttons, drop CSV files, match unknown columns, **Import files**, then **Run report** |
-| Gym Setup | Plan prices, Flagging rules, Staff accounts, Gym, Column mappings, Activity log (and Clear data) |
+| Gym Setup | Plan prices, Staff accounts, Gym, Column mappings, Activity log (and Clear data) |
 | Help | The owner's guide |
 
 | Staff | What it shows |
@@ -330,7 +330,7 @@ pop-up (the toggle starts on; it's off and greyed out when no key is set). The c
 never a saved setting, and each run is logged ("Report run (AI on) by owner"). With AI on, Gemini rewrites
 the reason for every open flag (High, then Medium, then Low) as 2 sentences of up to 30 words each. The
 suggested next step always comes from the template. With AI off, or no key, Gemini isn't called and the
-template sentences are used. **Gym Setup > Flagging rules** says whether a key is set.
+template sentences are used.
 
 **How the AI works**
 1. Rules in Python find members whose visits dropped.

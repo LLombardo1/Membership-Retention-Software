@@ -70,8 +70,7 @@ def owner_help():
                  "price from **Gym Setup > Plan prices**. Use 0 for plans that don't renew, like class packs.")
 
     with st.expander("4. Flagging rules and AI"):
-        st.write("Each member is compared with their own last 8 weeks. The rules are under "
-                 "**Gym Setup > Flagging rules** and need 11 weeks of check-ins.")
+        st.write("Each member is compared with their own last 8 weeks, so the rules need 11 weeks of check-ins.")
         st.write("With AI on, Gemini writes the 2 sentences on each card. Only numbers are sent, "
                  "never names or IDs. A checker makes sure the numbers match and nothing is promised; if it fails, "
                  "a template sentence is used. Each card says **Source: AI** or **Source: Template**.")

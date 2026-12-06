@@ -48,18 +48,36 @@ def test_every_page_renders_with_data_for_both_roles(empty_db):
 def test_dashboard_cards(empty_db):
     app = load("pages/dashboard.py", "owner", "Owner")
     assert app.title[0].value == "Dashboard"
-    assert [metric.label for metric in app.metric] == ["Open Flags", "High", "Follow-ups Due", "Revenue at Risk"]
-    assert [metric.value for metric in app.metric] == ["0", "0", "0", "$0"]
+    assert [metric.label for metric in app.metric] == ["Open Flags", "High", "Follow-ups Due",
+                                                       "Membership Revenue / Month", "Revenue at Risk / Year"]
+    assert [metric.value for metric in app.metric] == ["0", "0", "0", "$0", "$0"]
     assert any("No members yet. Upload CSVs to get started." in info.value for info in app.info)
 
     add_flagged_member()
     app = load("pages/dashboard.py", "owner", "Owner")
-    assert [metric.value for metric in app.metric] == ["1", "1", "0", "$474"]
+    assert [metric.value for metric in app.metric] == ["1", "1", "0", "$39.50", "$474"]
+    plans = app.dataframe[-1].value
+    assert list(plans["Active members"]) == [1] and list(plans["Revenue at risk / year"]) == [474]
     app = load("pages/dashboard.py", "staff", "Staff")
     assert [metric.label for metric in app.metric] == ["Follow-ups Due", "High", "Contacted This Week",
                                                        "Done This Week"]
     assert not app.selectbox  # no staff filter for staff
     assert "$" not in " ".join([m.value for m in app.metric] + [m.value for m in app.markdown])  # no money for staff
+
+
+def test_dashboard_money_by_month(empty_db):
+    execute("INSERT INTO members (member_id, name, plan, status) VALUES ('M1', 'A', 'Basic', 'active'), "
+            "('M2', 'B', 'Basic', 'inactive')")
+    execute("INSERT INTO plan_prices (plan, monthly_price) VALUES ('Basic', 29)")
+    execute("INSERT INTO purchases (member_id, item, amount, purchase_date) VALUES "
+            "('M1', 'Basic', 29, '2026-10-01'), ('M1', 'Protein Shake', 5, '2026-10-03'), "
+            "('M1', 'Basic', 29, '2026-11-01')")
+    app = load("pages/dashboard.py", "owner", "Owner")
+    assert not app.exception
+    months = app.dataframe[0].value
+    assert list(months["Month"]) == ["2026-10", "2026-11"]
+    assert list(months["Memberships"]) == [29, 29] and list(months["Other sales"]) == [5, 0]
+    assert app.metric[3].value == "$29"  # the inactive member isn't counted
 
 
 def test_staff_cant_open_owner_pages_directly(empty_db):
@@ -151,10 +169,10 @@ def test_pages_after_a_flagging_run(empty_db):
     app = load("pages/at_risk.py", "owner", "Owner")
     assert not app.exception
     assert [metric.value for metric in app.metric] == ["1", "0", "1", "0"]  # Open, High, Medium, Low
-    table = app.dataframe[0].value
-    assert list(table["Name"]) == ["Member DOWN"]
-    assert table["Visits/wk"][0] == "3 -> 0.7"
-    assert table["Revenue at Risk"][0] == 708
+    assert names(app) == ["Member DOWN"]
+    text = " ".join(m.value for m in app.markdown)
+    assert "**3 → 0.7**" in text and "a week (down)" in text
+    assert "**$708/yr**" in text and "without a visit" in text
 
     app = load("pages/follow_ups.py", "owner", "Owner")
     assert app.title[0].value == "Follow-ups"
@@ -179,19 +197,45 @@ def test_pages_after_a_flagging_run(empty_db):
     assert [b.label for b in app.button if b.label == "Re-run flagging"] == []  # gone from Gym Setup
 
 
+def names(app):
+    """The member names on the At-Risk rows, in order."""
+    return [m.value.split("**")[1] for m in app.markdown if m.value.startswith("**") and ":gray-badge[" in m.value]
+
+
+def test_at_risk_opens_a_member_and_pages(empty_db):
+    rows = ", ".join(f"('M{n}', 'Member {n:02}')" for n in range(20))
+    execute(f"INSERT INTO members (member_id, name) VALUES {rows}")
+    execute("INSERT INTO flags (member_id, flag_type, severity) VALUES "
+            + ", ".join(f"('M{n}', 'gone_silent', 'High')" for n in range(20)))
+    app = load("pages/at_risk.py", "owner", "Owner")
+    assert len(names(app)) == 15
+    [box for box in app.selectbox if box.label == "Page"][0].select(2).run()
+    assert len(names(app)) == 5
+    app.button(key="open_20").click().run()
+    assert app.session_state["member_id"] == "M19"
+
+
+def test_gym_name_heads_the_menu(empty_db):
+    from backend import queries
+
+    queries.set_setting("gym_name", "Iron Works Gym", "owner")
+    app = load("app.py", "owner", "Owner")
+    assert not app.exception
+
+
 def test_at_risk_filters(empty_db):
     execute("INSERT INTO members (member_id, name) VALUES ('M1', 'Ana Ruiz'), ('M2', 'Ben Cho'), ('M3', 'Cal Diaz')")
     execute("INSERT INTO flags (member_id, flag_type, severity, assigned_to) VALUES "
             "('M1', 'gone_silent', 'High', 'staff'), ('M2', 'declining_regular', 'Medium', NULL), "
             "('M3', 'gone_silent', 'Low', NULL)")
     app = load("pages/at_risk.py", "owner", "Owner")
-    assert list(app.dataframe[0].value["Name"]) == ["Ana Ruiz", "Ben Cho", "Cal Diaz"]
+    assert names(app) == ["Ana Ruiz", "Ben Cho", "Cal Diaz"]
     [box for box in app.selectbox if box.label == "Flag type"][0].select("Gone silent").run()
-    assert list(app.dataframe[0].value["Name"]) == ["Ana Ruiz", "Cal Diaz"]
+    assert names(app) == ["Ana Ruiz", "Cal Diaz"]
     [box for box in app.selectbox if box.label == "Assigned staff"][0].select("Not assigned").run()
-    assert list(app.dataframe[0].value["Name"]) == ["Cal Diaz"]
+    assert names(app) == ["Cal Diaz"]
     app.text_input[0].input("nobody").run()
-    assert not app.dataframe
+    assert names(app) == []
     assert any("No open flags match these filters." in info.value for info in app.info)
 
 
@@ -209,8 +253,8 @@ def test_gym_setup_gym_name_saves(empty_db):
     from backend import queries
 
     app = load("pages/gym_setup.py", "owner", "Owner")
-    assert [tab.label for tab in app.tabs] == ["Plan prices", "Flagging rules", "Staff accounts", "Gym",
-                                              "Column mappings", "Activity log"]
+    assert [tab.label for tab in app.tabs] == ["Plan prices", "Staff accounts", "Gym", "Column mappings",
+                                              "Activity log"]
     [box for box in app.text_input if box.label == "Gym name"][0].input("Iron Oak Fitness")
     [button for button in app.button if button.label == "Save"][-1].click().run()  # the Gym tab's Save
     assert not app.exception

@@ -139,6 +139,39 @@ def revenue_at_risk(member_id):
     return None if price is None else price * MONTHS_AT_RISK
 
 
+# ---------- money, for the owner's Dashboard ----------
+
+def money_by_month():
+    """Money taken each month from the purchases files: memberships (an item named like a plan) and other sales."""
+    return run_query("""
+        SELECT substr(purchase_date, 1, 7) AS month,
+               SUM(CASE WHEN is_plan THEN amount ELSE 0 END) AS memberships,
+               SUM(CASE WHEN is_plan THEN 0 ELSE amount END) AS other,
+               SUM(amount) AS total
+        FROM (SELECT purchase_date, COALESCE(amount, 0) AS amount,
+                     item IN (SELECT plan FROM plan_prices UNION SELECT plan FROM members WHERE plan IS NOT NULL)
+                         AS is_plan
+              FROM purchases WHERE purchase_date IS NOT NULL)
+        GROUP BY month ORDER BY month
+    """)
+
+
+def memberships():
+    """One row per plan: active members, monthly price, money a month, and the open flags' revenue at risk."""
+    return run_query("""
+        SELECT COALESCE(m.plan, 'No plan') AS plan, COUNT(*) AS members, p.monthly_price AS price,
+               SUM(COALESCE(m.monthly_price, p.monthly_price)) AS per_month,
+               COUNT(r.member_id) AS at_risk, SUM(r.revenue) AS revenue_at_risk
+        FROM members m
+        LEFT JOIN plan_prices p ON p.plan = m.plan
+        LEFT JOIN (SELECT member_id, MAX(revenue_at_risk) AS revenue FROM flags
+                   WHERE outcome = 'Open' AND status != 'Dismissed' GROUP BY member_id) r
+               ON r.member_id = m.member_id
+        WHERE COALESCE(lower(m.status), 'active') != 'inactive'
+        GROUP BY m.plan ORDER BY per_month IS NULL, per_month DESC, plan
+    """)
+
+
 def unpriced_plans():
     """Plans that members are on, where neither the member nor the plan has a price."""
     rows = run_query("""

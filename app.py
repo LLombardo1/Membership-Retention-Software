@@ -3,7 +3,7 @@ Logged out, the only page is the login screen. Logged in, the menu lists the pag
 
 import streamlit as st
 
-from backend import auth
+from backend import auth, queries
 from page_helpers import setup_database
 
 st.set_page_config(page_title="Member Retention Advisor", layout="wide")
@@ -33,4 +33,5 @@ else:
              st.Page("pages/help.py", title="Help")]
 # Login is hidden from the menu, but it has to be there so Log out can go back to it
 pages.append(st.Page("pages/login.py", title="Login", visibility="hidden"))
-st.navigation(pages).run()
+# The gym's name (Gym Setup) is the heading at the top of the menu
+st.navigation({queries.get_setting("gym_name") or "Member Retention Advisor": pages}).run()

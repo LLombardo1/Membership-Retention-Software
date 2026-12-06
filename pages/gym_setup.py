@@ -1,9 +1,8 @@
 import io
 
-import pandas as pd
 import streamlit as st
 
-from backend import auth, csv_reader, database, explain, flags, prices, queries
+from backend import auth, csv_reader, database, prices, queries
 from backend.csv_reader import TYPE_LABELS
 from page_helpers import empty_state, page_header, require_login, show_message
 
@@ -13,8 +12,8 @@ username = st.session_state["username"]
 page_header("Gym Setup")
 show_message()
 
-plans_tab, rules_tab, staff_tab, gym_tab, mappings_tab, log_tab = st.tabs(
-    ["Plan prices", "Flagging rules", "Staff accounts", "Gym", "Column mappings", "Activity log"])
+plans_tab, staff_tab, gym_tab, mappings_tab, log_tab = st.tabs(
+    ["Plan prices", "Staff accounts", "Gym", "Column mappings", "Activity log"])
 
 with plans_tab:
     st.caption("Revenue at risk = monthly price x 12. Use 0 for plans that don't renew, like class packs.")
@@ -49,15 +48,6 @@ with plans_tab:
             st.session_state["action_message"] = (f"Saved: {result['changed']} price(s) changed, "
                                                   f"{result['removed']} removed. Open flags were updated.")
             st.rerun()
-
-with rules_tab:
-    st.caption("Each member is compared with their own last 8 weeks. The rules are read-only.")
-    st.dataframe(pd.DataFrame(flags.RULE_TABLE, columns=["Rule", "Flags a member when"]),
-                 hide_index=True, width="stretch")
-    st.dataframe(pd.DataFrame(flags.SEVERITY_TABLE, columns=["Severity", "When"]), hide_index=True,
-                 width="stretch")
-    key, _ = explain.get_ai_settings()
-    st.caption("AI explanations: on" if key else "AI explanations: off (no key set)")
 
 with staff_tab:
     st.dataframe(auth.list_users(), hide_index=True)
