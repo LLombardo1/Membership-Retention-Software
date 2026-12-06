@@ -2,8 +2,7 @@
 
 Helps gym owners spot members likely to cancel and track staff follow-up.
 
-| [**Demo**](DEMO.md) | [**Architecture**](docs/architecture.md) |
-| --- | --- |
+[Demo](DEMO.md) · [Architecture](docs/architecture.md)
 
 ## Links
 - Live app: https://mrp-prototype.streamlit.app/
