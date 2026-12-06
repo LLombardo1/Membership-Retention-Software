@@ -100,14 +100,12 @@ def test_success_saves_and_logs_tokens(empty_db, monkeypatch):
     assert len(explain.PROMPT.splitlines()) < 10
 
 
-def test_staff_card_shows_ai_sentences(empty_db, monkeypatch):
+def test_staff_card_shows_ai_sentences(open_page, monkeypatch):
     set_key()
     fake_gemini(monkeypatch, answer())
     make_flag()
     explain.explain_open_flags("owner")
-    app = AppTest.from_file(os.path.join(ROOT, "pages/follow_ups.py"), default_timeout=30)
-    app.session_state["username"], app.session_state["role"] = "staff", "Staff"
-    app.run()
+    app = open_page("pages/follow_ups.py", "staff", "Staff")
     assert GOOD in [m.value for m in app.markdown]
     assert "Next step: Call this week | Source: AI" in [c.value for c in app.caption]
     key_is_nowhere(app)

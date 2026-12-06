@@ -1,11 +1,5 @@
-"""
-Makes the fake ClubReady-style exports in tests/test_files/01_clubready (one folder per month)
-and the answer key tests/answer_key/planted_cases.csv. Some members are made to drift away (visit less,
-skip their class, stop buying...). The answer key lists them, so a test can check how many the app finds.
-The app itself never reads the answer key: it has to find them from the data. All names and numbers are made up.
-Run with:  python tests/make_clubready.py
-The output is the same every time (random.seed(42)).
-"""
+"""Makes the fake ClubReady exports in tests/test_files/01_clubready and the answer key of who was planted to
+drift away. Run with: python tests/make_clubready.py (the output is the same every time: random.seed(42))."""
 
 import csv
 import math

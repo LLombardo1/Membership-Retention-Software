@@ -1,14 +1,9 @@
-import os
 from contextlib import closing
 
 import pytest
-from streamlit.testing.v1 import AppTest
 
 from backend import actions, auth
 from backend.database import execute, fetch_one, fetch_value, get_connection
-
-ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-
 
 def make_flag(member_id, status="New", severity="High", revenue=348, outcome="Open", assigned_to="staff"):
     execute("INSERT INTO members (member_id, name, plan) VALUES (?, encrypt(?), 'Basic Monthly')",
@@ -174,19 +169,13 @@ def test_history_notes_and_dashboard_numbers(empty_db):
     assert [(r["name"], r["status"]) for r in recent] == [("Member A", "Contacted")]  # notes aren't changes
 
 
-def load_page(username, role):
-    app = AppTest.from_file(os.path.join(ROOT, "pages/follow_ups.py"), default_timeout=30)
-    app.session_state["username"], app.session_state["role"] = username, role
-    return app.run()
-
-
-def test_staff_record_a_follow_up_on_the_card(empty_db):
+def test_staff_record_a_follow_up_on_the_card(open_page):
     make_flag("A")
     make_flag("B", "Contacted")
     make_flag("C", "Escalated")
     make_flag("D", "Dismissed")
     make_flag("E", assigned_to=None)  # not theirs: not shown
-    app = load_page("staff", "Staff")
+    app = open_page("pages/follow_ups.py", "staff", "Staff")
     assert [tab.label for tab in app.tabs] == ["To do (1)", "Contacted (1)", "Escalated (1)", "Done (1)"]
     assert not [box for box in app.selectbox if box.label == "Assigned to"]
 
@@ -198,11 +187,11 @@ def test_staff_record_a_follow_up_on_the_card(empty_db):
     assert [tab.label for tab in app.tabs][:2] == ["To do (0)", "Contacted (2)"]
 
 
-def test_owner_assigns_and_decides_on_the_page(empty_db):
+def test_owner_assigns_and_decides_on_the_page(open_page):
     auth.add_staff("sam", "password1")
     escalated = make_flag("C", "Escalated")
     open_flag = make_flag("A", assigned_to=None)
-    app = load_page("owner", "Owner")
+    app = open_page("pages/follow_ups.py", "owner", "Owner")
     assert app.selectbox(key=f"step_{escalated}").options == ["Approve", "Decline"]
 
     app.selectbox(key=f"assign_{open_flag}").select("sam").run()  # saved as soon as it's picked

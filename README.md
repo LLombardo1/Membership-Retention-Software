@@ -35,8 +35,8 @@ backend/            All the logic (no Streamlit pages)
     auth.py         Passwords (bcrypt), logging in, and encryption with DB_KEY
     queries.py      What the pages read from the database, and the activity log
     csv_reader.py   The column names understood for each kind of data, reading a CSV, saved column mappings
-    csv_import.py   Checking rows and saving them
-    prices.py       Plan prices, revenue at risk, and the data coverage report
+    csv_import.py   Checking rows and saving them, the data coverage report, and the sample gyms
+    prices.py       Plan prices and revenue at risk
     patterns.py     What is normal for each member
     flags.py        The flag rules, severity, and run_all() (the Run report button)
     explain.py      Gemini explanations, model fallback, daily cap and the checker
@@ -208,7 +208,7 @@ with a note. Dates like 05/03/2026 are read month-first (US style) unless some d
 starts with a number over 12 (like 25/11/2026), in which case the whole column is read day-first and
 the page says so.
 
-**Files that can't be read.** Empty files, header-only files, one-column files, binary files and
+**Files that can't be read.** Empty files, header-only files, one-column files, unreadable files and
 Excel files renamed to .csv are rejected with "This file couldn't be read: <reason>. How to fix: <tip>."
 Files over 50 MB or 250,000 rows are rejected too. Nothing is stored from a rejected file.
 

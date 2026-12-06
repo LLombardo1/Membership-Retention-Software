@@ -1,5 +1,3 @@
-"""The member behavior profile (backend/patterns.py), on tiny hand-built gyms."""
-
 from backend import patterns
 from backend.database import fetch_value
 from gym_builder import (DECLINING, STEADY, add_anchor, add_checkin, add_class, add_declined, add_member,

@@ -107,8 +107,9 @@ def test_class_bookings_attended_values(empty_db):
     classes = ("member_id,class,class_date,attended\n"
                "M1,Yoga,2026-11-01 09:00,Yes\n"
                "M1,Spin,2026-11-02 09:00,0\n"
-               "M1,HIIT,2026-11-03 09:00,maybe\n")
-    upload(("m.csv", MEMBERS), ("classes.csv", classes))
+               "M1,HIIT,2026-11-03 09:00,maybe\n"
+               "M1,,2026-11-04 09:00,Yes\n")
+    assert reasons(upload(("m.csv", MEMBERS), ("classes.csv", classes))) == ["Missing class name"]
     assert fetch_value("SELECT attended FROM class_bookings WHERE class_name = 'Yoga'") == 1
     assert fetch_value("SELECT attended FROM class_bookings WHERE class_name = 'Spin'") == 0
     assert fetch_value("SELECT attended FROM class_bookings WHERE class_name = 'HIIT'") is None

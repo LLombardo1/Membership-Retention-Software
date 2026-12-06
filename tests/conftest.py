@@ -1,16 +1,20 @@
+import os
 from types import SimpleNamespace
 
 import pytest
+import streamlit as st
 from cryptography.fernet import Fernet
+from streamlit.testing.v1 import AppTest
 
-from backend import auth, database
+from backend import auth, database, explain
 
-TEST_DB_KEY = Fernet.generate_key().decode()  # made fresh for every test run, never saved
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+TEST_DB_KEY = Fernet.generate_key().decode()
 
 
 @pytest.fixture
 def empty_db(tmp_path, monkeypatch):
-    """A brand-new database in a temp folder, with tables and the two login accounts."""
+    """A new database with the tables and the two logins."""
     path = tmp_path / "test.db"
     monkeypatch.setenv("RETENTION_DB", str(path))
     database.create_tables()
@@ -18,20 +22,26 @@ def empty_db(tmp_path, monkeypatch):
     return path
 
 
+@pytest.fixture
+def open_page(empty_db):
+    """open_page("pages/dashboard.py", "owner", "Owner", member="M1") runs a page as that user."""
+    def load(path, username=None, role=None, member=None, timeout=30):
+        app = AppTest.from_file(os.path.join(ROOT, path), default_timeout=timeout)
+        if username:
+            app.session_state["username"], app.session_state["role"] = username, role
+        if member:
+            app.session_state["member_id"] = member
+        return app.run()
+    return load
+
+
 @pytest.fixture(autouse=True)
 def never_call_gemini(monkeypatch):
-    """No test may reach the real Gemini API, even if a real key is in .streamlit/secrets.toml."""
-    import streamlit as st
-
-    from backend import explain
-
+    """Blocks the real Gemini API and the real keys. Returns the list of sleeps between requests."""
     def blocked(*args, **kwargs):
-        # pytest.fail can't be caught by explain's "except Exception", so the test really fails
-        pytest.fail("A test tried to send a real request to Gemini")
+        pytest.fail("A test tried to send a real request to Gemini")  # can't be caught by "except Exception"
     monkeypatch.setattr(explain.requests, "post", blocked)
-    # Tests never see the real keys: they only get a throwaway database key (tests that need an AI key add a fake one)
     monkeypatch.setattr(st, "secrets", {"DB_KEY": TEST_DB_KEY})
-    # ...and never really wait between Gemini requests: every sleep is just written down
     sleeps = []
     monkeypatch.setattr(explain, "time", SimpleNamespace(sleep=sleeps.append))
     return sleeps
