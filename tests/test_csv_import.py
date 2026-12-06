@@ -115,6 +115,19 @@ def test_class_bookings_attended_values(empty_db):
     assert fetch_value("SELECT attended FROM class_bookings WHERE class_name = 'HIIT'") is None
 
 
+def test_class_without_a_name_is_skipped(empty_db):
+    classes = "member_id,class,class_date\nM1,Yoga,2026-11-01 09:00\nM1,,2026-11-02 09:00\n"
+    result = upload(("m.csv", MEMBERS), ("classes.csv", classes))
+    assert count("class_bookings") == 1
+    assert reasons(result) == ["Missing class name"]
+
+
+def test_formula_is_not_a_price():
+    assert csv_import.parse_money("=SUM(A1:A9)") == (None, "not a number")
+    assert csv_import.parse_money("49,00 EUR") == (49.0, None)
+    assert csv_import.parse_money("$1,234.50") == (1234.5, None)
+
+
 def test_reimporting_adds_zero_rows(empty_db):
     upload(("m.csv", MEMBERS), ("c.csv", CHECKINS))
     result = upload(("m.csv", MEMBERS), ("c.csv", CHECKINS))

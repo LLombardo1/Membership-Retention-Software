@@ -6,7 +6,3 @@ __pycache__/
 *.db
 .DS_Store
 .streamlit/secrets.toml
-
-# Big generated test files, rebuilt by each folder's make_files.py
-tests/test_files/01_clubready/load_test/
-tests/test_files/05_break_the_system/giant_file.csv

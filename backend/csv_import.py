@@ -41,6 +41,7 @@ HOW_TO_FIX = {
     "Missing or unreadable check-in date": "Give these rows a real date (like 11/30/2026), then upload again.",
     "Missing or unreadable class date": "Give these rows a real date (like 11/30/2026), then upload again.",
     "Missing or unreadable purchase date": "Give these rows a real date (like 11/30/2026), then upload again.",
+    "Missing class name": "Fill in which class these rows were for, then upload again.",
     "Date is in the future": "Visits can't happen in the future. Check the dates in your gym software.",
     "Date is before 2000": "This is usually a placeholder date. Fix these rows in your gym software.",
     "Monthly price is not a number": "Write prices as numbers, like 49.00 or $49, then upload again.",
@@ -63,6 +64,7 @@ REASON_FIELDS = {
     "Missing or unreadable check-in date": ["checkin_date", "checkin_time"],
     "Missing or unreadable class date": ["class_date", "class_time"],
     "Missing or unreadable purchase date": ["purchase_date"],
+    "Missing class name": ["class_name"],
     "Date is in the future": ["checkin_date", "checkin_time", "class_date", "class_time", "purchase_date"],
     "Date is before 2000": ["checkin_date", "checkin_time", "class_date", "class_time", "purchase_date"],
     "Monthly price is not a number": ["monthly_price"],
@@ -161,6 +163,8 @@ def parse_money(value):
     text = clean(value)
     if text is None:
         return None, None
+    if re.search(r"[^\w\s$€£,.\-]", text):
+        return None, "not a number"  # a formula like =SUM(A1:A9), not a price
     text = re.sub(r"[^\d,.\-]", "", text)  # drop currency signs, letters and spaces
     if "," in text and "." in text:
         # Whichever comes last is the decimal point: 1,234.50 or 1.234,50
@@ -317,6 +321,8 @@ def read_class_bookings(df, mapping):
     for i in range(len(df)):
         if member_id_problem(ids[i], barcodes[i]):
             problems.append((i, member_id_problem(ids[i], barcodes[i])))
+        elif not clean(class_names[i]):
+            problems.append((i, "Missing class name"))
         elif not times[i]:
             problems.append((i, "Missing or unreadable class date"))
         elif date_problem(times[i]):

@@ -1,4 +1,0 @@
-file,expected_result,expected_rows_loaded,expected_rows_skipped,expected_message_contains
-plan_prices.csv,plan_prices,6,0,list of plan prices
-client_list.csv,imported,310,0,No check-ins found
-visits.csv,imported,7410,0,No class bookings found

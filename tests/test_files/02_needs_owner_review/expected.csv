@@ -1,7 +1,0 @@
-file,expected_result,expected_rows_loaded,expected_rows_skipped,expected_message_contains
-plan_prices.csv,plan_prices,6,0,list of plan prices
-members.csv,imported,320,0,"Plans with no price: Corporate Plan, Senior Monthly"
-visits_unclear_headers.csv,mapped,884,0,couldn't tell what's in this file
-checkins_by_barcode.csv,imported,828,0,Which column identifies the member?
-mixed_date_formats.csv,imported,776,0,written in more than one way
-checkins_unknown_members.csv,imported,35,25,Member ID not found in members

@@ -260,8 +260,8 @@ def prepare_file(name, file):
                      and not find_column(columns, "member_id"))
     if is_price_list and not item["types"]:
         item["how"] = "Plan price list"
-        messages.append(message("info", "This looks like a list of plan prices, not member data.",
-                                "Upload it on the Settings page under Plan Prices instead."))
+        messages.append(message("info", "This looks like a list of plan prices. They're saved when you click "
+                                "Import, and you can change them later under Settings > Plan Prices."))
     elif not item["types"]:
         item["how"] = "Needs column mapping"
         messages.append(message("warning", "We couldn't tell what's in this file from its column names.",

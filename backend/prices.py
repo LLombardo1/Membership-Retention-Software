@@ -54,7 +54,11 @@ def import_plan_price_file(file, username):
     df, messages = read_file(file)
     if df is None:
         return {"saved": 0, "problems": [message["text"] for message in messages]}
+    return save_price_table(df, username)
 
+
+def save_price_table(df, username):
+    """Save the prices in an already-read price list (also used by the Upload page)."""
     plan_column = find_column(df.columns, "plan")
     price_column = find_column(df.columns, "monthly_price")
     if not plan_column or not price_column:

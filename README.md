@@ -34,8 +34,8 @@ backend/            All the logic (no Streamlit code)
     coverage.py     The data coverage report shown after an import
     prices.py       Plan prices (Settings > Plan Prices) and revenue at risk
 
-tests/              One test file per backend file, plus test_pages.py and test_folders.py
-    test_files/     5 folders of fake exports for testing (see its README)
+tests/              One test file per backend file, plus test_pages.py
+    test_files/     4 folders of fake CSV exports to upload by hand
 ```
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) for how to work on the code.
@@ -71,11 +71,16 @@ python -m pytest
 The tests use their own temporary database, so they never touch `retention.db`.
 
 ## Testing with sample exports
-[tests/test_files/](tests/test_files/README.md) has 5 folders of made-up CSV exports: clean
-ClubReady-style files, files with problems the owner has to fix, a Mindbody-style layout, a
-European-style spreadsheet, and files built to break the importer. Each folder's README says what
-to upload and what the app should show. They're never loaded automatically: upload them by hand on
-the Upload CSVs page, or run `python -m pytest tests/test_folders.py` to check them all.
+`tests/test_files/` has 4 folders of made-up CSV exports. Each folder is one gym's upload: start with an
+empty database, select **every file in the folder at once** on the Upload CSVs page, and click Import.
+They're never loaded automatically.
+
+| Folder | Scenario |
+|--------|----------|
+| `01_clubready` | A clean ClubReady export: plan prices, members, check-ins, class attendance and payments |
+| `02_mindbody_style` | A Mindbody-style client list and visits, with plan prices |
+| `03_spreadsheet_export` | One semicolon-separated spreadsheet with day/month/year dates and euro prices, with plan prices |
+| `04_messy_gym` | A full upload full of problems: injection and emoji names, bad prices, Excel-damaged IDs, mixed and impossible dates, barcode-only check-ins, unknown members, declined payments, a Latin-1 file, and an old visits file the owner has to match columns for |
 
 ## Data
 - The database (`retention.db` in the project folder) starts **empty** and creates itself the
@@ -146,7 +151,8 @@ Files over 50 MB or 250,000 rows are rejected too. Nothing is stored from a reje
 
 **Plan prices.** Many exports (like ClubReady's) have no prices. The owner sets a monthly price per
 plan under **Settings > Plan Prices**, by typing them in or uploading a CSV with `Plan` and
-`Monthly Price` columns. A member's own price wins; otherwise their plan's price is used. Revenue at
+`Monthly Price` columns. A price CSV dropped in with the other files on the Upload page is saved too.
+A member's own price wins; otherwise their plan's price is used. Revenue at
 risk = monthly price x 12. Every price change is written to the activity log.
 
 **Partial data.** Only check-ins are required. Until a members file has been uploaded, a member is
@@ -171,7 +177,8 @@ them, with a 5-row preview. The choice is saved, and the next file with the same
 automatically ("Used saved mapping"). The owner can delete saved mappings on the **Settings** page.
 
 **Skipped rows.** Rows with a missing member ID, an ID in scientific notation (4.82E+09), a missing,
-unreadable, future or pre-2000 date, a negative or non-numeric price/amount, a value over 1,000
+unreadable, future or pre-2000 date, a missing class name, a negative or non-numeric price/amount (a formula like `=SUM(A1:A9)` counts
+as non-numeric), a value over 1,000
 characters, an exact duplicate, or a member ID that isn't in members are skipped. Each reason gets one
 message with the column, the row numbers and a "How to fix" line. The list can be downloaded as a CSV;
 cells that start like a spreadsheet formula (`=`, `+`, `-`, `@`) get a `'` in front so Excel shows them

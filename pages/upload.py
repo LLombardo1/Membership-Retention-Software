@@ -2,7 +2,7 @@ import io
 
 import streamlit as st
 
-from backend import coverage, csv_import, csv_reader
+from backend import coverage, csv_import, csv_reader, prices
 from backend.csv_columns import FIELDS, REQUIRED, TYPE_LABELS, format_help_table
 from page_helpers import require_login
 
@@ -84,6 +84,10 @@ def show_mapping_form(number, file):
 def show_results(result):
     st.subheader("Import results")
     st.success("Import finished.")
+    for name, outcome in st.session_state.get("price_results", []):
+        st.write(f"**{name}**: {outcome['saved']} plan price(s) saved.")
+        for problem in outcome["problems"]:
+            st.warning(f"**{name}**: {problem}")
     st.dataframe(result["summary"], hide_index=True, width="stretch")
     for entry in result["messages"]:
         show_message(entry, entry["File"])
@@ -125,13 +129,17 @@ if uploads:
         if not file["error"] and not file["types"]:
             show_mapping_form(number, file)
 
-    ready = [file for file in files if file["types"]]
+    price_lists = [file for file in files if file["how"] == "Plan price list"]
+    ready = [file for file in files if file["types"]] + price_lists
     if len(ready) < len(files):
         st.warning(f"{len(files) - len(ready)} file(s) can't be imported yet (see above). The others can.")
 
     if st.button(f"Import {len(ready)} file(s)", type="primary", disabled=not ready):
         try:
             with st.spinner("Importing..."):
+                st.session_state["price_results"] = [
+                    (file["name"], prices.save_price_table(file["df"], st.session_state["username"]))
+                    for file in price_lists]
                 st.session_state["import_result"] = csv_import.import_files(files, st.session_state["username"])
         except Exception as error:  # never show a traceback to the owner
             st.error(f"The import stopped: {error}.\n\nHow to fix: check the files and upload them again. "
