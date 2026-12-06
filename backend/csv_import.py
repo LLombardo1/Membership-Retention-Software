@@ -30,8 +30,10 @@ HOW_TO_FIX = {
     "Missing class name": "Fill in which class these rows were for, then upload again.",
     "Date is in the future": "Visits can't happen in the future. Check the dates in your gym software.",
     "Date is before 2000": "This is usually a placeholder date. Fix these rows in your gym software.",
-    "Monthly price is not a number": "Write prices as numbers, like 49.00 or $49, then upload again.",
-    "Monthly price is negative": "Prices can't be below zero. Fix these rows, then upload again.",
+    "Monthly price is not a number (member kept, plan price used)":
+        "Write prices as numbers, like 49.00 or $49, then upload again to set the member's own price.",
+    "Monthly price is negative (member kept, plan price used)":
+        "Prices can't be below zero. Fix these rows, then upload again to set the member's own price.",
     "Amount is not a number": "Write amounts as numbers, like 49.00 or $49, then upload again.",
     "Amount is negative": "Refunds aren't imported. Remove these rows or fix the amount.",
     "Amount is missing": "Fill in the amount for these rows, then upload again.",
@@ -44,6 +46,7 @@ HOW_TO_FIX = {
 # The date (and time) columns of each kind of data
 DATE_FIELDS = {"members": ("join_date", None), "checkins": ("checkin_date", "checkin_time"),
                "class_bookings": ("class_date", "class_time"), "purchases": ("purchase_date", None)}
+KEPT = "(member kept, plan price used)"  # a note about a row that was still imported
 DATE_LABELS = {"checkins": "check-in", "class_bookings": "class", "purchases": "purchase"}
 
 SAVE_SQL = {
@@ -168,7 +171,7 @@ def read_rows(record_type, df, mapping):
     for i in range(len(df)):
         value = {field: values[field][i] for field in values}
         row = {"row": i, "member_id": clean(ids[i]), "barcode": clean(barcodes[i])}
-        problem = None
+        problem = note = None
         if not row["member_id"] and (record_type == "members" or not row["barcode"]):
             problem = ("Missing member ID", "member_id")
         elif row["member_id"] and SCIENTIFIC_NUMBER.match(row["member_id"]):
@@ -179,8 +182,8 @@ def read_rows(record_type, df, mapping):
             row.update(name=full_name(value.get("name"), value.get("first_name"), value.get("last_name")),
                        join_date=join_date, plan=clean(value.get("plan")), monthly_price=price,
                        status=parse_status(value.get("status")))
-            if price_problem:
-                problem = (f"Monthly price is {price_problem}", "monthly_price")
+            if price_problem:  # a bad price doesn't drop the member: their plan's price is used instead
+                note = (f"Monthly price is {price_problem} {KEPT}", "monthly_price")
         elif record_type == "class_bookings" and not clean(value.get("class_name")):
             problem = ("Missing class name", "class_name")
         elif not dates[i]:
@@ -209,6 +212,8 @@ def read_rows(record_type, df, mapping):
             problems.append((i, *problem))
         else:
             good.append(row)
+            if note:
+                problems.append((i, *note))
     return good, problems
 
 
@@ -248,8 +253,9 @@ def make_messages(jobs, skipped):
     for (filename, reason, column), rows in groups.items():
         examples = ", ".join(str(row) for row in rows[:5]) + (", ..." if len(rows) > 5 else "")
         where = f"column '{column}', " if column else ""
+        what = "" if KEPT in reason else " skipped"
         messages.append({"File": filename, "level": "warning" if HOW_TO_FIX[reason] else "info",
-                         "text": f"{len(rows)} row(s) skipped: {reason} ({where}row {examples}).",
+                         "text": f"{len(rows)} row(s){what}: {reason} ({where}row {examples}).",
                          "fix": HOW_TO_FIX[reason] or "Nothing to do."})
     return messages
 
@@ -259,18 +265,20 @@ def make_messages(jobs, skipped):
 def remove_duplicates(jobs, skipped):
     """Keep the first copy of a row seen in any file. Members are then merged into one row per ID."""
     for record_type in TYPE_LABELS:
-        seen = set()
-        for job in jobs:
+        seen = {}  # row -> the file it was first seen in
+        for number, job in enumerate(jobs):
             rows = job["rows"].get(record_type, [])
             combined = record_type == "members" and len(job["item"]["types"]) > 1  # details repeat on every row
             unique = []
             for row in rows:
                 key = tuple(v for k, v in row.items() if k != "row")
-                if key in seen and not combined:
-                    skipped.append(skipped_row(job["item"], record_type, row["row"], "Exact duplicate", None))
-                elif key not in seen:
-                    seen.add(key)
+                if key not in seen:
+                    seen[key] = number
                     unique.append(row)
+                elif record_type == "members" and seen[key] != number:
+                    job["already"] += 1  # the same member in a later month's member list
+                elif not combined:
+                    skipped.append(skipped_row(job["item"], record_type, row["row"], "Exact duplicate", None))
             if record_type == "members":
                 merged = {}
                 for row in unique:  # later rows fill in details the earlier ones were missing
@@ -332,7 +340,8 @@ def import_files(prepared_files, username):
                     if reason:
                         field = "member_id" if reason.startswith("Member") else "payment_status"
                         skipped.append(skipped_row(job["item"], record_type, row["row"], reason, field))
-            job["skipped"] = len({e["Row"] for e in skipped if e["File"] == job["item"]["name"]})
+            job["skipped"] = len({e["Row"] for e in skipped if e["File"] == job["item"]["name"]
+                                  and KEPT not in e["Reason"]})
             if job["item"]["types"]:
                 conn.execute("INSERT INTO imports (filename, record_type, rows_loaded, rows_rejected, imported_by) "
                              "VALUES (?, ?, ?, ?, ?)", (job["item"]["name"], ", ".join(job["item"]["types"]),

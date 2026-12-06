@@ -12,6 +12,7 @@ members and follow up with them, and the owner approves escalations and tracks t
 - **SQLite** (Python's built-in `sqlite3`) for the database
 - **pandas** for tables
 - **bcrypt** for password hashing
+- **Gemini** (through the `openai` client) for optional AI explanations
 - **pytest** and Streamlit's `AppTest` for tests
 
 ## Project layout
@@ -35,15 +36,18 @@ backend/            All the logic (no Streamlit code)
     csv_import.py   Checking rows and saving them
     coverage.py     The data coverage report shown after an import
     prices.py       Plan prices (Settings > Plans and prices) and revenue at risk
-    patterns.py     Member behavior profiles: what is normal for each member
-    flags.py        The flag rules and severity
-    actions.py      Staff follow-ups, owner decisions, the At-Risk tabs and their counts
+    patterns.py     C3 Pattern Builder: what is normal for each member
+    flags.py        C4 Flag Detector + Ranker: the flag rules and severity
+    explain.py      C5 Explanation Generator (Gemini) + C6 Explanation Checker
+    actions.py      C7 Staff Review Workspace + C8 Owner Decisions: follow-ups, assignments, counts
 
 tests/              One test file per backend file, plus test_pages.py
     test_files/     4 folders of fake CSV exports to upload by hand
     answer_key/     The ClubReady generator and planted_cases.csv (who should be flagged)
 docs/
     validation_results.md   Recall, false flags and speed, written by the answer-key test
+.streamlit/
+    secrets.toml.example    Copy to secrets.toml and paste your Gemini key (secrets.toml is never committed)
 ```
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) for how to work on the code.
@@ -84,7 +88,11 @@ the owner can assign follow-ups or approve and decline requests.
 source venv/bin/activate
 python -m pytest
 ```
-The tests use their own temporary database, so they never touch `retention.db`.
+The tests use their own temporary database, so they never touch `retention.db`. They never call Gemini
+(a fake client is used) and they pass without a `secrets.toml`.
+
+To refresh `docs/validation_results.md` after changing a rule, run `WRITE_VALIDATION=1 python -m pytest
+tests/test_flagging.py`. A normal test run writes it to a temporary folder instead.
 
 ## Testing with sample exports
 `tests/test_files/` has 4 folders of made-up exports, one per gym. Each has a `plan_prices.csv` and one
@@ -275,6 +283,44 @@ The rule thresholds are shown read-only under **Settings**. Changing one means r
 answer-key check (`tests/test_flagging.py`) first. The latest results are in
 [docs/validation_results.md](docs/validation_results.md).
 
+## AI explanations
+After each upload (and **Re-run flagging**) Gemini can rewrite the reason for every open **High** or
+**Medium** flag as one plain sentence, with 1-2 talking points for a friendly check-in and a suggested next
+step (Call this week, Say hello at their usual time, Send a check-in text from staff phone, or Needs owner).
+The cards show it with **Source: AI (checked)** and a **Follow-up helper**; otherwise they show the template
+reason with **Source: Template**. The owner turns it on under **Settings > Flagging rules**. It's off until then.
+
+**What is sent.** Only the severity, the signal names and the numbers each rule used (visits a week before
+and now, days since last visit, usual days and time, regular class, no-shows, declined payments, spend,
+the recurring purchase). Never names, member IDs, barcodes, emails, phones, prices, revenue, assigned staff
+or notes. Flags are numbered 1, 2, 3 in each request, never by their ID. The free tier of Gemini may use
+inputs to improve Google's products, which is why only numbers are sent, and only synthetic test data
+should be used with it.
+
+**The checker (C6).** Every answer is rejected, and the template kept, if it isn't one sentence of at most
+30 words, if any number isn't in that member's facts, if it has more than 2 talking points (12 words each),
+if it contains an email, phone number, link or the member's name, or if it promises anything (free,
+refund, guarantee, % off...). Each rejection is logged with the check that failed, never the text.
+**Policy rule:** a step or talking point about a discount, freeze, pause, price or deal becomes
+"Needs owner" (those are the owner's decision), and that talking point is removed.
+
+**It always works without a key.** No key, a placeholder key, the switch off, a timeout, an error or bad
+JSON all mean the template reasons are used, and flagging still finishes. A flag is only sent again when
+its numbers change. Each run adds one line to the activity log, like "AI explanations: 12 written, 2 used
+template (1 rejected by checker, 1 policy overrides, 0 failed calls)".
+
+## API key / secrets
+The key is never in GitHub: `.streamlit/secrets.toml` is in `.gitignore`.
+- **Local:** copy `.streamlit/secrets.toml.example` to `.streamlit/secrets.toml` and paste your key:
+  ```toml
+  GEMINI_API_KEY = "your-key"
+  LLM_MODEL = "gemini-2.5-flash"
+  ```
+- **Deployed:** Streamlit Community Cloud > your app > **Settings > Secrets**, paste the same two lines.
+
+The app reads the key only in `backend/explain.py` (`get_ai_settings()`) and never shows or logs it.
+Errors from Gemini are logged by type only (like `TimeoutError`).
+
 ## Following up on flags
 New flags start unassigned. On **Owner Review** the owner assigns each one to a staff member (one at a
 time in the table, or all unassigned ones at once) and sees each staff member's workload. Staff then
@@ -320,7 +366,6 @@ revenue at risk still open. Requests from staff wait for the owner at the top of
 
 ## Known limitations
 These parts show "Coming soon" for now:
-- AI-written explanations for flags (reasons are written from templates)
 - Adding a member by hand (members come from uploaded CSVs)
 - Nothing sets the Confirmed status yet; Confirmed flags are shown in To do with New ones
 - A member marked Re-engaged who still matches a rule is flagged again on the next upload

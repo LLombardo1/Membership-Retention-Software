@@ -2,6 +2,7 @@
 
 import csv
 import json
+import os
 import subprocess
 import sys
 import time
@@ -128,9 +129,19 @@ def test_reason_uses_the_real_numbers():
     found = flags.find_signals(profile)
     assert list(found) == ["declining_regular", "routine_break", "class_dropoff"]
     reason = " ".join(signal["text"] for signal in found.values())
-    assert reason.startswith("Went from about 3 to 1 visits a week.")
-    assert "Usually comes Mon/Wed/Fri 6-8 AM but came on only 0 of those days" in reason
+    assert reason.startswith("Went from about 3 to 1 visit a week.")  # "1 visit", never "visit(s)"
+    assert "Usually comes Mon/Wed/Fri 6-8 AM but didn't come on any of those days in the last 3 weeks" in reason
     assert "Stopped attending Spin." in reason
+
+
+def test_plurals_in_reasons():
+    assert flags.visits(1) == "1 visit" and flags.visits(0) == "0 visits" and flags.visits(2.5) == "2.5 visits"
+    one = flags.rule_routine_break(make_profile(recent_usual_day_hits=1))[0]
+    assert "came on only 1 of those days" in one
+    assert flags.rule_payment_problem(make_profile(declined_payments_30d=1))[0].startswith("1 declined payment in")
+    assert flags.rule_payment_problem(make_profile(declined_payments_30d=2))[0].startswith("2 declined payments in")
+    new = flags.rule_new_no_routine(make_profile(tenure_days=20, visits_first_14_days=1, baseline_visits_per_week=None))
+    assert "with only 1 visit in their first 14 days" in new[0]
 
 
 # ---------- whole runs on a tiny gym ----------
@@ -315,7 +326,7 @@ def score(planted, flagged):
     return recall
 
 
-def test_answer_key(empty_db):
+def test_answer_key(empty_db, tmp_path):
     if not (ANSWER_KEY / "planted_cases.csv").exists():
         pytest.skip("tests/answer_key/planted_cases.csv is missing - run python tests/answer_key/make_clubready.py")
     if not (CLUBREADY / "2026-11" / "checkin_export.csv").exists():
@@ -340,7 +351,10 @@ def test_answer_key(empty_db):
     any_rate = len(any_false) / len(unplanted)
 
     timing = time_load_test()
-    write_validation_results(recall, main_rate, any_rate, len(unplanted), any_false, flagged, result, timing)
+    # docs/validation_results.md is only rewritten on purpose: WRITE_VALIDATION=1 python -m pytest
+    folder = Path(__file__).parent.parent / "docs" if os.environ.get("WRITE_VALIDATION") == "1" else tmp_path
+    write_validation_results(folder, recall, main_rate, any_rate, len(unplanted), any_false, flagged, result, timing)
+    assert (folder / "validation_results.md").exists()
 
     for case in ["declining_regular", "new_no_routine"]:
         caught, total = recall[case]
@@ -379,7 +393,7 @@ def time_load_test():
     return {"seconds": seconds, "members": members, "checkins": checkins, "flags": sum(result["counts"].values())}
 
 
-def write_validation_results(recall, main_rate, any_rate, unplanted, any_false, flagged, result, timing):
+def write_validation_results(folder, recall, main_rate, any_rate, unplanted, any_false, flagged, result, timing):
     lines = [
         "# Flagging validation results",
         "",
@@ -420,6 +434,5 @@ def write_validation_results(recall, main_rate, any_rate, unplanted, any_false, 
         f"**{timing['seconds']:.2f} seconds** ({timing['flags']} flags).",
         "",
     ]
-    docs = Path(__file__).parent.parent / "docs"
-    docs.mkdir(exist_ok=True)
-    (docs / "validation_results.md").write_text("\n".join(lines), encoding="utf-8")
+    folder.mkdir(exist_ok=True)
+    (folder / "validation_results.md").write_text("\n".join(lines), encoding="utf-8")

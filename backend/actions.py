@@ -179,6 +179,7 @@ def set_outcome(conn, flag_id, username, outcome):
 ITEM_SQL = """
     SELECT f.id AS flag_id, f.member_id, m.name, m.plan, COALESCE(f.severity, 'Low') AS severity, f.reason,
            f.revenue_at_risk, f.status, f.outcome, f.request_type, f.assigned_to, f.created_at,
+           f.explanation, f.explanation_source, f.talking_points, f.suggested_step,
            p.days_since_last_visit, p.usual_days, p.usual_time_window,
            h.username AS last_by, h.changed_at AS last_at, h.how AS last_how, h.reason AS last_reason,
            h.decision AS last_decision, h.note AS last_note

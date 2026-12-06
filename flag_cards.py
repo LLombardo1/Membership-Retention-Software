@@ -1,6 +1,8 @@
 """The to-do item for one flag and its buttons. Used by My Follow-ups, At-Risk Members,
 Member Detail and Owner Review."""
 
+import json
+
 import streamlit as st
 
 from backend import actions
@@ -36,7 +38,7 @@ def show_card(item, key="", profile_button=True):
         revenue = "Unknown" if item["revenue_at_risk"] is None else f"{money(item['revenue_at_risk'])}/yr"
         st.markdown(f"**{item['name']}** &nbsp; :{COLORS[item['severity']]}-badge[{item['severity']}] "
                     f"&nbsp; {revenue}")
-        st.write(item["reason"] or "No reason recorded.")
+        show_reason(item)
 
         days = item["days_since_last_visit"]
         usual = " ".join(x for x in [item["usual_days"], item["usual_time_window"]] if x)
@@ -47,6 +49,22 @@ def show_card(item, key="", profile_button=True):
                    f"Assigned to {item['assigned_to']}" if item["assigned_to"] else "Not assigned"]
         st.caption(" | ".join(details))
         show_buttons(item, key, profile_button)
+
+
+def show_reason(item):
+    """The AI sentence if the checker passed it, otherwise the template reason, plus the follow-up helper."""
+    ai = item["explanation_source"] == "ai" and item["explanation"]
+    st.write(item["explanation"] if ai else (item["reason"] or "No reason recorded."))
+    st.caption("Source: AI (checked)" if ai else "Source: Template")
+    points = json.loads(item["talking_points"] or "[]") if ai else []
+    if points:
+        with st.expander("Follow-up helper"):
+            for point in points:
+                st.markdown(f"- {point}")
+            step = item["suggested_step"] or "Call this week"
+            if step == "Needs owner":
+                step += " (discount/freeze requests go to the owner)"
+            st.write(f"Suggested next step: {step}")
 
 
 def last_change(item):

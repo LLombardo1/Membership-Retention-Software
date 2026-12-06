@@ -2,7 +2,7 @@ import io
 
 import streamlit as st
 
-from backend import coverage, csv_import, csv_reader, flags, prices
+from backend import coverage, csv_import, csv_reader, explain, flags, prices
 from backend.csv_columns import FIELDS, REQUIRED, TYPE_LABELS, format_help_table
 from page_helpers import require_login
 
@@ -105,6 +105,8 @@ def show_results(result):
         counts = flag_result["counts"]
         st.info(f"Found {sum(counts.values())} members at risk ({counts['High']} high, {counts['Medium']} medium, "
                 f"{counts['Low']} low). {flag_result['message']}")
+        if flag_result.get("ai") is not None:
+            st.caption(explain.summary(flag_result["ai"]))
 
     table, warnings = coverage.get_coverage()
     with st.expander("Data coverage" + (f" ({len(warnings)} gaps)" if warnings else "")):

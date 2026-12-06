@@ -11,3 +11,13 @@ def empty_db(tmp_path, monkeypatch):
     database.create_tables()
     auth.create_default_users()
     return path
+
+
+@pytest.fixture(autouse=True)
+def never_call_gemini(monkeypatch):
+    """No test may reach the real Gemini API, even if a real key is in .streamlit/secrets.toml."""
+    from backend import explain
+
+    def blocked(key):
+        raise AssertionError("A test tried to create a real Gemini client")
+    monkeypatch.setattr(explain, "make_client", blocked)

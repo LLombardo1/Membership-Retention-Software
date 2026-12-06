@@ -3,7 +3,7 @@ import io
 import pandas as pd
 import streamlit as st
 
-from backend import auth, csv_reader, flags, prices, queries
+from backend import auth, csv_reader, explain, flags, prices, queries
 from backend.csv_columns import TYPE_LABELS
 from page_helpers import require_login
 
@@ -91,12 +91,26 @@ with rules_tab:
     st.dataframe(pd.DataFrame(flags.SEVERITY_TABLE, columns=["Severity", "When"]), hide_index=True, width="stretch")
     st.caption("These thresholds are read-only. Changing a rule means re-running the flagging tests and the "
                "answer-key check first (NFR-07).")
+
+    # The owner's switch for Gemini explanations. Off: the template reasons are used.
+    ai_on = queries.get_setting("ai_explanations", "off") == "on"
+    if st.toggle("Use AI to write explanations (Gemini)", value=ai_on) != ai_on:
+        queries.set_setting("ai_explanations", "off" if ai_on else "on", username)
+        if ai_on:
+            explain.clear_ai_explanations()
+        st.rerun()
+    key, _ = explain.get_ai_settings()
+    st.caption(("AI key found." if key else "No AI key: templates are used.") +
+               " Only numbers and signal names are sent. Never names, IDs or contact details.")
+
     if st.button("Re-run flagging"):
         with st.spinner("Checking members..."):
             result = flags.run_all(username)
         counts = result["counts"]
         st.success(f"{result['message']} Open flags: {counts['High']} high, {counts['Medium']} medium, "
                    f"{counts['Low']} low.")
+        if result.get("ai") is not None:
+            st.info(explain.summary(result["ai"]))
 
 with mappings_tab:
     mappings = csv_reader.list_mappings()

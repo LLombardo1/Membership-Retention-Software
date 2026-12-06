@@ -9,13 +9,18 @@ Its docstring is the plain-English rule shown on the Settings page.
 import json
 from datetime import datetime, timedelta
 
-from backend import patterns, prices, queries
+from backend import explain, patterns, prices, queries
 from backend.database import get_connection
 
 
 def num(value):
     """3.5 -> '3.5', 3.0 -> '3'"""
     return f"{value:.1f}".rstrip("0").rstrip(".")
+
+
+def visits(n):
+    """1 -> '1 visit', 0.7 -> '0.7 visits'"""
+    return f"{num(n)} visit" + ("" if n == 1 else "s")
 
 
 def regular(p):
@@ -26,7 +31,7 @@ def rule_gone_silent(p):
     """Baseline at least 1 visit/week and no visit for 14 days (21 days if the baseline is under 2/week)."""
     days = p["days_since_last_visit"]
     if regular(p) and days is not None and days >= (14 if p["baseline_visits_per_week"] >= 2 else 21):
-        return (f"Hasn't visited in {days} days (usually about {num(p['baseline_visits_per_week'])} visits a week).",
+        return (f"Hasn't visited in {days} days (usually about {visits(p['baseline_visits_per_week'])} a week).",
                 {"days_since_last_visit": days, "baseline": p["baseline_visits_per_week"]})
 
 
@@ -34,7 +39,7 @@ def rule_declining_regular(p):
     """Baseline at least 1 visit/week, last 3 weeks at or below 50% of it, and at least 1 visit/week fewer."""
     before, now = p["baseline_visits_per_week"], p["recent_visits_per_week"]
     if regular(p) and now <= 0.5 * before and before - now >= 1:
-        return f"Went from about {num(before)} to {num(now)} visits a week.", {"baseline": before, "recent": now}
+        return f"Went from about {num(before)} to {visits(now)} a week.", {"baseline": before, "recent": now}
 
 
 def rule_new_no_routine(p):
@@ -43,7 +48,7 @@ def rule_new_no_routine(p):
     known = p["join_date_source"] in ("members file", "first check-in")
     if known and tenure is not None and 14 <= tenure <= 42 and p["visits_first_14_days"] < 2:
         word = "joined" if p["join_date_source"] == "members file" else "first visited"
-        return (f"New member ({word} {tenure} days ago) with only {p['visits_first_14_days']} visit(s) in their "
+        return (f"New member ({word} {tenure} days ago) with only {visits(p['visits_first_14_days'])} in their "
                 "first 14 days.", {"tenure_days": tenure, "visits_first_14_days": p["visits_first_14_days"]})
 
 
@@ -65,8 +70,10 @@ def rule_routine_break(p):
                "usual_day_hits": p["recent_usual_day_hits"], "usual_day_hits_before": p["usual_day_hits_before"],
                "off_hours_share": p["recent_off_hours_share"]}
     if p["usual_days"] and p["recent_usual_day_hits"] <= 1 and p["usual_day_hits_before"] >= 3:
-        return (f"Usually comes {when} but came on only {p['recent_usual_day_hits']} of those days in the last "
-                f"3 weeks (normally about {num(p['usual_day_hits_before'])}).", numbers)
+        hits = p["recent_usual_day_hits"]
+        came = "didn't come on any of those days" if hits == 0 else f"came on only {hits} of those days"
+        return (f"Usually comes {when} but {came} in the last 3 weeks "
+                f"(normally about {num(p['usual_day_hits_before'])}).", numbers)
     if (p["recent_off_hours_share"] or 0) > 0.5 and p["recent_visits_per_week"] * 3 >= 2:
         return f"Usually comes {when} but most recent visits were 3+ hours off that time.", numbers
 
@@ -74,7 +81,8 @@ def rule_routine_break(p):
 def rule_payment_problem(p):
     """At least 1 declined payment in the last 30 days."""
     if (p["declined_payments_30d"] or 0) >= 1:
-        return (f"{p['declined_payments_30d']} declined payment(s) in the last 30 days.",
+        n = p["declined_payments_30d"]
+        return (f"{n} declined payment{'' if n == 1 else 's'} in the last 30 days.",
                 {"declined_payments_30d": p["declined_payments_30d"]})
 
 
@@ -175,9 +183,11 @@ def save_flag(conn, p, evidence, severity, flag_id=None):
               p["baseline_visits_per_week"] - p["recent_visits_per_week"] if p["baseline_visits_per_week"] else None,
               " ".join(evidence[name].get("text", "") for name in names), prices.revenue_at_risk(p["member_id"]))
     if flag_id:
+        # New evidence: the old AI explanation no longer fits, so go back to the template until explain runs
         conn.execute("UPDATE flags SET flag_type = ?, signals = ?, severity = ?, flag_evidence = ?, visit_drop = ?, "
-                     "reason = ?, revenue_at_risk = ?, updated_at = datetime('now', 'localtime') WHERE id = ?",
-                     values + (flag_id,))
+                     "reason = ?, revenue_at_risk = ?, explanation = NULL, talking_points = NULL, "
+                     "suggested_step = NULL, explanation_source = 'template', "
+                     "updated_at = datetime('now', 'localtime') WHERE id = ?", values + (flag_id,))
     else:
         conn.execute("INSERT INTO flags (flag_type, signals, severity, flag_evidence, visit_drop, reason, "
                      "revenue_at_risk, member_id, explanation_source, status, outcome) "
@@ -231,12 +241,19 @@ def run_flagging(conn, username):
 
 
 def run_all(username):
-    """Build profiles, then flag. Used after an upload and by Settings > Re-run flagging."""
+    """Build profiles, flag, then let Gemini explain the flags. Used after an upload and by Re-run flagging."""
     conn = get_connection()
     try:
         if patterns.build_profiles(conn)["as_of"] is None:
-            return {"new": 0, "updated": 0, "outcomes": {"Re-engaged": 0, "Canceled": 0},
+            return {"new": 0, "updated": 0, "outcomes": {"Re-engaged": 0, "Canceled": 0}, "ai": None,
                     "counts": {"High": 0, "Medium": 0, "Low": 0}, "message": "No check-ins yet, nothing to check."}
-        return run_flagging(conn, username)
+        result = run_flagging(conn, username)
     finally:
         conn.close()
+    # Flagging never fails because of Gemini: any problem leaves the template reasons in place
+    try:
+        result["ai"] = explain.explain_open_flags(username)
+    except Exception as error:
+        queries.log_action(username, "AI explanations failed", type(error).__name__)
+        result["ai"] = None
+    return result

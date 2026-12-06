@@ -75,14 +75,14 @@ def test_bad_rows_are_skipped_with_reasons(empty_db):
 
     found = reasons(result)
     assert "Missing member ID" in found
-    assert "Monthly price is not a number" in found
-    assert "Monthly price is negative" in found
+    assert "Monthly price is not a number (member kept, plan price used)" in found
+    assert "Monthly price is negative (member kept, plan price used)" in found
     assert found.count("Missing or unreadable check-in date") == 2
     assert "Member ID not found in members" in found
     assert "Exact duplicate" in found
     assert "Amount is negative" in found
     assert "Amount is not a number" in found
-    assert (count("members"), count("checkins"), count("purchases")) == (1, 1, 0)
+    assert (count("members"), count("checkins"), count("purchases")) == (3, 1, 0)  # bad prices keep the member
 
     unknown_member = result["skipped"][result["skipped"]["Reason"] == "Member ID not found in members"]
     assert list(unknown_member["Row"]) == [5]  # row 1 is the header
@@ -196,3 +196,28 @@ def test_class_status_text_is_kept(empty_db):
     upload(("m.csv", MEMBERS), ("classes.csv", classes))
     assert fetch_value("SELECT booking_status FROM class_bookings") == "Late Cancel"
     assert fetch_value("SELECT attended FROM class_bookings") == 0
+
+
+def test_bad_monthly_price_keeps_the_member_and_uses_the_plan_price(empty_db):
+    from backend import prices
+
+    prices.set_plan_price("Basic", 29, "owner")
+    result = upload(("members.csv", "member_id,name,plan,monthly_price\nM1,Ana Ruiz,Basic,abc\nM2,Ben Ode,Basic,35\n"))
+    assert count("members") == 2
+    assert fetch_value("SELECT monthly_price FROM members WHERE member_id = 'M1'") is None
+    assert prices.get_effective_price("M1") == 29
+    assert result["summary"]["Rows skipped"][0] == 0
+    assert result["summary"]["Records added"][0] == 2
+    assert any("1 row(s): Monthly price is not a number (member kept, plan price used)" in message["text"]
+               for message in result["messages"])
+
+
+def test_same_member_list_in_two_months_counts_as_already_imported(empty_db):
+    result = upload(("2026-10/members.csv", MEMBERS), ("2026-11/members.csv", MEMBERS))
+    assert count("members") == 2
+    assert "Exact duplicate" not in reasons(result)
+    assert list(result["summary"]["Already imported"]) == [0, 2]
+    assert list(result["summary"]["Rows skipped"]) == [0, 0]
+    # Repeated check-ins are still exact duplicates
+    result = upload(("a.csv", CHECKINS), ("b.csv", CHECKINS))
+    assert reasons(result).count("Exact duplicate") == 3

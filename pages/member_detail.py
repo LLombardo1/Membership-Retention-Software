@@ -5,7 +5,7 @@ import streamlit as st
 
 from backend import actions, flags, patterns, queries
 from backend.database import get_connection
-from flag_cards import show_buttons, show_message
+from flag_cards import show_buttons, show_message, show_reason
 from page_helpers import BACK_PAGES, money, require_login
 
 require_login(owner_only=True)
@@ -58,8 +58,8 @@ revenue = flag["revenue_at_risk"] if flag else None
 col3.metric("Revenue at risk", money(revenue) if revenue is not None else ("Unknown" if flag else "$0"))
 
 st.subheader("Why this member was flagged")
-if flag:
-    st.write(flag["reason"] or "No reason recorded.")
+if item:
+    show_reason(item)
 else:
     st.write("This member has not been flagged.")
 
@@ -67,9 +67,8 @@ st.subheader("Member profile")
 if profile is None:
     st.info("No profile yet. Profiles are built after each upload.")
 else:
-    joined = show(profile["join_date"])
-    if profile["join_date_source"] == "first check-in":
-        joined += " (first check-in)"
+    # Without a join date in the members file, the first check-in is the earliest date we know
+    joined_label = "First seen" if profile["join_date_source"] == "first check-in" else "Joined"
     col1, col2, col3 = st.columns(3)
     col1.markdown(
         f"**Usual days:** {show(profile['usual_days'])}  \n"
@@ -86,7 +85,7 @@ else:
         f"**Spend/month:** {dollars(profile['spend_baseline_per_month'])} before, "
         f"{dollars(profile['spend_recent_per_month'])} recently")
     col3.markdown(
-        f"**Joined:** {joined}  \n"
+        f"**{joined_label}:** {show(profile['join_date'])}  \n"
         f"**Member for:** {show(profile['tenure_days'], ' days')}  \n"
         f"**Days since last visit:** {show(profile['days_since_last_visit'])}  \n"
         f"**Longest gap before:** {show(profile['longest_gap_days'], ' days')}  \n"

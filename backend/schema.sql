@@ -134,6 +134,12 @@ CREATE TABLE IF NOT EXISTS flags (
         CHECK (outcome IN ('Open', 'Re-engaged', 'Canceled')),
     request_type TEXT,
     assigned_to TEXT,  -- the staff username the owner gave this follow-up to (NULL = not assigned yet)
+    -- Written by backend/explain.py (Gemini) after the checker passes it. NULL = use the template reason.
+    explanation TEXT,
+    talking_points TEXT,      -- JSON list of 1-2 short check-in ideas
+    suggested_step TEXT,
+    explained_evidence TEXT,  -- hash of the flag_evidence that was explained, so it isn't asked twice
+    explained_at TEXT,
     created_at TEXT DEFAULT (datetime('now', 'localtime')),
     updated_at TEXT DEFAULT (datetime('now', 'localtime'))
 );

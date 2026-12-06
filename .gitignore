@@ -4,5 +4,8 @@ __pycache__/
 *.pyc
 .pytest_cache/
 *.db
+retention.db
 .DS_Store
+.env
+# The Gemini key lives here and must never reach GitHub (copy secrets.toml.example)
 .streamlit/secrets.toml
