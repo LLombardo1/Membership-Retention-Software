@@ -1,6 +1,8 @@
 # common.py
 # Shared helpers used by every page: database setup, login check, sidebar.
 
+import os
+
 import streamlit as st
 
 import db
@@ -18,7 +20,11 @@ def _setup_database(db_path):
 
 def setup_database():
     """Make sure the database exists before a page uses it."""
-    _setup_database(db.get_db_path())
+    path = db.get_db_path()
+    # If retention.db was deleted while the app runs, forget the cached setup and redo it
+    if not os.path.exists(path):
+        _setup_database.clear()
+    _setup_database(path)
 
 
 def money(amount):
@@ -44,16 +50,15 @@ def show_sidebar():
         if st.button("Logout"):
             db.log_action(st.session_state["username"], "logged out")
             st.session_state.clear()
-            st.switch_page("app.py")
+            st.switch_page("pages/0_Login.py")  # app.py will now show only the login screen
 
 
 def require_login(owner_only=False):
     """Stop the page if nobody is logged in (or if it's owner-only and the user isn't the owner)."""
     setup_database()
     if "username" not in st.session_state:
+        # Normally app.py never shows a page before login; this is a safety net
         st.warning("Please log in")
-        if st.button("Go to login"):
-            st.switch_page("app.py")
         st.stop()
     show_sidebar()
     if owner_only and st.session_state["role"] != "Owner":

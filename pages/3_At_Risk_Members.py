@@ -26,6 +26,7 @@ else:
         table[["Name", "Status", "Reason", "Revenue at Risk"]],
         hide_index=True,
         width="stretch",
+        column_config={"Revenue at Risk": st.column_config.NumberColumn(format="$%d")},
     )
 
     if df.empty:

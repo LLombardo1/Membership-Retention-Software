@@ -32,7 +32,9 @@ def test_owner_summary_blocks_staff(empty_db):
 
 
 def test_every_page_loads_on_empty_db(empty_db):
-    pages = ["app.py"] + sorted("pages/" + p for p in os.listdir(os.path.join(ROOT, "pages")))
+    # 0_Login.py is skipped here: it only runs through app.py (see the login tests below)
+    pages = ["app.py"] + sorted("pages/" + p for p in os.listdir(os.path.join(ROOT, "pages"))
+                                if p.endswith(".py") and p != "0_Login.py")
     for page in pages:
         at = load(page, "owner", "Owner")
         assert not at.exception, page
@@ -54,6 +56,29 @@ def test_login_form(empty_db):
     at.text_input[1].input("owner123")
     at.button[0].click().run()
     assert at.session_state["role"] == "Owner"
+    # After logging in, the app opens on the Dashboard
+    assert at.title[0].value == "Dashboard"
+
+
+def test_logged_out_shows_only_login_screen(empty_db):
+    at = load("app.py")
+    assert not at.exception
+    assert at.title[0].value == "Member Retention Advisor"
+    assert len(at.text_input) == 2  # username + password
+    assert len(at.sidebar) == 0  # no sidebar menu or logout button
+
+
+def test_logged_in_starts_on_dashboard(empty_db):
+    at = load("app.py", "staff", "Staff")
+    assert not at.exception
+    assert at.title[0].value == "Dashboard"
+
+
+def test_logout_returns_to_login_screen(empty_db):
+    at = load("app.py", "staff", "Staff")
+    at.sidebar.button[0].click().run()  # Logout
+    assert "username" not in at.session_state
+    assert at.title[0].value == "Member Retention Advisor"
 
 
 def test_pages_load_with_one_member(empty_db):

@@ -7,7 +7,7 @@ from common import STATUSES
 
 ALL_TABLES = ["users", "members", "checkins", "class_bookings", "purchases",
               "member_profiles", "profile_history", "flags", "flag_history",
-              "imports", "audit_log"]
+              "imports", "audit_log", "column_mappings"]
 
 
 def count(table):

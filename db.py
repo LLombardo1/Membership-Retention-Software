@@ -23,7 +23,7 @@ CREATE TABLE IF NOT EXISTS users (
     username TEXT UNIQUE NOT NULL,
     password_hash TEXT NOT NULL,
     role TEXT NOT NULL CHECK (role IN ('Staff', 'Owner')),
-    created_at TEXT DEFAULT CURRENT_TIMESTAMP
+    created_at TEXT DEFAULT (datetime('now', 'localtime'))
 );
 
 CREATE TABLE IF NOT EXISTS members (
@@ -74,7 +74,7 @@ CREATE TABLE IF NOT EXISTS profile_history (
     member_id TEXT NOT NULL REFERENCES members(member_id),
     avg_weekly_visits REAL,
     regular_classes TEXT,
-    recorded_at TEXT DEFAULT CURRENT_TIMESTAMP
+    recorded_at TEXT DEFAULT (datetime('now', 'localtime'))
 );
 
 CREATE TABLE IF NOT EXISTS flags (
@@ -89,8 +89,8 @@ CREATE TABLE IF NOT EXISTS flags (
     outcome TEXT NOT NULL DEFAULT 'Open'
         CHECK (outcome IN ('Open', 'Re-engaged', 'Canceled')),
     request_type TEXT,
-    created_at TEXT DEFAULT CURRENT_TIMESTAMP,
-    updated_at TEXT DEFAULT CURRENT_TIMESTAMP
+    created_at TEXT DEFAULT (datetime('now', 'localtime')),
+    updated_at TEXT DEFAULT (datetime('now', 'localtime'))
 );
 
 CREATE TABLE IF NOT EXISTS flag_history (
@@ -100,7 +100,7 @@ CREATE TABLE IF NOT EXISTS flag_history (
     old_status TEXT,
     new_status TEXT,
     reason TEXT,
-    changed_at TEXT DEFAULT CURRENT_TIMESTAMP
+    changed_at TEXT DEFAULT (datetime('now', 'localtime'))
 );
 
 CREATE TABLE IF NOT EXISTS imports (
@@ -110,15 +110,33 @@ CREATE TABLE IF NOT EXISTS imports (
     rows_loaded INTEGER,
     rows_rejected INTEGER,
     imported_by TEXT,
-    imported_at TEXT DEFAULT CURRENT_TIMESTAMP
+    imported_at TEXT DEFAULT (datetime('now', 'localtime'))
 );
+
+-- Column mappings the user picked for CSV files we couldn't detect automatically
+CREATE TABLE IF NOT EXISTS column_mappings (
+    id INTEGER PRIMARY KEY,
+    header_signature TEXT NOT NULL,
+    record_type TEXT NOT NULL,
+    mapping_json TEXT NOT NULL,
+    created_by TEXT,
+    created_at TEXT DEFAULT (datetime('now', 'localtime'))
+);
+
+-- These stop the same CSV row from being imported twice
+CREATE UNIQUE INDEX IF NOT EXISTS unique_checkin
+    ON checkins (member_id, checkin_time);
+CREATE UNIQUE INDEX IF NOT EXISTS unique_booking
+    ON class_bookings (member_id, class_name, class_time);
+CREATE UNIQUE INDEX IF NOT EXISTS unique_purchase
+    ON purchases (member_id, purchase_date, item, amount);
 
 CREATE TABLE IF NOT EXISTS audit_log (
     id INTEGER PRIMARY KEY,
     username TEXT,
     action TEXT NOT NULL,
     details TEXT,
-    created_at TEXT DEFAULT CURRENT_TIMESTAMP
+    created_at TEXT DEFAULT (datetime('now', 'localtime'))
 );
 """
 
@@ -152,7 +170,7 @@ def init_db():
 
 
 def reset_db():
-    """Delete all member, flag and import data. Users and the audit log are kept."""
+    """Delete all member, flag and import data. Users, saved column mappings and the audit log are kept."""
     conn = get_connection()
     # Child tables first so the foreign keys don't complain
     for table in ["flag_history", "flags", "profile_history", "member_profiles",
@@ -318,7 +336,7 @@ def get_dashboard_numbers():
         """
     ).fetchone()
     new_this_week = conn.execute(
-        "SELECT COUNT(*) FROM flags WHERE created_at >= datetime('now', '-7 days')"
+        "SELECT COUNT(*) FROM flags WHERE created_at >= datetime('now', 'localtime', '-7 days')"
     ).fetchone()[0]
     total = conn.execute("SELECT COUNT(*) FROM members").fetchone()[0]
     conn.close()
@@ -350,7 +368,7 @@ def get_outcome_counts():
         """
         SELECT outcome, COUNT(*) AS n
         FROM flags
-        WHERE outcome != 'Open' AND updated_at >= date('now', 'start of month')
+        WHERE outcome != 'Open' AND updated_at >= date('now', 'localtime', 'start of month')
         GROUP BY outcome
         """
     ).fetchall()

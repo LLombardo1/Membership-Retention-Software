@@ -1,48 +1,38 @@
 # app.py
-# Login screen for Member Retention Advisor.
+# Entry point for Member Retention Advisor. It decides which pages exist:
+#   - logged out: only the login screen, with no sidebar menu
+#   - logged in:  the full menu, starting on the Dashboard
 # Run with:  streamlit run app.py
 
 import streamlit as st
 
-import db
-from auth import check_login
-from common import setup_database, show_sidebar
+from common import setup_database
 
 st.set_page_config(page_title="Member Retention Advisor", page_icon="🏋️")
 
 # Create the database tables (only runs once per server start)
 setup_database()
 
-st.title("Member Retention Advisor")
-st.write("Spot gym members who are quietly fading out before they cancel.")
+if "username" not in st.session_state:
+    # Logged out: the login screen is the only page, and the menu is hidden
+    page = st.navigation([st.Page("pages/0_Login.py", title="Login", icon="🔒")], position="hidden")
+else:
+    pages = [
+        # Login stays registered (but hidden from the menu) so Logout can go back to it
+        st.Page("pages/0_Login.py", title="Login", icon="🔒", visibility="hidden"),
+        st.Page("pages/1_Dashboard.py", title="Dashboard", icon="📊", default=True),
+        st.Page("pages/2_Upload_CSVs.py", title="Upload CSVs", icon="📁"),
+        st.Page("pages/3_At_Risk_Members.py", title="At-Risk Members", icon="⚠️"),
+        st.Page("pages/4_Member_Detail.py", title="Member Detail", icon="👤"),
+    ]
+    # Only the owner sees Owner Summary in the menu
+    if st.session_state["role"] == "Owner":
+        pages.append(st.Page("pages/5_Owner_Summary.py", title="Owner Summary", icon="📋"))
+    pages += [
+        st.Page("pages/6_Members.py", title="All Members", icon="👥"),
+        st.Page("pages/7_Settings.py", title="Settings", icon="⚙️"),
+        st.Page("pages/8_Help.py", title="Help", icon="❓"),
+    ]
+    page = st.navigation(pages)
 
-# Already logged in -> show a welcome message instead of the form
-if "username" in st.session_state:
-    show_sidebar()
-    st.success(f"Welcome back, {st.session_state['username']}!")
-    if st.button("Go to Dashboard"):
-        st.switch_page("pages/1_Dashboard.py")
-    st.stop()
-
-# Login form - the role comes from the users table, not from a dropdown
-with st.form("login_form"):
-    username = st.text_input("Username")
-    password = st.text_input("Password", type="password")
-    submitted = st.form_submit_button("Log in")
-
-st.caption("Test logins: staff / staff123 (Staff) and owner / owner123 (Owner)")
-
-if submitted:
-    username = username.strip()
-    if username == "":
-        st.error("Please enter a username.")
-    else:
-        user = check_login(username, password)
-        if user is None:
-            db.log_action(username, "failed login")
-            st.error("Wrong username or password.")
-        else:
-            db.log_action(user["username"], "logged in")
-            st.session_state["username"] = user["username"]
-            st.session_state["role"] = user["role"]
-            st.switch_page("pages/1_Dashboard.py")
+page.run()
