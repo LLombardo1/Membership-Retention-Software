@@ -1,7 +1,7 @@
 # Demo
 
 ## 1. Live app
-Link: TODO
+Link: https://mrp-prototype.streamlit.app/
 
 The app may be asleep. If you see **Wake up**, click it and wait about 30 seconds.
 
@@ -12,7 +12,7 @@ Screenshot: TODO
 - Staff: `Staff(Demo)` / `123`
 
 ## 3. Owner walkthrough
-1. Log in as `Owner(Demo)`. Open **Upload CSVs** and click **ClubReady (Main build)**. It loads the sample files and plan prices.
+1. Log in as `Owner(Demo)`. Open **Upload CSVs** and click the pre loaded data **ClubReady (Main build)**. It loads the sample files and plan prices.
 
   Screenshot: TODO
 
