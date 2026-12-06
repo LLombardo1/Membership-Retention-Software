@@ -8,7 +8,7 @@ st.title("Help")
 st.write("Pick a topic below.")
 
 start, review, statuses, csv_files, roles, faq = st.tabs(
-    ["Getting started", "Reviewing members", "Statuses", "CSV files", "Staff vs Owner", "FAQ"]
+    ["Getting started", "Reviewing members", "Tabs and outcomes", "CSV files", "Staff vs Owner", "FAQ"]
 )
 
 with start:
@@ -27,29 +27,26 @@ with start:
 
 with review:
     st.subheader("Reviewing a flagged member")
-    st.write("1. Open **At-Risk Members**.")
-    st.write("2. Use **Filter by status** to show only the members you want to see.")
-    st.write("3. Pick a name in **Choose a member** and click **Open member**.")
-    st.write("4. Check the visits chart and the reason they were flagged.")
-    st.write("5. Choose an action:")
-    st.write("   - **Confirm** if they really look at risk")
-    st.write("   - **Mark Contacted** after you reach out to them")
-    st.write("   - **Escalate** if the owner needs to decide something (like a discount or freeze)")
-    st.write("   - **Dismiss** if it's a false alarm (vacation, injury, etc.)")
-    st.info("The action buttons are coming soon. For now they show a message only.")
+    st.write("1. Open **At-Risk Members**. The **To do** tab is your list, most urgent first.")
+    st.write("2. Call or talk to the member yourself. The app never contacts members.")
+    st.write("3. Record what happened on their item:")
+    st.write("   - **Followed up**: how you reached them and a note. It moves to **Followed up**.")
+    st.write("   - **Not a concern**: vacation, injury, moved, etc. It moves to **Done**.")
+    st.write("   - **Needs owner**: ask for a discount or a freeze. It waits in **Waiting on owner**.")
+    st.write("4. Later, mark followed-up members **Re-engaged** or **Canceled**.")
+    st.write("5. The owner approves or declines requests, and they come back to **Followed up**.")
 
 with statuses:
-    st.subheader("What each status means")
-    st.write("- **New**: just flagged, nobody has looked yet")
-    st.write("- **Confirmed**: staff agree this member is at risk")
-    st.write("- **Contacted**: staff reached out to the member")
-    st.write("- **Escalated**: waiting for an owner decision")
-    st.write("- **Dismissed**: false alarm, no action needed")
+    st.subheader("The four tabs")
+    st.write("- **To do**: just flagged, nobody has followed up yet")
+    st.write("- **Followed up**: staff talked to the member")
+    st.write("- **Waiting on owner**: staff asked the owner to decide something")
+    st.write("- **Done**: not a concern, or closed as Re-engaged or Canceled")
 
     st.subheader("Outcomes")
-    st.write("When a case is closed it gets an outcome:")
     st.write("- **Re-engaged**: the member started coming back")
     st.write("- **Canceled**: the member left the gym")
+    st.write("Flagging also closes flags by itself when a member's visits recover or their status becomes canceled.")
 
 with csv_files:
     st.subheader("Which files do I need?")

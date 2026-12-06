@@ -6,9 +6,6 @@ import streamlit as st
 
 from backend import auth, database, queries
 
-STATUSES = ["New", "Confirmed", "Contacted", "Escalated", "Dismissed"]
-
-
 @st.cache_resource
 def _create_database(db_path):
     database.create_tables()

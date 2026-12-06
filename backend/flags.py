@@ -9,8 +9,6 @@ Its docstring is the plain-English rule shown on the Settings page.
 import json
 from datetime import datetime, timedelta
 
-import pandas as pd
-
 from backend import patterns, prices, queries
 from backend.database import get_connection
 
@@ -146,11 +144,12 @@ def combine_severity(signals):
     return "Low" if found else None
 
 
-def update_outcomes(conn, still_flagged=()):
+def update_outcomes(conn, username, still_flagged=()):
     """Canceled members' flags close as Canceled. Members back to 75%+ of their baseline in each of the last
     2 weeks (and no rule firing any more) close as Re-engaged."""
     done = {"Re-engaged": 0, "Canceled": 0}
-    for flag in conn.execute("SELECT id, member_id FROM flags WHERE status != 'Dismissed' AND outcome = 'Open'").fetchall():
+    for flag in conn.execute("SELECT id, member_id, status FROM flags "
+                             "WHERE status != 'Dismissed' AND outcome = 'Open'").fetchall():
         p = patterns.get_profile(conn, flag["member_id"])
         if p is None:
             continue
@@ -163,6 +162,9 @@ def update_outcomes(conn, still_flagged=()):
         if outcome:
             conn.execute("UPDATE flags SET outcome = ?, updated_at = datetime('now', 'localtime') WHERE id = ?",
                          (outcome, flag["id"]))
+            conn.execute("INSERT INTO flag_history (flag_id, username, old_status, new_status, outcome, note) "
+                         "VALUES (?, ?, ?, ?, ?, 'Closed by the flagging run')",
+                         (flag["id"], username, flag["status"], flag["status"], outcome))
             done[outcome] += 1
     return done
 
@@ -197,7 +199,7 @@ def run_flagging(conn, username):
             if found:
                 at_risk[member_id] = (p, found)
 
-    outcomes = update_outcomes(conn, at_risk)
+    outcomes = update_outcomes(conn, username, at_risk)
     new = updated = 0
     for member_id, (p, found) in at_risk.items():
         flag = conn.execute("SELECT * FROM flags WHERE member_id = ? AND status != 'Dismissed' AND outcome = 'Open'",
@@ -226,23 +228,6 @@ def run_flagging(conn, username):
                                "AND outcome = 'Open' AND severity IS NOT NULL GROUP BY severity").fetchall())
     return {"new": new, "updated": updated, "outcomes": outcomes, "message": message + "." + note,
             "counts": {level: counts.get(level, 0) for level in SEVERITY_RANK}}
-
-
-def get_ranked_flags(conn, statuses, severities=("High", "Medium", "Low")):
-    """Open flags, most urgent first: severity, then revenue at risk (unknown last), then the biggest visit drop."""
-    statuses, severities = list(statuses) or [""], list(severities) or [""]
-    df = pd.read_sql_query(f"""
-        SELECT f.id AS flag_id, m.member_id, m.name, m.plan, f.severity, f.signals, f.reason,
-               f.revenue_at_risk, f.status, p.days_since_last_visit
-        FROM flags f JOIN members m ON m.member_id = f.member_id
-        LEFT JOIN member_profiles p ON p.member_id = f.member_id
-        WHERE f.outcome = 'Open' AND f.status IN ({", ".join("?" * len(statuses))})
-          AND f.severity IN ({", ".join("?" * len(severities))})
-        ORDER BY CASE f.severity WHEN 'High' THEN 1 WHEN 'Medium' THEN 2 ELSE 3 END,
-                 f.revenue_at_risk IS NULL, f.revenue_at_risk DESC, f.visit_drop IS NULL, f.visit_drop DESC
-    """, conn, params=statuses + severities)
-    df["signals"] = df["signals"].map(lambda text: ", ".join(LABELS[s] for s in json.loads(text or "[]")))
-    return df
 
 
 def run_all(username):

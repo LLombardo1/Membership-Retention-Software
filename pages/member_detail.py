@@ -3,8 +3,9 @@ import json
 import pandas as pd
 import streamlit as st
 
-from backend import flags, patterns, queries
+from backend import actions, flags, patterns, queries
 from backend.database import get_connection
+from flag_cards import show_buttons, show_message
 from page_helpers import money, require_login
 
 require_login()
@@ -24,6 +25,7 @@ def percent(value):
 
 
 st.title("Member Detail")
+show_message()
 
 member = queries.get_member(st.session_state.get("selected_member"))
 if member is None:
@@ -34,8 +36,10 @@ if member is None:
 
 conn = get_connection()
 profile = patterns.get_profile(conn, member["member_id"])
-conn.close()
 flag = member["flag"]
+item = actions.get_flag(conn, flag["id"]) if flag else None
+history = actions.get_member_history(conn, member["member_id"])
+conn.close()
 
 st.header(member["name"])
 col1, col2, col3 = st.columns(3)
@@ -106,10 +110,19 @@ if flag and flag["flag_evidence"]:
             st.write(f"**{flags.LABELS.get(rule, rule)}**")
             st.json(numbers)
 
-st.subheader("Actions")
-for column, label in zip(st.columns(4), ["Confirm", "Dismiss", "Mark Contacted", "Escalate"]):
-    if column.button(label, width="stretch"):
-        st.info("Coming soon")
+st.subheader("Follow-up")
+st.caption("The app never contacts members. Call or talk to them yourself, then record what happened here.")
+if item:
+    st.write(f"**In:** {actions.tab_of(item['status'], item['outcome'])}")
+    show_buttons(item, "detail_", profile_button=False)
+else:
+    st.write("Nothing to follow up: this member has not been flagged.")
+
+st.subheader("Follow-up history")
+if history.empty:
+    st.info("Nothing recorded yet.")
+else:
+    st.dataframe(history, hide_index=True, width="stretch")
 
 st.divider()
 if st.button("Back to list"):

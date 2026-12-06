@@ -241,6 +241,8 @@ def test_re_engaged_outcome(empty_db):
     assert result["outcomes"]["Re-engaged"] == 1
     assert fetch_value("SELECT outcome FROM flags WHERE member_id = 'DOWN'") == "Re-engaged"
     assert result["new"] == 0
+    # The Done tab can show who closed it
+    assert fetch_value("SELECT note FROM flag_history WHERE outcome = 'Re-engaged'") == "Closed by the flagging run"
 
 
 def test_canceled_outcome(empty_db):
@@ -263,22 +265,6 @@ def test_visit_rules_are_skipped_without_11_weeks(empty_db):
     assert "need 11 weeks of check-ins, have 10" in result["message"]
     assert open_flag("DOWN") is None
     assert open_flag("NEW")["flag_type"] == "new_no_routine"  # not a visit-trend rule, so it still runs
-
-
-def test_ranking_order(empty_db):
-    add_anchor()
-    for member_id in ["A", "B", "C", "D"]:
-        add_member(member_id)
-    rows = [("A", "Low", 500, 1), ("B", "High", None, 2), ("C", "High", 300, 1), ("D", "High", 300, 2.5)]
-    for member_id, severity, revenue, drop in rows:
-        execute("INSERT INTO flags (member_id, flag_type, signals, severity, revenue_at_risk, visit_drop) "
-                "VALUES (?, 'gone_silent', '[\"gone_silent\"]', ?, ?, ?)", (member_id, severity, revenue, drop))
-    conn = get_connection()
-    ranked = flags.get_ranked_flags(conn, ["New"])
-    only_high = flags.get_ranked_flags(conn, ["New"], ["High"])
-    conn.close()
-    assert list(ranked["member_id"]) == ["D", "C", "B", "A"]
-    assert list(only_high["member_id"]) == ["D", "C", "B"]
 
 
 def test_whole_profile_to_flag_with_classes_and_purchases(empty_db):

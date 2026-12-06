@@ -1,6 +1,6 @@
 # Flagging validation results
 
-Written by `tests/test_flagging.py::test_answer_key` on 2026-12-05 22:13.
+Written by `tests/test_flagging.py::test_answer_key` on 2026-12-05 22:25.
 Data: `tests/test_files/01_clubready` (350 members, Aug 25 - Nov 30 2026), uploaded month by month,
 compared with the answer key `tests/answer_key/planted_cases.csv`.
 

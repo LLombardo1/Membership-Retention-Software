@@ -1,7 +1,8 @@
 import pandas as pd
 import streamlit as st
 
-from backend import queries
+from backend import actions, queries
+from backend.database import get_connection
 from page_helpers import money, require_login, show_empty_state
 
 require_login()
@@ -47,14 +48,22 @@ if gym["total"]:
         plans["Expected monthly income"] = plans["Expected monthly income"].map(lambda amount: "-" if pd.isna(amount) else money(amount))
         st.dataframe(plans, hide_index=True, width="stretch")
 
-numbers = queries.get_dashboard_numbers()
+conn = get_connection()
+counts = actions.get_counts(conn)
+conn.close()
 st.subheader("Members at risk")
-col1, col2, col3 = st.columns(3)
-col1.metric("Members flagged", numbers["members_flagged"])
-col2.metric("Revenue at risk", money(numbers["revenue_at_risk"]))
-col3.metric("New flags this week", numbers["new_flags_this_week"])
+col1, col2, col3, col4 = st.columns(4)
+col1.metric("To do", counts["To do"])
+col2.metric("Followed up", counts["Followed up"])
+col3.metric("Waiting on owner", counts["Waiting on owner"])
+col4.metric("Revenue at risk (open)", money(counts["revenue_open"]))
+col1, col2, col3, col4 = st.columns(4)
+col1.metric("Re-engaged", counts["Re-engaged"])
+col2.metric("Canceled", counts["Canceled"])
+col3.metric("Dismissed", counts["Dismissed"])
+col4.metric("New flags this week", counts["new_this_week"])
 
-if numbers["total_members"] == 0:
+if gym["total"] == 0:
     show_empty_state()
 
 st.subheader("What do you want to do?")

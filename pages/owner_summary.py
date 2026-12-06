@@ -1,30 +1,36 @@
 import streamlit as st
 
-from backend import database, queries
+from backend import actions, database, queries
+from backend.database import get_connection
+from flag_cards import show_card, show_message
 from page_helpers import money, require_login
 
 require_login(owner_only=True)
 
 st.title("Owner Summary")
+show_message()
 
-st.subheader("Escalated members")
-escalated = queries.get_escalated()
-if escalated.empty:
-    st.success("Nothing waiting for approval.")
-for _, member in escalated.iterrows():
-    st.write(f"**{member['name']}** - {money(member['revenue_at_risk'])} at risk")
-    st.write(member["reason"] or "No reason recorded.")
-    col1, col2 = st.columns(2)
-    if col1.button("Approve", key=f"approve_{member['flag_id']}"):
-        st.info("Coming soon")
-    if col2.button("Decline", key=f"decline_{member['flag_id']}"):
-        st.info("Coming soon")
+conn = get_connection()
+waiting = actions.get_tab(conn, "Waiting on owner")
+counts = actions.get_counts(conn)
+conn.close()
 
-st.subheader("Outcomes this month")
-outcomes = queries.get_outcome_counts()
-col1, col2 = st.columns(2)
-col1.metric("Re-engaged", outcomes["Re-engaged"])
-col2.metric("Canceled", outcomes["Canceled"])
+st.subheader(f"Waiting for your decision ({len(waiting)})")
+if not waiting:
+    st.success("Nothing waiting for a decision.")
+for item in waiting:
+    show_card(item)
+
+st.subheader("Follow-ups")
+col1, col2, col3, col4 = st.columns(4)
+col1.metric("To do", counts["To do"])
+col2.metric("Followed up", counts["Followed up"])
+col3.metric("Waiting on owner", counts["Waiting on owner"])
+col4.metric("Revenue at risk (open)", money(counts["revenue_open"]))
+col1, col2, col3, col4 = st.columns(4)
+col1.metric("Re-engaged", counts["Re-engaged"])
+col2.metric("Canceled", counts["Canceled"])
+col3.metric("Dismissed", counts["Dismissed"])
 
 st.subheader("Activity log")
 log = queries.get_recent_activity()

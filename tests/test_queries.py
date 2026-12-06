@@ -9,13 +9,8 @@ def add_member(member_id, name):
 def test_everything_works_on_an_empty_database(empty_db):
     assert queries.get_all_members().empty
     assert queries.get_member("M1") is None
-    assert queries.get_escalated().empty
     assert queries.get_recent_activity().empty
     assert queries.count_members() == 0
-    assert queries.get_outcome_counts() == {"Re-engaged": 0, "Canceled": 0}
-    assert queries.get_dashboard_numbers() == {
-        "members_flagged": 0, "revenue_at_risk": 0, "new_flags_this_week": 0, "total_members": 0,
-    }
     assert queries.get_gym_numbers() == {"total": 0, "active": 0, "income": 0, "unpriced": 0, "visits_30_days": 0}
     assert queries.get_plan_breakdown().empty
     assert queries.get_income_by_month().empty

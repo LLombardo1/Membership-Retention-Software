@@ -87,3 +87,8 @@ def test_old_flags_table_accepts_new_flag_types(tmp_path, monkeypatch):
     execute("INSERT INTO flag_history (flag_id) VALUES (2)")  # flag_history still points at flags
     assert fetch_value("SELECT COUNT(*) FROM flags") == 2
     assert fetch_value("SELECT COUNT(*) FROM sqlite_master WHERE name = 'old_flags'") == 0
+    # The follow-up columns were added to the old flag_history
+    conn = database.get_connection()
+    columns = database.table_columns(conn, "flag_history")
+    conn.close()
+    assert {"how", "request_type", "decision", "outcome", "note", "changed_at"} <= set(columns)

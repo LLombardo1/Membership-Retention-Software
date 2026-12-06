@@ -52,23 +52,6 @@ def get_member(member_id):
     return member
 
 
-# ---------- flags ----------
-
-def get_dashboard_numbers():
-    open_flags = fetch_one("""
-        SELECT COUNT(DISTINCT member_id) AS members, COALESCE(SUM(revenue_at_risk), 0) AS revenue
-        FROM flags
-        WHERE status != 'Dismissed' AND outcome = 'Open'
-    """)
-    return {
-        "members_flagged": open_flags["members"],
-        "revenue_at_risk": open_flags["revenue"],
-        "new_flags_this_week": fetch_value(
-            "SELECT COUNT(*) FROM flags WHERE created_at >= datetime('now', 'localtime', '-7 days')"),
-        "total_members": count_members(),
-    }
-
-
 # A member counts as active unless their status says otherwise (members made from check-ins have none)
 ACTIVE = "(m.status IS NULL OR LOWER(m.status) = 'active')"
 PRICED_MEMBERS = "members m LEFT JOIN plan_prices p ON p.plan = m.plan"
@@ -117,26 +100,3 @@ def get_income_by_month():
         GROUP BY Month
         ORDER BY Month DESC
     """)
-
-
-def get_escalated():
-    """Escalated flags still waiting for the owner."""
-    return run_query("""
-        SELECT f.id AS flag_id, m.member_id, m.name, f.reason, f.revenue_at_risk, f.request_type
-        FROM flags f
-        JOIN members m ON m.member_id = f.member_id
-        WHERE f.status = 'Escalated' AND f.outcome = 'Open'
-        ORDER BY f.revenue_at_risk DESC
-    """)
-
-
-def get_outcome_counts():
-    """How many flags ended as Re-engaged or Canceled this month."""
-    counts = run_query("""
-        SELECT outcome, COUNT(*) AS total
-        FROM flags
-        WHERE outcome != 'Open' AND updated_at >= date('now', 'localtime', 'start of month')
-        GROUP BY outcome
-    """)
-    totals = dict(zip(counts["outcome"], counts["total"]))
-    return {"Re-engaged": int(totals.get("Re-engaged", 0)), "Canceled": int(totals.get("Canceled", 0))}

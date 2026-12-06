@@ -18,6 +18,7 @@ members and follow up with them, and the owner approves escalations and tracks t
 ```
 app.py              Start here: builds the page menu (only Login until you log in)
 page_helpers.py     Shared page code: login check, sidebar, empty state
+flag_cards.py       The to-do item for one flag and its buttons (At-Risk, Member Detail, Owner Summary)
 
 pages/              One file per screen (only Streamlit code, no SQL)
     login.py  dashboard.py  upload.py  at_risk.py  member_detail.py
@@ -34,7 +35,8 @@ backend/            All the logic (no Streamlit code)
     coverage.py     The data coverage report shown after an import
     prices.py       Plan prices (Settings > Plan Prices) and revenue at risk
     patterns.py     Member behavior profiles: what is normal for each member
-    flags.py        The flag rules, severity, and the ranked At-Risk list
+    flags.py        The flag rules and severity
+    actions.py      Staff follow-ups, owner decisions, the At-Risk tabs and their counts
 
 tests/              One test file per backend file, plus test_pages.py
     test_files/     4 folders of fake CSV exports to upload by hand
@@ -262,6 +264,30 @@ The rule thresholds are shown read-only under **Settings**. Changing one means r
 answer-key check (`tests/test_flagging.py`) first. The latest results are in
 [docs/validation_results.md](docs/validation_results.md).
 
+## Following up on flags
+The **At-Risk Members** page is a to-do list for staff, in four tabs:
+
+| Tab | What's in it |
+|---|---|
+| To do | New flags nobody has followed up yet |
+| Followed up | Staff talked to the member |
+| Waiting on owner | Staff asked the owner for a discount, a freeze or something else |
+| Done | Not a concern, or closed as Re-engaged or Canceled |
+
+Each tab is ordered by severity, then revenue at risk (Unknown last). **The app never contacts members**:
+staff call or talk to them outside the app and record it here. Only these moves are allowed
+(`ALLOWED_MOVES` in `backend/actions.py`). Anything else is refused and written to the activity log.
+
+| From | Can go to |
+|---|---|
+| New / Confirmed | Followed up (how + a note), Not a concern (reason), Needs owner (request + a note) |
+| Followed up | Followed up again, Needs owner, Re-engaged, Canceled |
+| Waiting on owner | Back to Followed up, only when the owner approves or declines |
+
+Every change adds a row to `flag_history` (who, when, how, reason, request, decision, note) and a line
+to the activity log. Member Detail shows the same buttons and the member's follow-up history. The Dashboard and
+Owner Summary show the count in each tab, Re-engaged, Canceled, Dismissed, and revenue at risk still open.
+
 ## Demo
 1. Run the app and log in as **owner** / owner123.
 2. Open **Upload CSVs** and upload `tests/test_files/01_clubready/plan_prices.csv` with the files in
@@ -270,16 +296,19 @@ answer-key check (`tests/test_flagging.py`) first. The latest results are in
 4. Click **Go to At-Risk Members**: High flags are at the top, biggest revenue first.
 5. Open a High member: read the reason, their profile (usual days and time, visits before vs now,
    regular class) and the weekly visits chart with the baseline line.
-6. Open **Owner Summary** and scroll to the activity log to see the uploads and "Flagging run" entries.
+6. Back on **At-Risk Members**, click **Followed up** on a High member, pick Phone call, write a note and
+   Save: they move to the **Followed up** tab. Click **Needs owner** on another, ask for a Freeze.
+7. Open **Owner Summary**: the freeze request is at the top. Approve it, then scroll to the activity log
+   to see the uploads, the "Flagging run" entries and each follow-up.
 
 ## Known limitations
 These parts show "Coming soon" for now:
 - AI-written explanations for flags (reasons are written from templates)
-- Flag actions on Member Detail (Confirm, Dismiss, Mark Contacted, Escalate)
-- Approve / Decline on Owner Summary
 - Saving the gym details form on Settings (plan prices and column mappings do save)
 - Add member
 - There is no way to add users or change passwords from the app yet
+- Nothing sets the Confirmed status yet; Confirmed flags are shown in To do with New ones
+- A member marked Re-engaged who still matches a rule is flagged again on the next upload
 
 Import limits:
 - A column where every date could be either way round (like 05/03/2026) is read month-first (US style).

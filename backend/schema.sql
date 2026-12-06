@@ -137,13 +137,19 @@ CREATE TABLE IF NOT EXISTS flags (
     updated_at TEXT DEFAULT (datetime('now', 'localtime'))
 );
 
+-- Every change to a flag: staff follow-ups, the owner's decisions, and outcomes (backend/actions.py)
 CREATE TABLE IF NOT EXISTS flag_history (
     id INTEGER PRIMARY KEY,
     flag_id INTEGER NOT NULL REFERENCES flags(id),
     username TEXT,
     old_status TEXT,
     new_status TEXT,
-    reason TEXT,
+    reason TEXT,        -- why it's not a concern (Vacation, Injury, ...)
+    how TEXT,           -- how staff reached the member (Phone call, In person, ...)
+    request_type TEXT,  -- what staff asked the owner for (Discount, Freeze, Other)
+    decision TEXT,      -- the owner's answer (Approved, Declined)
+    outcome TEXT,       -- Re-engaged or Canceled, when the change closed the flag
+    note TEXT,
     changed_at TEXT DEFAULT (datetime('now', 'localtime'))
 );
 
