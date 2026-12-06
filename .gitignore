@@ -9,3 +9,6 @@ retention.db
 .env
 # The Gemini key lives here and must never reach GitHub (copy secrets.toml.example)
 .streamlit/secrets.toml
+# Editor backups of it too (nano leaves secrets.toml.save), but keep the example file
+.streamlit/secrets.toml*
+!.streamlit/secrets.toml.example

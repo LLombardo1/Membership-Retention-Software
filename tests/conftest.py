@@ -16,8 +16,12 @@ def empty_db(tmp_path, monkeypatch):
 @pytest.fixture(autouse=True)
 def never_call_gemini(monkeypatch):
     """No test may reach the real Gemini API, even if a real key is in .streamlit/secrets.toml."""
+    import streamlit as st
+
     from backend import explain
 
     def blocked(key):
         raise AssertionError("A test tried to create a real Gemini client")
     monkeypatch.setattr(explain, "make_client", blocked)
+    # Tests never see the real key: they start with no secrets (tests that need a key set a fake one)
+    monkeypatch.setattr(st, "secrets", {})
