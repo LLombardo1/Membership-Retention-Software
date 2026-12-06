@@ -3,7 +3,6 @@ C5 Explanation Generator + C6 Explanation Checker.
 
 The report asks Gemini for 2 sentences (what changed + why check in now) for each open flag, High first.
 To use as little of the free quota as possible:
-- a saved sentence (data/saved_explanations.csv) with the same rule and numbers is used with no call at all,
 - members already explained with the same rule and numbers are skipped,
 - each member is one short line of numbers (never names, IDs, contact details, prices or notes),
 - 25 members a request (10 for Gemma), one request at a time, 5 seconds apart, at most 50 a day,
@@ -11,11 +10,9 @@ To use as little of the free quota as possible:
 Every answer is checked (C6) before it's saved. No database connection is open while Gemini answers.
 """
 
-import csv
 import hashlib
 import json
 import math
-import os
 import re
 import time
 from contextlib import closing
@@ -24,7 +21,7 @@ import requests
 import streamlit as st
 
 from backend import patterns
-from backend.database import PROJECT_DIR, get_connection
+from backend.database import get_connection
 
 GEMINI_URL = "https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
 MODELS = ["gemini-3.5-flash-lite", "gemini-3.1-flash-lite", "gemma-4-31b-it"]  # tried in this order
@@ -34,7 +31,6 @@ MAX_REQUESTS_PER_DAY = 50  # counted in the activity log, across all models
 SECONDS_BETWEEN_REQUESTS = 5
 TIMEOUT = 180  # seconds
 MAX_WORDS = 30  # per sentence
-SAVED_FILE = os.path.join(PROJECT_DIR, "data", "saved_explanations.csv")
 PROMPT_VERSION = "3-short-lines"  # part of the saved hash, so answers from an older prompt are written again
 WINDOWS = {3.0, 8.0}  # "the last 3 weeks" and "the 8 weeks before": in the prompt, so not invented numbers
 
@@ -226,14 +222,6 @@ def requests_today(conn):
                         "AND date(created_at) = date('now', 'localtime')").fetchone()[0]
 
 
-def load_saved():
-    """{(rule, numbers line): the 2 sentences} from data/saved_explanations.csv, or {} if there's no file."""
-    if not os.path.exists(SAVED_FILE):
-        return {}
-    with open(SAVED_FILE, newline="", encoding="utf-8") as file:
-        return {(row["rule"], row["numbers"]): row["text"] for row in csv.DictReader(file)}
-
-
 def open_flags(conn):
     """Every open flag with its facts: High, then Medium, then Low (biggest revenue at risk first)."""
     rows = conn.execute("""
@@ -255,10 +243,10 @@ def explain_open_flags(username, progress=None):
     """
     Explain the open flags whose rule or numbers changed since they were last explained.
     progress(step, text) is called with step 3 of the report's progress screen, if given.
-    Returns {"enabled", "written", "saved", "template", "left", "requests", "failed", "stopped", "error"}:
-    saved = from saved_explanations.csv, template = rejected by the checker, left = tried next run.
+    Returns {"enabled", "written", "template", "left", "requests", "failed", "stopped", "error"}:
+    template = rejected by the checker, left = tried next run.
     """
-    counts = {"enabled": False, "written": 0, "saved": 0, "template": 0, "left": 0, "requests": 0, "failed": 0,
+    counts = {"enabled": False, "written": 0, "template": 0, "left": 0, "requests": 0, "failed": 0,
               "stopped": False, "error": None}
     key, models = get_ai_settings()
     if not key:  # no key: no request is made, the templates are used
@@ -269,23 +257,13 @@ def explain_open_flags(username, progress=None):
         return counts
     counts["enabled"] = True
 
-    # 1. Saved sentences first: no call at all
-    saved = load_saved()
-    queue = []
-    with closing(get_connection()) as conn, conn:
-        for flag in open_flags(conn):
-            if flag["explained_evidence"] == flag["evidence"]:
-                continue  # already explained with the same rule and numbers
-            text = saved.get((flag["facts"]["rule"], numbers_line(flag["facts"])))
-            if text:
-                save_ai(conn, flag["id"], text, flag["evidence"])
-                counts["saved"] += 1
-            else:
-                queue.append(flag)
+    # 1. Skip members already explained with the same rule and numbers
+    with closing(get_connection()) as conn:
+        queue = [flag for flag in open_flags(conn) if flag["explained_evidence"] != flag["evidence"]]
     if progress and not queue:
         progress(3, "AI explanations are up to date")
 
-    # 2. The rest from Gemini, one request at a time, moving to the next model when one is limited
+    # 2. Ask Gemini, one request at a time, moving to the next model when one is limited
     model_number = 0
     while queue:
         with closing(get_connection()) as conn:
@@ -342,8 +320,7 @@ def summary(counts):
     """The one line for the activity log and the report."""
     if not counts or not counts["enabled"]:
         return "AI explanations: using templates (no key set)."
-    text = (f"AI explanations: {counts['written']} written, {counts['saved']} from saved, "
-            f"{counts['template']} rejected by the checker, {counts['requests']} requests")
+    text = (f"AI explanations: {counts['written']} written, {counts['template']} rejected by the checker, {counts['requests']} requests")
     if counts["error"] == "daily request cap":
         text += f". Daily limit of {MAX_REQUESTS_PER_DAY} requests reached"
     elif counts["error"]:

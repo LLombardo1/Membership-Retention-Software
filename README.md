@@ -39,7 +39,7 @@ backend/            All the logic (no Streamlit pages)
     prices.py       Plan prices, revenue at risk, and the data coverage report
     patterns.py     What is normal for each member
     flags.py        The flag rules, severity, and run_all() (the Run report button)
-    explain.py      Gemini explanations and the checker
+    explain.py      Gemini explanations, model fallback, daily cap and the checker
     actions.py      record() a follow-up step, assign(), the tabs and the dashboard counts
 
 tests/              One test file per backend file, plus test_pages.py and test_security.py
@@ -328,59 +328,39 @@ answer key: at least 85% recall, at most 15% false flags, the list in under 5 se
 The owner chooses AI for each report: **Upload -> Import files -> Run report -> AI on or off** in the
 pop-up (the toggle starts on; it's off and greyed out when no key is set). The choice is for that run only,
 never a saved setting, and each run is logged ("Report run (AI on) by owner"). With AI on, Gemini rewrites
-the reason for every open **High** or **Medium** flag as 2 sentences (up to 30 words each), and picks a
-suggested next step (Call this week, Say hello at their usual time, Send a check-in text from staff phone, or
-Needs owner, which means use **Escalate**). With AI off, or no key, Gemini isn't called and the template
-sentences are used. Members already explained with the same numbers are skipped, so re-running the report
-from At-Risk Members doesn't use up the AI limit. **Gym Setup > Flagging rules** says whether a key is set.
+the reason for every open flag (High, then Medium, then Low) as 2 sentences of up to 30 words each. The
+suggested next step always comes from the template. With AI off, or no key, Gemini isn't called and the
+template sentences are used. **Gym Setup > Flagging rules** says whether a key is set.
 
 **How the AI works**
 1. Rules in Python find members whose visits dropped.
-2. Only numbers and signal names are sent to Gemini; never names, IDs or contact details.
-3. Gemini writes 2 sentences: what changed and why to check in.
-4. A checker confirms the numbers match, the length is right and there's no personal info or promises;
-   discount/freeze ideas become "Needs owner".
-5. If anything fails, a template sentence is used instead.
-6. Answers are saved so the same member isn't sent again unless their numbers change.
+2. Members already explained with the same rule and numbers are skipped.
+3. The rest go to Gemini, 25 members per request (10 for Gemma), one request at a time, 5 seconds apart.
+4. A checker confirms the numbers match, the length is right and there's no personal info or promises.
+5. If anything fails, the template sentence is used instead.
 
-Every card shows the 2 sentences, then one grey line: **Next step: ... | Source: AI** (or Template). The template has the same shape (what changed + why check in), so cards look the
-same either way.
+**What is sent.** One short line per member, numbered 1, 2, 3 in each request (never the member ID):
+`id=1; rule=gone_silent; weekly_avg_before=3.6; weekly_avg_now=0.0; days_since_last_visit=22; plan=Basic`.
+Never names, member IDs, barcodes, emails, phones, prices, revenue, assigned staff or notes. The instructions
+are 6 lines, and the answer is compact JSON: `[{"id": 1, "text": "..."}]`.
 
-**What is sent.** Only the severity, the signal names and the numbers each rule used (visits a week before
-and now, days since last visit, usual days and time, regular class, no-shows, declined payments, spend,
-the recurring purchase). Never names, member IDs, barcodes, emails, phones, prices, revenue, assigned staff
-or notes. Flags are numbered 1, 2, 3 in each request, never by their ID. The free tier of Gemini may use
-inputs to improve Google's products, which is why only numbers are sent, and only synthetic test data
-should be used with it.
+**Models** (top of `backend/explain.py`): `MODELS = gemini-3.5-flash-lite, gemini-3.1-flash-lite,
+gemma-4-31b-it`. If `LLM_MODEL` is in secrets it is tried first. Gemini models get `thinkingBudget: 0`,
+`maxOutputTokens: 2000` and a JSON answer; Gemma gets only `maxOutputTokens`. On a 429, a quota error or a bad
+answer, the same batch goes to the next model, and the model that works is kept for the rest of the run. If
+every model is out, the rest keep their template sentences until the next run.
 
-**The request.** A `POST` to
-`https://generativelanguage.googleapis.com/v1beta/models/{LLM_MODEL}:generateContent` with the key in the
-`x-goog-api-key` header, temperature 0.2, JSON answers, a 180-second timeout and up to 20 flags per request.
-
-**Pacing for the free limit** (constants at the top of `backend/explain.py`): 20 members per request
-(`BATCH_SIZE`), at most 5 requests per run (`MAX_REQUESTS_PER_RUN`, so 100 members), sent one at a time with
-6 seconds between them (`SECONDS_BETWEEN_REQUESTS`). High members go first (biggest revenue at risk first),
-then Medium; Low is never sent. Members already explained with the same numbers are skipped, so a re-run only
-sends what changed. Whoever doesn't fit keeps the template and is sent on the next run.
-
-**When Gemini says no:** a 429 that asks to wait 30 seconds or less (`Retry-After`, or "retry in N s") is
-retried once after that wait; a timeout or 5xx is retried once after 5 seconds; a used-up daily quota stops
-at once. When a run stops early the report says how many were written and how many wait for the next run.
+**Daily cap.** At most 50 requests a day (`MAX_REQUESTS_PER_DAY`), counted from the "AI request" rows in the
+activity log across all models. Each row says which model wrote the batch and the tokens in/out (from
+`usageMetadata`). When the cap is reached the run summary says so.
 
 **The checker (C6).** An answer is rejected, and the template kept, if it isn't exactly 2 sentences of at
 most 30 words each, if any number isn't in that member's facts (rounding to a whole number is fine, so
 "about 4" is fine for 3.62, and "two weeks" counts as 2), if it contains an email, phone number, link or the
 member's name, or if it promises anything (free, refund, guarantee, % off...). Each rejection is logged
 with the check that failed, never the text.
-**Owner topics:** sentences about a discount, freeze, pause, price or deal are rejected ("owner topic"), so
-staff never see the AI suggest them, and the template is kept. A suggested step about them becomes
-"Needs owner" (those are the owner's decision).
-
-**It always works.** No key, or AI off, means no request is made. A timeout, an error or bad JSON stops the
-calls for that run: the rest use templates, flagging still finishes, and they're tried again on the next
-run. If the daily limit is hit (`HTTP 429`) the report says "Daily AI limit reached, so template sentences
-were used for the rest." Each run adds one line to the activity log, like "AI explanations: 12
-written, 2 used template (1 rejected by checker, 1 policy overrides, 0 failed calls)".
+**It always works.** No key, or AI off, means no request is made. Flagging always finishes; members
+without AI sentences keep the template and are tried again on the next run.
 
 **No locked database.** The flags are read and the connection is closed before Gemini is asked; each
 batch's answers are saved with a new, short connection. Every connection waits up to 30 seconds for
@@ -391,7 +371,7 @@ another one to finish writing (and the database uses WAL), so a slow Gemini answ
 ```toml
 DB_KEY = "..."            # required: make one with the command below, and keep it safe
 GEMINI_API_KEY = "..."    # optional: without it, template sentences are used
-LLM_MODEL = "gemini-flash-latest"
+# LLM_MODEL = "..."      # optional: a model to try before the list in explain.py
 ```
 Make a DB_KEY with:
 ```bash

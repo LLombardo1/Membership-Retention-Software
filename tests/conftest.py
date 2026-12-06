@@ -34,6 +34,4 @@ def never_call_gemini(monkeypatch):
     # ...and never really wait between Gemini requests: every sleep is just written down
     sleeps = []
     monkeypatch.setattr(explain, "time", SimpleNamespace(sleep=sleeps.append))
-    # ...and never use the real data/saved_explanations.csv (tests that need one write their own)
-    monkeypatch.setattr(explain, "SAVED_FILE", "no_saved_file_in_tests.csv")
     return sleeps

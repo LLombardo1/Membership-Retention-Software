@@ -1,6 +1,5 @@
 """Gemini explanations (backend/explain.py) with a fake requests.post. The real API is never called."""
 
-import csv
 import json
 import os
 import sqlite3
@@ -19,6 +18,7 @@ CLUBREADY = Path(ROOT) / "tests" / "test_files" / "01_clubready"
 FAKE_KEY = "AIzaTESTKEY"
 GOOD = "Visits dropped from about 3 to 0.7 a week over the last 3 weeks. They were a steady regular, so a " \
        "quick hello could help."
+NO_NUMBERS = "Their visits have dropped lately. A quick hello could catch a problem early."  # passes for everyone
 LINE = "id=1; rule=declining_regular; weekly_avg_before=3.0; weekly_avg_now=0.7; days_since_last_visit=9; plan=Basic"
 
 
@@ -190,7 +190,7 @@ def test_bad_json_also_tries_the_next_model(empty_db, monkeypatch):
     make_flag()
     assert explain.explain_open_flags("owner")["written"] == 1
     assert [call["model"] for call in calls] == ["gemini-3.5-flash-lite", "gemini-3.1-flash-lite"]
-    assert audit("AI request")[0] == "gemini-3.5-flash-lite, 1 members: JSONDecodeError"
+    assert audit("AI request")[0] == "gemini-3.5-flash-lite, 1 members: ValueError"  # only the error type
 
 
 # ---------- fewer requests ----------
@@ -238,39 +238,6 @@ def test_daily_cap_stops_calls(empty_db, monkeypatch):
     assert len(calls) == 1 and counts["requests"] == 0  # still capped today
 
 
-# ---------- saved sentences ----------
-
-def test_saved_sentences_are_used_with_no_call(empty_db, monkeypatch, tmp_path):
-    set_key(monkeypatch)
-    calls = fake_gemini(monkeypatch, answer())
-    saved_text = "Visits fell from 3 to 0.7 a week. A quick hello at the desk could help."
-    path = tmp_path / "saved_explanations.csv"
-    with open(path, "w", newline="") as file:
-        writer = csv.writer(file)
-        writer.writerow(["member_id", "rule", "numbers", "text"])
-        writer.writerow(["M1", "declining_regular", LINE.split("rule=declining_regular; ")[1], saved_text])
-    monkeypatch.setattr(explain, "SAVED_FILE", str(path))
-    flag_id = make_flag()
-    other = make_flag("M2", "Ben Cho", recent=0.3)  # different numbers: not in the file
-    counts = explain.explain_open_flags("owner")
-    assert (counts["saved"], counts["written"]) == (1, 1)
-    assert (flag(flag_id)["explanation"], flag(flag_id)["explanation_source"]) == (saved_text, "ai")
-    assert len(calls) == 1 and len(calls[0]["lines"]) == 1  # only Ben was sent
-    assert flag(other)["explanation"] == GOOD
-
-
-def test_only_saved_sentences_means_no_call_at_all(empty_db, monkeypatch, tmp_path):
-    set_key(monkeypatch)
-    calls = fake_gemini(monkeypatch, answer())
-    path = tmp_path / "saved_explanations.csv"
-    path.write_text("member_id,rule,numbers,text\nM1,declining_regular,"
-                    f"\"{LINE.split('rule=declining_regular; ')[1]}\",{GOOD}\n")
-    monkeypatch.setattr(explain, "SAVED_FILE", str(path))
-    make_flag()
-    counts = explain.explain_open_flags("owner")
-    assert calls == [] and (counts["saved"], counts["requests"]) == (1, 0)
-
-
 # ---------- no key, no request ----------
 
 @pytest.mark.parametrize("secrets", [{}, {"GEMINI_API_KEY": ""}, {"GEMINI_API_KEY": "PASTE_KEY_HERE"}])
@@ -302,10 +269,12 @@ def test_secrets_that_cant_be_read_mean_no_key(monkeypatch):
 def test_nothing_personal_is_sent(empty_db, monkeypatch):
     set_key(monkeypatch)
     calls = fake_gemini(monkeypatch, answer())
-    make_flag("SECRET-ID-77", "Zelda Quixote")
+    flag_id = make_flag("SECRET-ID-77", "Zelda Quixote")
+    execute("INSERT INTO flag_history (flag_id, username, note) VALUES (?, 'staff', encrypt('Her knee hurts'))",
+            (flag_id,))
     explain.explain_open_flags("owner")
     sent = json.dumps(calls[0]["body"]).lower()
-    for private in ["zelda", "quixote", "secret-id-77", "bc-secret", "348", "29", "staff", "revenue", "note",
+    for private in ["zelda", "quixote", "secret-id-77", "bc-secret", "348", "29", "assigned", "revenue", "knee",
                     FAKE_KEY.lower()]:
         assert private not in sent, private
 
@@ -395,7 +364,6 @@ def test_explain_crashing_never_breaks_flagging(empty_db, monkeypatch):
 # ---------- the report pop-up and progress screen ----------
 
 NOVEMBER = [CLUBREADY / "plan_prices.csv"] + sorted((CLUBREADY / "2026-11").glob("*.csv"))
-NO_NUMBERS = "Their visits have dropped lately. A quick hello could catch a problem early."  # passes for everyone
 
 
 def import_clubready(progress=None):

@@ -134,6 +134,6 @@ def show_report():
         box.update(label=f"Done: {sum(counts.values())} members flagged", state="complete", expanded=False)
 
     stat_row([("Flagged", sum(counts.values())), ("High", counts["High"]), ("Medium", counts["Medium"]),
-              ("Low", counts["Low"]), ("AI Explanations", ai["written"] + ai["saved"] if ai else 0)])
+              ("Low", counts["Low"]), ("AI Explanations", ai["written"] if ai else 0)])
     if ai and ai["stopped"]:  # daily cap, or every model out of quota: the rest use templates until next run
         st.info(explain.summary(ai))
