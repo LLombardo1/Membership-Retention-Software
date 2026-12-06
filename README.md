@@ -16,13 +16,14 @@ members and follow up with them, and the owner approves escalations and tracks t
 
 ## Project layout
 ```
-app.py              Start here: builds the page menu (only Login until you log in)
+app.py              Start here: builds the page menu for each role (only Login until you log in)
 page_helpers.py     Shared page code: login check, sidebar, empty state
-flag_cards.py       The to-do item for one flag and its buttons (At-Risk, Member Detail, Owner Summary)
+flag_cards.py       The to-do item for one flag and its buttons (My Follow-ups, At-Risk, Owner Review)
 
 pages/              One file per screen (only Streamlit code, no SQL)
-    login.py  dashboard.py  upload.py  at_risk.py  member_detail.py
-    owner_summary.py  members.py  settings.py  help.py
+    login.py  my_followups.py (staff)  help.py
+    dashboard.py  owner_review.py  at_risk.py  members.py  member_detail.py
+    upload.py  owner_summary.py  settings.py      (owner only)
 
 backend/            All the logic (no Streamlit code)
     schema.sql      Every table, in plain SQL
@@ -33,7 +34,7 @@ backend/            All the logic (no Streamlit code)
     csv_reader.py   Reading a CSV and detecting what's in it, saved column mappings
     csv_import.py   Checking rows and saving them
     coverage.py     The data coverage report shown after an import
-    prices.py       Plan prices (Settings > Plan Prices) and revenue at risk
+    prices.py       Plan prices (Settings > Plans and prices) and revenue at risk
     patterns.py     Member behavior profiles: what is normal for each member
     flags.py        The flag rules and severity
     actions.py      Staff follow-ups, owner decisions, the At-Risk tabs and their counts
@@ -68,7 +69,15 @@ The app opens at http://localhost:8501. Stop it with Ctrl + C.
 | staff | staff123 | Staff |
 | owner | owner123 | Owner |
 
-The role comes from the database. Only the Owner can open the Owner Summary page.
+The role comes from the database. The owner can add more staff logins under **Settings > Staff accounts**.
+
+| Role | Sees |
+|---|---|
+| Staff | **My Follow-ups** (only the members assigned to them) and Help. No uploads, no member list. |
+| Owner | Every page: Dashboard, Owner Review, At-Risk Members, All Members, Upload CSVs, Owner Summary, Settings |
+
+Pages check the role, and so does the backend: staff can only change follow-ups assigned to them, and only
+the owner can assign follow-ups or approve and decline requests.
 
 ## Run tests
 ```bash
@@ -158,10 +167,12 @@ Excel files renamed to .csv are rejected with "This file couldn't be read: <reas
 Files over 50 MB or 250,000 rows are rejected too. Nothing is stored from a rejected file.
 
 **Plan prices.** Many exports (like ClubReady's) have no prices. The owner sets a monthly price per
-plan under **Settings > Plan Prices**, by typing them in or uploading a CSV with `Plan` and
+plan under **Settings > Plans and prices**, by typing them in or uploading a CSV with `Plan` and
 `Monthly Price` columns. A price CSV dropped in with the other files on the Upload page is saved too.
 A member's own price wins; otherwise their plan's price is used. Revenue at
-risk = monthly price x 12. Every price change is written to the activity log.
+risk = monthly price x 12. In the table the owner can change a price, add a plan in the empty bottom
+row, or delete a row, then click **Save prices**. Open flags get the new revenue at risk right away.
+Every price change is written to the activity log.
 
 **Partial data.** Only check-ins are required. Until a members file has been uploaded, a member is
 created for each new member ID in the check-ins, using the name in the file if there is one (otherwise
@@ -265,7 +276,10 @@ answer-key check (`tests/test_flagging.py`) first. The latest results are in
 [docs/validation_results.md](docs/validation_results.md).
 
 ## Following up on flags
-The **At-Risk Members** page is a to-do list for staff, in four tabs:
+New flags start unassigned. On **Owner Review** the owner assigns each one to a staff member (one at a
+time in the table, or all unassigned ones at once) and sees each staff member's workload. Staff then
+work through their **My Follow-ups** list. The owner's **At-Risk Members** page shows everyone's
+follow-ups. Both pages use the same four tabs:
 
 | Tab | What's in it |
 |---|---|
@@ -286,7 +300,8 @@ staff call or talk to them outside the app and record it here. Only these moves 
 
 Every change adds a row to `flag_history` (who, when, how, reason, request, decision, note) and a line
 to the activity log. Member Detail shows the same buttons and the member's follow-up history. The Dashboard and
-Owner Summary show the count in each tab, Re-engaged, Canceled, Dismissed, and revenue at risk still open.
+Owner Summary show the count in each tab, Re-engaged, Canceled, Dismissed, how many aren't assigned, and
+revenue at risk still open. Requests from staff wait for the owner at the top of **Owner Review**.
 
 ## Demo
 1. Run the app and log in as **owner** / owner123.
@@ -296,19 +311,21 @@ Owner Summary show the count in each tab, Re-engaged, Canceled, Dismissed, and r
 4. Click **Go to At-Risk Members**: High flags are at the top, biggest revenue first.
 5. Open a High member: read the reason, their profile (usual days and time, visits before vs now,
    regular class) and the weekly visits chart with the baseline line.
-6. Back on **At-Risk Members**, click **Followed up** on a High member, pick Phone call, write a note and
-   Save: they move to the **Followed up** tab. Click **Needs owner** on another, ask for a Freeze.
-7. Open **Owner Summary**: the freeze request is at the top. Approve it, then scroll to the activity log
-   to see the uploads, the "Flagging run" entries and each follow-up.
+6. Open **Owner Review** and click **Give all ... unassigned follow-ups to staff**.
+7. Log out and log in as **staff** / staff123. Only **My Follow-ups** and Help are in the menu.
+   Click **Followed up** on the first member, pick Phone call, write a note and Save: they move to the
+   **Followed up** tab. Click **Needs owner** on another and ask for a Freeze.
+8. Log back in as the owner. **Owner Review** shows the freeze request at the top: Approve it.
+   **Owner Summary** has the activity log with the uploads, the "Flagging run" entries and each follow-up.
 
 ## Known limitations
 These parts show "Coming soon" for now:
 - AI-written explanations for flags (reasons are written from templates)
-- Saving the gym details form on Settings (plan prices and column mappings do save)
-- Add member
-- There is no way to add users or change passwords from the app yet
+- Adding a member by hand (members come from uploaded CSVs)
 - Nothing sets the Confirmed status yet; Confirmed flags are shown in To do with New ones
 - A member marked Re-engaged who still matches a rule is flagged again on the next upload
+- A new flag for a member isn't given to the staff member who had their last one: the owner assigns it again
+- Staff accounts can be added but not removed, and passwords can't be changed from the app yet
 
 Import limits:
 - A column where every date could be either way round (like 05/03/2026) is read month-first (US style).

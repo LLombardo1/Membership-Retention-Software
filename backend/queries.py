@@ -15,6 +15,20 @@ def get_recent_activity(limit=20):
                      "ORDER BY created_at DESC, id DESC LIMIT ?", (limit,))
 
 
+# ---------- settings ----------
+
+def get_setting(key, default=""):
+    row = fetch_one("SELECT value FROM app_settings WHERE key = ?", (key,))
+    return row["value"] if row and row["value"] else default
+
+
+def set_setting(key, value, username):
+    execute("""INSERT INTO app_settings (key, value, updated_by) VALUES (?, ?, ?)
+               ON CONFLICT (key) DO UPDATE SET value = excluded.value, updated_by = excluded.updated_by,
+                   updated_at = datetime('now', 'localtime')""", (key, value, username))
+    log_action(username, "changed setting", f"{key}: {value}")
+
+
 # ---------- members ----------
 
 def count_members():
@@ -22,13 +36,15 @@ def count_members():
 
 
 def get_all_members(search=""):
-    """All members whose name contains the search text, with their last visit."""
+    """All members whose name contains the search text, with their last visit and open flag severity."""
     # Escape LIKE's wildcards so "%" and "_" are searched for as normal characters
     search = search.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
     return run_query("""
         SELECT m.member_id, m.name, m.plan, COALESCE(m.monthly_price, p.monthly_price) AS monthly_price,
                m.join_date, m.status,
-               (SELECT MAX(checkin_time) FROM checkins c WHERE c.member_id = m.member_id) AS last_visit
+               (SELECT MAX(checkin_time) FROM checkins c WHERE c.member_id = m.member_id) AS last_visit,
+               (SELECT severity FROM flags f WHERE f.member_id = m.member_id AND f.outcome = 'Open'
+                AND f.status != 'Dismissed' ORDER BY f.id DESC LIMIT 1) AS at_risk
         FROM members m
         LEFT JOIN plan_prices p ON p.plan = m.plan
         WHERE m.name LIKE ? ESCAPE '\\'

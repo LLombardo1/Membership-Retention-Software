@@ -2,7 +2,9 @@
 
 import bcrypt
 
-from backend.database import execute, fetch_one
+import re
+
+from backend.database import execute, fetch_one, run_query
 
 DEFAULT_USERS = [
     ("staff", "staff123", "Staff"),
@@ -30,6 +32,29 @@ def create_default_users():
         if get_user(username) is None:
             execute("INSERT INTO users (username, password_hash, role) VALUES (?, ?, ?)",
                     (username, hash_password(password), role))
+
+
+def list_users():
+    return run_query("SELECT username AS Username, role AS Role, created_at AS Added FROM users ORDER BY role, username")
+
+
+def list_staff():
+    """Usernames the owner can assign follow-ups to."""
+    return run_query("SELECT username FROM users WHERE role = 'Staff' ORDER BY username")["username"].tolist()
+
+
+def add_staff(username, password):
+    """Create a staff login. Returns an error message, or None if it worked."""
+    username = (username or "").strip().lower()
+    if not re.fullmatch(r"[a-z0-9_.]{3,30}", username):
+        return "Usernames are 3-30 letters, numbers, dots or underscores."
+    if get_user(username):
+        return f"There is already a user called {username}."
+    if len(password or "") < 8 or len(password.encode("utf-8")) > 72:
+        return "Passwords need 8 to 72 characters."
+    execute("INSERT INTO users (username, password_hash, role) VALUES (?, ?, 'Staff')",
+            (username, hash_password(password)))
+    return None
 
 
 def check_login(username, password):

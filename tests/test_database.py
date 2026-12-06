@@ -5,7 +5,7 @@ from backend.database import execute, fetch_value
 
 ALL_TABLES = ["users", "members", "checkins", "class_bookings", "purchases", "member_profiles",
               "profile_history", "flags", "flag_history", "imports", "plan_prices", "column_mappings", "audit_log",
-              "declined_payments"]
+              "declined_payments", "app_settings"]
 
 
 def count(table):

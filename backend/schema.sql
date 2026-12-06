@@ -133,6 +133,7 @@ CREATE TABLE IF NOT EXISTS flags (
     outcome TEXT NOT NULL DEFAULT 'Open'
         CHECK (outcome IN ('Open', 'Re-engaged', 'Canceled')),
     request_type TEXT,
+    assigned_to TEXT,  -- the staff username the owner gave this follow-up to (NULL = not assigned yet)
     created_at TEXT DEFAULT (datetime('now', 'localtime')),
     updated_at TEXT DEFAULT (datetime('now', 'localtime'))
 );
@@ -149,6 +150,7 @@ CREATE TABLE IF NOT EXISTS flag_history (
     request_type TEXT,  -- what staff asked the owner for (Discount, Freeze, Other)
     decision TEXT,      -- the owner's answer (Approved, Declined)
     outcome TEXT,       -- Re-engaged or Canceled, when the change closed the flag
+    assigned_to TEXT,   -- who the owner assigned it to
     note TEXT,
     changed_at TEXT DEFAULT (datetime('now', 'localtime'))
 );
@@ -180,6 +182,14 @@ CREATE TABLE IF NOT EXISTS column_mappings (
     mapping_json TEXT NOT NULL,
     created_by TEXT,
     created_at TEXT DEFAULT (datetime('now', 'localtime'))
+);
+
+-- Simple settings saved from the Settings page, like the gym's name
+CREATE TABLE IF NOT EXISTS app_settings (
+    key TEXT PRIMARY KEY,
+    value TEXT,
+    updated_by TEXT,
+    updated_at TEXT DEFAULT (datetime('now', 'localtime'))
 );
 
 CREATE TABLE IF NOT EXISTS audit_log (

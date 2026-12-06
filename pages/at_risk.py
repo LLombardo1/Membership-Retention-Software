@@ -5,7 +5,8 @@ from backend.database import get_connection
 from flag_cards import show_card, show_message
 from page_helpers import require_login, show_empty_state
 
-require_login()
+require_login(owner_only=True)
+st.session_state["back_to"] = "pages/at_risk.py"  # Member Detail's Back button returns here
 
 st.title("At-Risk Members")
 st.caption("The app never contacts members. Call or talk to them yourself, then record what happened here.")
@@ -29,7 +30,3 @@ else:
                 st.info("Nothing here.")
             for item in items:
                 show_card(item)
-
-st.divider()
-if st.button("Back to Dashboard"):
-    st.switch_page("pages/dashboard.py")

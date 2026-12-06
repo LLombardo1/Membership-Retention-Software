@@ -34,16 +34,58 @@ def set_plan_price(plan, monthly_price, username):
     """, (plan, monthly_price, username))
     old_text = f"${old['monthly_price']:,.2f}" if old else "no price"
     queries.log_action(username, "changed plan price", f"{plan}: {old_text} -> ${monthly_price:,.2f}")
+    refresh_revenue_at_risk()
     return True
 
 
-def save_plan_prices(edited, username):
-    """Save the table from the Settings page. Blank prices are left alone. Returns how many changed."""
-    changed = 0
-    for _, row in edited.iterrows():
-        if pd.notna(row["monthly_price"]):
-            changed += set_plan_price(row["plan"], float(row["monthly_price"]), username)
-    return changed
+def remove_plan_price(plan, username):
+    """Delete a plan's price. Members on it then have no price unless they have their own."""
+    if not fetch_one("SELECT plan FROM plan_prices WHERE plan = ?", (plan,)):
+        return False
+    execute("DELETE FROM plan_prices WHERE plan = ?", (plan,))
+    queries.log_action(username, "removed plan price", plan)
+    refresh_revenue_at_risk()
+    return True
+
+
+def save_plan_prices(edited, username, original=None):
+    """
+    Save the Plan Prices table from Settings: changed prices, new plans, and (when original is given)
+    rows that were deleted. Blank prices are left alone. Returns {"changed", "removed", "problems"}.
+    """
+    changed, removed, problems, seen = 0, 0, [], set()
+    for plan, price in zip(edited["plan"], edited["monthly_price"]):
+        plan = "" if pd.isna(plan) else str(plan).strip()
+        if not plan:
+            if pd.notna(price):
+                problems.append("A row has a price but no plan name, so it was skipped.")
+            continue
+        if plan.lower() in seen:
+            problems.append(f"{plan} is in the table twice. Only the first one was saved.")
+            continue
+        seen.add(plan.lower())
+        if pd.isna(price):
+            continue
+        if float(price) < 0:
+            problems.append(f"{plan}: the price can't be negative.")
+            continue
+        changed += set_plan_price(plan, float(price), username)
+    if original is not None:
+        for plan in original["plan"]:
+            if plan.lower() not in seen:
+                removed += remove_plan_price(plan, username)
+    return {"changed": changed, "removed": removed, "problems": problems}
+
+
+def refresh_revenue_at_risk():
+    """After a price changes, open flags get the new revenue at risk (price x 12, NULL if unknown)."""
+    execute(f"""
+        UPDATE flags SET revenue_at_risk = (
+            SELECT COALESCE(m.monthly_price, p.monthly_price) * {MONTHS_AT_RISK}
+            FROM members m LEFT JOIN plan_prices p ON p.plan = m.plan
+            WHERE m.member_id = flags.member_id)
+        WHERE outcome = 'Open' AND status != 'Dismissed'
+    """)
 
 
 def import_plan_price_file(file, username):

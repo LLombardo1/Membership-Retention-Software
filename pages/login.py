@@ -1,9 +1,10 @@
 import streamlit as st
 
 from backend import auth, queries
+from page_helpers import home_page
 
 if "username" in st.session_state:
-    st.switch_page("pages/dashboard.py")
+    st.switch_page(home_page())
 
 st.title("Member Retention Advisor")
 st.write("Spot gym members who are quietly fading out before they cancel.")
@@ -28,4 +29,4 @@ if submitted:
         queries.log_action(username, "logged in")
         st.session_state["username"] = user["username"]
         st.session_state["role"] = user["role"]
-        st.rerun()  # app.py now builds the full menu and this page sends us to the Dashboard
+        st.rerun()  # app.py now builds the menu for their role and this page sends them to their home page

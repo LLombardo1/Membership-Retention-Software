@@ -5,18 +5,18 @@ import os
 import pytest
 from streamlit.testing.v1 import AppTest
 
-from backend import actions
+from backend import actions, auth
 from backend.database import execute, fetch_one, fetch_value, get_connection
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 
-def make_flag(member_id, status="New", severity="High", revenue=348, outcome="Open"):
-    """A member with one flag. Returns the flag id."""
+def make_flag(member_id, status="New", severity="High", revenue=348, outcome="Open", assigned_to="staff"):
+    """A member with one flag, assigned to the default staff login. Returns the flag id."""
     execute("INSERT INTO members (member_id, name, plan) VALUES (?, ?, 'Basic Monthly')", (member_id, f"Member {member_id}"))
-    execute("INSERT INTO flags (member_id, flag_type, severity, reason, revenue_at_risk, status, outcome) "
-            "VALUES (?, 'declining_regular', ?, 'Went from about 3 to 1 visits a week.', ?, ?, ?)",
-            (member_id, severity, revenue, status, outcome))
+    execute("INSERT INTO flags (member_id, flag_type, severity, reason, revenue_at_risk, status, outcome, assigned_to) "
+            "VALUES (?, 'declining_regular', ?, 'Went from about 3 to 1 visits a week.', ?, ?, ?, ?)",
+            (member_id, severity, revenue, status, outcome, assigned_to))
     return fetch_value("SELECT MAX(id) FROM flags")
 
 
@@ -186,23 +186,24 @@ def test_history_for_a_flag_and_a_member(empty_db):
     assert history.equals(by_member)
 
 
-def load_at_risk(username, role):
-    app = AppTest.from_file(os.path.join(ROOT, "pages/at_risk.py"), default_timeout=30)
+def load_page(page, username, role):
+    app = AppTest.from_file(os.path.join(ROOT, f"pages/{page}.py"), default_timeout=30)
     app.session_state["username"] = username
     app.session_state["role"] = role
     return app.run()
 
 
-def test_at_risk_page_shows_each_tab_for_staff(empty_db):
+def test_my_followups_shows_each_tab_for_staff(empty_db):
     make_flag("A", "New")
     make_flag("B", "Contacted")
     make_flag("C", "Escalated")
     make_flag("D", "Dismissed")
-    app = load_at_risk("staff", "Staff")
+    make_flag("E", "New", assigned_to=None)  # not assigned to them: not shown
+    app = load_page("my_followups", "staff", "Staff")
     assert not app.exception
     assert [tab.label for tab in app.tabs] == ["To do (1)", "Followed up (1)", "Waiting on owner (1)", "Done (1)"]
     assert any(caption.value == "Waiting for the owner" for caption in app.caption)
-    assert not [button for button in app.button if button.label in ("Approve", "Decline")]
+    assert not [button for button in app.button if button.label in ("Approve", "Decline", "Open profile")]
 
     # Record a follow-up: the item moves from To do to Followed up
     flag_id = fetch_value("SELECT id FROM flags WHERE member_id = 'A'")
@@ -215,10 +216,81 @@ def test_at_risk_page_shows_each_tab_for_staff(empty_db):
     assert fetch_value("SELECT how FROM flag_history WHERE flag_id = ?", (flag_id,)) == "Phone call"
 
 
-def test_owner_sees_approve_and_decline(empty_db):
+def test_owner_review_shows_approve_and_decline(empty_db):
     make_flag("C", "Escalated")
-    app = load_at_risk("owner", "Owner")
+    app = load_page("owner_review", "owner", "Owner")
     assert {"Approve", "Decline"} <= {button.label for button in app.button}
     [button for button in app.button if button.label == "Approve"][0].click().run()
     assert app.success[0].value == "Moved Member C to Followed up"
     assert fetch_value("SELECT decision FROM flag_history") == "Approved"
+
+
+def test_staff_can_only_change_their_own_follow_ups(empty_db):
+    auth.add_staff("sam", "password1")
+    mine, other, nobody = make_flag("A"), make_flag("B", assigned_to="sam"), make_flag("C", assigned_to=None)
+    run(actions.follow_up, mine, "staff", "Phone call", "Called")
+    for flag_id in [other, nobody]:
+        with pytest.raises(actions.NotAllowed, match="isn't assigned to staff"):
+            run(actions.follow_up, flag_id, "staff", "Phone call", "Called")
+    # The owner can act on any flag
+    run(actions.dismiss, nobody, "owner", "Moved", "")
+    assert flag(nobody)["status"] == "Dismissed"
+
+
+def test_owner_assigns_and_reassigns(empty_db):
+    auth.add_staff("sam", "password1")
+    flag_id = make_flag("A", assigned_to=None)
+    assert run(actions.assign, flag_id, "owner", "Owner", "staff") == "Assigned Member A to staff"
+    assert run(actions.assign, flag_id, "owner", "Owner", "staff") is None  # no change, nothing written
+    run(actions.assign, flag_id, "owner", "Owner", "sam")
+    assert fetch_value("SELECT assigned_to FROM flags WHERE id = ?", (flag_id,)) == "sam"
+    assert fetch_value("SELECT COUNT(*) FROM flag_history WHERE flag_id = ?", (flag_id,)) == 2
+    assert fetch_value("SELECT COUNT(*) FROM audit_log WHERE action = 'assigned follow-up'") == 2
+    run(actions.assign, flag_id, "owner", "Owner", "")
+    assert fetch_value("SELECT assigned_to FROM flags WHERE id = ?", (flag_id,)) is None
+
+    conn = get_connection()
+    history = actions.get_history(conn, flag_id)
+    conn.close()
+    assert list(history["Note"]) == ["Unassigned", "Assigned to sam", "Assigned to staff"]
+
+
+def test_assignment_rules(empty_db):
+    flag_id = make_flag("A", assigned_to=None)
+    with pytest.raises(actions.NotAllowed):
+        run(actions.assign, flag_id, "staff", "Staff", "staff")  # staff can't assign
+    with pytest.raises(ValueError, match="isn't a staff account"):
+        run(actions.assign, flag_id, "owner", "Owner", "owner")
+    with pytest.raises(ValueError, match="isn't a staff account"):
+        run(actions.assign, flag_id, "owner", "Owner", "nobody")
+    done = make_flag("B", "Dismissed", assigned_to=None)
+    with pytest.raises(ValueError, match="already done"):
+        run(actions.assign, done, "owner", "Owner", "staff")
+
+
+def test_assigning_doesnt_hide_the_last_follow_up_note(empty_db):
+    auth.add_staff("sam", "password1")
+    flag_id = make_flag("A")
+    run(actions.follow_up, flag_id, "staff", "Phone call", "Left a voicemail")
+    run(actions.assign, flag_id, "owner", "Owner", "sam")
+    conn = get_connection()
+    item = actions.get_flag(conn, flag_id)
+    conn.close()
+    assert (item["assigned_to"], item["last_note"], item["last_by"]) == ("sam", "Left a voicemail", "staff")
+
+
+def test_my_list_and_workload(empty_db):
+    auth.add_staff("sam", "password1")
+    make_flag("A")
+    make_flag("B", "Contacted")
+    make_flag("C", assigned_to="sam")
+    make_flag("D", assigned_to=None)
+    conn = get_connection()
+    mine = [item["member_id"] for item in actions.get_tab(conn, "To do", assigned_to="staff")]
+    workload = actions.get_workload(conn).set_index("Staff")
+    counts = actions.get_counts(conn)
+    conn.close()
+    assert mine == ["A"]
+    assert workload.loc["staff", ["To do", "Followed up"]].tolist() == [1, 1]
+    assert workload.loc["sam", ["To do", "Followed up"]].tolist() == [1, 0]
+    assert counts["Unassigned"] == 1

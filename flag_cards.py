@@ -1,10 +1,11 @@
-"""The to-do item for one flag and its buttons. Used by At-Risk Members, Member Detail and Owner Summary."""
+"""The to-do item for one flag and its buttons. Used by My Follow-ups, At-Risk Members,
+Member Detail and Owner Review."""
 
 import streamlit as st
 
 from backend import actions
 from backend.database import get_connection
-from page_helpers import money
+from page_helpers import money, open_member
 
 COLORS = {"High": "red", "Medium": "orange", "Low": "blue"}
 
@@ -29,7 +30,7 @@ def save(action, *args):
     st.rerun()
 
 
-def show_card(item, key=""):
+def show_card(item, key="", profile_button=True):
     """One flag in a box: name, severity and revenue, why, details, then the buttons for its tab."""
     with st.container(border=True):
         revenue = "Unknown" if item["revenue_at_risk"] is None else f"{money(item['revenue_at_risk'])}/yr"
@@ -42,9 +43,10 @@ def show_card(item, key=""):
         details = [item["plan"] or "No plan",
                    "No visits yet" if days is None else f"{days} days since last visit",
                    f"Usually {usual}" if usual else "No usual routine yet",
-                   f"Flagged {(item['created_at'] or '')[:10]}"]
+                   f"Flagged {(item['created_at'] or '')[:10]}",
+                   f"Assigned to {item['assigned_to']}" if item["assigned_to"] else "Not assigned"]
         st.caption(" | ".join(details))
-        show_buttons(item, key)
+        show_buttons(item, key, profile_button)
 
 
 def last_change(item):
@@ -75,7 +77,7 @@ def show_buttons(item, key="", profile_button=True):
         with col3.popover("Needs owner"):
             escalate_form(flag_id, user, k)
         if profile_button and col4.button("Open profile", key=f"profile_{k}"):
-            open_profile(item["member_id"])
+            open_member(item["member_id"])
 
     elif tab == "Followed up":
         st.write(f"**Last update:** {last_change(item)}")
@@ -89,7 +91,7 @@ def show_buttons(item, key="", profile_button=True):
         if col4.button("Mark canceled", key=f"canceled_{k}"):
             save(actions.set_outcome, flag_id, user, "Canceled")
         if profile_button and col5.button("Open profile", key=f"profile_{k}"):
-            open_profile(item["member_id"])
+            open_member(item["member_id"])
 
     elif tab == "Waiting on owner":
         st.write(f"**Request:** {item['request_type'] or 'Other'} - {item['last_note'] or 'no note'} "
@@ -105,7 +107,7 @@ def show_buttons(item, key="", profile_button=True):
         else:
             st.caption("Waiting for the owner")
         if profile_button and st.button("Open profile", key=f"profile_{k}"):
-            open_profile(item["member_id"])
+            open_member(item["member_id"])
 
     else:  # Done: read-only
         final = item["outcome"] if item["outcome"] != "Open" else "Dismissed"
@@ -126,8 +128,3 @@ def escalate_form(flag_id, user, k):
         note = st.text_area("Note", key=f"escalate_note_{k}", placeholder="What are you asking the owner for?")
         if st.form_submit_button("Save"):
             save(actions.escalate, flag_id, user, request_type, note)
-
-
-def open_profile(member_id):
-    st.session_state["selected_member"] = member_id
-    st.switch_page("pages/member_detail.py")

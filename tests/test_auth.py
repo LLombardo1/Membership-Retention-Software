@@ -20,3 +20,12 @@ def test_wrong_password_or_unknown_user_fails(empty_db):
     assert auth.check_login("nobody", "staff123") is None
     assert auth.check_login("", "") is None
     assert auth.check_login("staff", "x" * 100) is None
+
+
+def test_owner_can_add_staff_accounts(empty_db):
+    assert auth.add_staff("Jo.Smith", "password1") is None
+    assert auth.check_login("jo.smith", "password1")["role"] == "Staff"
+    assert "already" in auth.add_staff("jo.smith", "password2")
+    assert "8 to 72" in auth.add_staff("samuel", "short")
+    assert "Usernames" in auth.add_staff("a b", "password1")
+    assert auth.list_staff() == ["jo.smith", "staff"]

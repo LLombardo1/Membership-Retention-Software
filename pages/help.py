@@ -15,19 +15,22 @@ with start:
     st.subheader("How it works")
     st.write("1. **Upload** your check-in and membership CSV files each week.")
     st.write("2. The app **flags** members whose visits are dropping off.")
-    st.write("3. **Staff** review each flagged member and follow up.")
-    st.write("4. The **owner** approves or declines anything that gets escalated.")
+    st.write("3. The **owner** assigns each flagged member to a staff member on **Owner Review**.")
+    st.write("4. **Staff** follow up with the members on their **My Follow-ups** list.")
+    st.write("5. The **owner** approves or declines anything staff send up (like a discount or freeze).")
 
     st.subheader("Where to find things")
-    st.write("- **Dashboard**: quick numbers and shortcuts to every page")
-    st.write("- **At-Risk Members**: flagged members, biggest revenue at risk first")
-    st.write("- **All Members**: everyone in the gym, with a name search")
-    st.write("- **Owner Summary**: escalations, outcomes and the activity log (owner only)")
+    st.write("- **My Follow-ups** (staff): the members assigned to you, most urgent first")
+    st.write("- **Dashboard** (owner): quick numbers and shortcuts")
+    st.write("- **Owner Review** (owner): decisions waiting for you, and assigning follow-ups to staff")
+    st.write("- **At-Risk Members** (owner): every flagged member, biggest revenue at risk first")
+    st.write("- **All Members** (owner): everyone in the gym")
+    st.write("- **Owner Summary** (owner): outcomes and the activity log")
     st.info("Tip: use the menu on the left to jump to any page.")
 
 with review:
     st.subheader("Reviewing a flagged member")
-    st.write("1. Open **At-Risk Members**. The **To do** tab is your list, most urgent first.")
+    st.write("1. Open **My Follow-ups**. The **To do** tab is your list, most urgent first.")
     st.write("2. Call or talk to the member yourself. The app never contacts members.")
     st.write("3. Record what happened on their item:")
     st.write("   - **Followed up**: how you reached them and a note. It moves to **Followed up**.")
@@ -70,21 +73,22 @@ with roles:
     staff, owner = st.columns(2)
     with staff:
         st.write("**Staff**")
-        st.write("- Upload CSVs")
-        st.write("- View and review at-risk members")
-        st.write("- Search all members")
+        st.write("- See the follow-ups the owner assigned to them")
+        st.write("- Record follow-ups, mark Not a concern, ask the owner for something")
+        st.write("- Mark members Re-engaged or Canceled")
+        st.write("- Staff can't upload files or see the member list")
     with owner:
         st.write("**Owner**")
-        st.write("- Everything staff can do")
-        st.write("- Approve or decline escalations")
-        st.write("- See outcomes and the activity log")
-        st.write("- Manage saved column mappings")
+        st.write("- Upload CSVs and see every member")
+        st.write("- Assign follow-ups to staff, and approve or decline their requests")
+        st.write("- See outcomes, staff workload and the activity log")
+        st.write("- Manage plan prices, staff accounts and saved column mappings")
         st.write("- Clear all member data")
 
 with faq:
     with st.expander("Why are all my numbers 0?"):
         st.write("No member data has been uploaded yet, or no members have been flagged yet. "
-                 "Flagging rules are coming soon.")
+                 "Flagging runs after every upload and needs 11 weeks of check-ins for the visit rules.")
     with st.expander("Can I upload the same file twice?"):
         st.write("Yes. Rows that are already in the app are not added again.")
     with st.expander("Why can't I open Owner Summary?"):
@@ -93,10 +97,3 @@ with faq:
         st.write("Click **Logout** in the menu on the left.")
     with st.expander("Does Clear data remove the login accounts?"):
         st.write("No. **Clear data** on Owner Summary removes member data but keeps the login accounts.")
-
-st.divider()
-col1, col2 = st.columns(2)
-if col1.button("Back to Dashboard"):
-    st.switch_page("pages/dashboard.py")
-if col2.button("Upload CSVs"):
-    st.switch_page("pages/upload.py")

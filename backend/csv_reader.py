@@ -178,7 +178,7 @@ def prepare_file(name, file):
         if find_column(columns, "plan") and find_column(columns, "monthly_price") and not find_column(columns, "member_id"):
             item["how"] = "Plan price list"
             messages.append(message("info", "This looks like a list of plan prices. They're saved when you click "
-                                    "Import, and you can change them later under Settings > Plan Prices."))
+                                    "Import, and you can change them later under Settings > Plans and prices."))
         else:
             item["how"] = "Needs column mapping"
             messages.append(message("warning", "We couldn't tell what's in this file from its column names.",

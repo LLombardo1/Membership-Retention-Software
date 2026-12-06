@@ -2,24 +2,21 @@ import streamlit as st
 
 from backend import actions, database, queries
 from backend.database import get_connection
-from flag_cards import show_card, show_message
 from page_helpers import money, require_login
 
 require_login(owner_only=True)
 
 st.title("Owner Summary")
-show_message()
 
 conn = get_connection()
-waiting = actions.get_tab(conn, "Waiting on owner")
 counts = actions.get_counts(conn)
 conn.close()
 
-st.subheader(f"Waiting for your decision ({len(waiting)})")
-if not waiting:
-    st.success("Nothing waiting for a decision.")
-for item in waiting:
-    show_card(item)
+if counts["Waiting on owner"] or counts["Unassigned"]:
+    st.warning(f"{counts['Waiting on owner']} request(s) waiting for your decision and "
+               f"{counts['Unassigned']} follow-up(s) not assigned to anyone.")
+    if st.button("Go to Owner Review", type="primary"):
+        st.switch_page("pages/owner_review.py")
 
 st.subheader("Follow-ups")
 col1, col2, col3, col4 = st.columns(4)
@@ -31,6 +28,7 @@ col1, col2, col3, col4 = st.columns(4)
 col1.metric("Re-engaged", counts["Re-engaged"])
 col2.metric("Canceled", counts["Canceled"])
 col3.metric("Dismissed", counts["Dismissed"])
+col4.metric("Not assigned", counts["Unassigned"])
 
 st.subheader("Activity log")
 log = queries.get_recent_activity()
@@ -50,10 +48,3 @@ if st.button("Clear data", disabled=not confirmed):
     st.session_state.pop("import_result", None)
     st.session_state.pop("flag_result", None)
     st.success("All member data was deleted.")
-
-st.divider()
-col1, col2 = st.columns(2)
-if col1.button("Back to Dashboard"):
-    st.switch_page("pages/dashboard.py")
-if col2.button("View At-Risk Members"):
-    st.switch_page("pages/at_risk.py")

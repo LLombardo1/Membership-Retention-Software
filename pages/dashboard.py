@@ -5,7 +5,7 @@ from backend import actions, queries
 from backend.database import get_connection
 from page_helpers import money, require_login, show_empty_state
 
-require_login()
+require_login(owner_only=True)
 
 st.title("Dashboard")
 st.write(f"Hi {st.session_state['username']}, here is how your members are doing.")
@@ -33,7 +33,7 @@ else:
                 help="What active members should pay each month, from their prices.")
 if gym["unpriced"]:
     st.caption(f"{gym['unpriced']} active members have no price, so expected membership income is missing them. "
-               "Add prices under Settings > Plan Prices.")
+               "Add prices under Settings > Plans and prices.")
 
 if not income.empty:
     with st.expander("Income by month"):
@@ -76,9 +76,8 @@ if col3.button("All Members", width="stretch"):
     st.switch_page("pages/members.py")
 
 col1, col2, col3 = st.columns(3)
-if st.session_state["role"] == "Owner":
-    if col1.button("Owner Summary", width="stretch"):
-        st.switch_page("pages/owner_summary.py")
+if col1.button("Owner Review", width="stretch"):
+    st.switch_page("pages/owner_review.py")
 if col2.button("Settings", width="stretch"):
     st.switch_page("pages/settings.py")
 if col3.button("Help", width="stretch"):

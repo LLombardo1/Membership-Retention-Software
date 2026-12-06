@@ -28,15 +28,15 @@ def test_missing_plans_are_reported(empty_db):
     prices.set_plan_price("Basic Monthly", 29, "owner")
     assert prices.unpriced_plans() == ["Corporate Plan"]
     warnings = coverage.get_coverage()[1]
-    assert any("Corporate Plan" in w and "Settings > Plan Prices" in w for w in warnings)
+    assert any("Corporate Plan" in w and "Settings > Plans and prices" in w for w in warnings)
 
 
 def test_saving_prices_is_logged(empty_db):
     add_member("M1", "Basic Monthly")
     table = prices.get_plan_prices()
     table["monthly_price"] = [29.0]
-    assert prices.save_plan_prices(table, "owner") == 1
-    assert prices.save_plan_prices(table, "owner") == 0  # nothing changed the second time
+    assert prices.save_plan_prices(table, "owner")["changed"] == 1
+    assert prices.save_plan_prices(table, "owner")["changed"] == 0  # nothing changed the second time
     assert fetch_value("SELECT COUNT(*) FROM audit_log WHERE action = 'changed plan price'") == 1
 
 
@@ -52,3 +52,30 @@ def test_plan_price_file_reports_bad_rows(empty_db):
 def test_plan_price_file_needs_both_columns(empty_db):
     result = prices.import_plan_price_file(io.BytesIO(b"Plan,Notes\nBasic,hi\n"), "owner")
     assert result["saved"] == 0 and "Monthly Price column" in result["problems"][0]
+
+
+def test_settings_table_adds_changes_and_removes_plans(empty_db):
+    add_member("M1", "Basic Monthly")
+    prices.set_plan_price("Old Promo", 10, "owner")
+    original = prices.get_plan_prices()
+    edited = original[original["plan"] != "Old Promo"].copy()  # the owner deleted Old Promo's row
+    edited.loc[edited["plan"] == "Basic Monthly", "monthly_price"] = 29
+    edited.loc[len(edited)] = {"plan": "  Premium  ", "monthly_price": 59, "members": None}  # a new plan
+    edited.loc[len(edited)] = {"plan": "premium", "monthly_price": 99, "members": None}  # same name twice
+    result = prices.save_plan_prices(edited, "owner", original)
+    assert (result["changed"], result["removed"]) == (2, 1)
+    assert any("twice" in problem for problem in result["problems"])
+    table = prices.get_plan_prices().set_index("plan")["monthly_price"].to_dict()
+    assert table == {"Basic Monthly": 29, "Premium": 59}
+    assert fetch_value("SELECT COUNT(*) FROM audit_log WHERE action = 'removed plan price'") == 1
+
+
+def test_price_change_updates_open_flags(empty_db):
+    add_member("M1", "Basic Monthly")
+    execute("INSERT INTO flags (member_id, flag_type, severity) VALUES ('M1', 'gone_silent', 'High')")
+    execute("INSERT INTO flags (member_id, flag_type, severity, status) VALUES ('M1', 'gone_silent', 'High', 'Dismissed')")
+    prices.set_plan_price("Basic Monthly", 30, "owner")
+    assert fetch_value("SELECT revenue_at_risk FROM flags WHERE status = 'New'") == 360
+    assert fetch_value("SELECT revenue_at_risk FROM flags WHERE status = 'Dismissed'") is None  # closed: left alone
+    prices.remove_plan_price("Basic Monthly", "owner")
+    assert fetch_value("SELECT revenue_at_risk FROM flags WHERE status = 'New'") is None  # unknown again

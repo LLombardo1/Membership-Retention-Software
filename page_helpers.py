@@ -20,6 +20,11 @@ def setup_database():
     _create_database(path)
 
 
+def home_page():
+    """Staff start on their follow-up list, the owner on the Dashboard."""
+    return "pages/dashboard.py" if st.session_state.get("role") == "Owner" else "pages/my_followups.py"
+
+
 def require_login(owner_only=False):
     """Stop the page unless someone is logged in (and is the owner, for owner-only pages)."""
     setup_database()
@@ -32,8 +37,8 @@ def require_login(owner_only=False):
     if owner_only and st.session_state["role"] != "Owner":
         st.error("Only the owner can view this page.")
         queries.log_action(st.session_state["username"], "blocked from owner page")
-        if st.button("Back to Dashboard"):
-            st.switch_page("pages/dashboard.py")
+        if st.button("Go to my page"):
+            st.switch_page(home_page())
         st.stop()
 
 
@@ -51,6 +56,16 @@ def show_empty_state():
     st.info("No members yet. Upload your weekly CSV files to get started.")
     if st.button("Upload CSVs", key="empty_state_upload"):
         st.switch_page("pages/upload.py")
+
+
+# Where Member Detail's Back button goes, set by the page the member was opened from
+BACK_PAGES = {"pages/at_risk.py": "At-Risk Members", "pages/members.py": "All Members",
+              "pages/owner_review.py": "Owner Review"}
+
+
+def open_member(member_id):
+    st.session_state["selected_member"] = member_id
+    st.switch_page("pages/member_detail.py")
 
 
 def money(amount):

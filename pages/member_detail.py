@@ -6,9 +6,9 @@ import streamlit as st
 from backend import actions, flags, patterns, queries
 from backend.database import get_connection
 from flag_cards import show_buttons, show_message
-from page_helpers import money, require_login
+from page_helpers import BACK_PAGES, money, require_login
 
-require_login()
+require_login(owner_only=True)
 
 
 def show(value, suffix="", empty="-"):
@@ -125,5 +125,6 @@ else:
     st.dataframe(history, hide_index=True, width="stretch")
 
 st.divider()
-if st.button("Back to list"):
-    st.switch_page("pages/at_risk.py")
+back = st.session_state.get("back_to", "pages/at_risk.py")
+if st.button(f"Back to {BACK_PAGES[back]}"):
+    st.switch_page(back)

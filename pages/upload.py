@@ -6,7 +6,7 @@ from backend import coverage, csv_import, csv_reader, flags, prices
 from backend.csv_columns import FIELDS, REQUIRED, TYPE_LABELS, format_help_table
 from page_helpers import require_login
 
-require_login()
+require_login(owner_only=True)
 
 
 def show_csv_format_help():
@@ -161,8 +161,5 @@ if "import_result" in st.session_state:
     show_results(st.session_state["import_result"])
 
 st.divider()
-col1, col2 = st.columns(2)
-if col1.button("Back to Dashboard"):
-    st.switch_page("pages/dashboard.py")
-if col2.button("Which files do I need?"):
+if st.button("Which files do I need?"):
     st.switch_page("pages/help.py")
