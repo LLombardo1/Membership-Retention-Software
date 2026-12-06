@@ -1,3 +1,4 @@
+from contextlib import closing
 from backend import patterns
 from backend.database import fetch_value
 from gym_builder import (DECLINING, STEADY, add_anchor, add_checkin, add_class, add_declined, add_member,
@@ -51,9 +52,8 @@ def test_trend(empty_db):
                               ("FLAT", STEADY)]:
         add_member(member_id)
         add_weeks(member_id, counts, weekdays=range(7))
-    conn = build()
-    trends = {m: patterns.get_profile(conn, m)["trend"] for m in ["UP", "DOWN", "FLAT"]}
-    conn.close()
+    with closing(build()) as conn:
+        trends = {m: patterns.get_profile(conn, m)["trend"] for m in ["UP", "DOWN", "FLAT"]}
     assert trends == {"UP": "rising", "DOWN": "falling", "FLAT": "steady"}
 
 
@@ -113,9 +113,8 @@ def test_membership_details(empty_db):
     add_declined("M1", 45)
     from backend.prices import set_plan_price
     set_plan_price("Basic Monthly", 29, "owner")
-    conn = build()
-    m1, m2 = patterns.get_profile(conn, "M1"), patterns.get_profile(conn, "M2")
-    conn.close()
+    with closing(build()) as conn:
+        m1, m2 = patterns.get_profile(conn, "M1"), patterns.get_profile(conn, "M2")
     assert (m1["monthly_price"], m1["is_recurring"], m1["join_date_source"]) == (29, 1, "first check-in")
     assert m1["declined_payments_30d"] == 1
     assert (m2["is_recurring"], m2["join_date"], m2["join_date_source"]) == (0, "2026-01-05", "members file")
@@ -153,6 +152,5 @@ def test_each_run_adds_history_and_updates_profiles(empty_db):
 
 def test_no_checkins_builds_nothing(empty_db):
     add_member("M1")
-    conn = build()
-    assert patterns.build_profiles(conn) == {"members": 0, "as_of": None, "weeks": 0}
-    conn.close()
+    with closing(build()) as conn:
+        assert patterns.build_profiles(conn) == {"members": 0, "as_of": None, "weeks": 0}

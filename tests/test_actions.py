@@ -138,11 +138,10 @@ def test_tabs_counts_and_order(empty_db):
             ("H", "Contacted", "Re-engaged", "High", 200)]:
         make_flag(member_id, status, severity, revenue, outcome)
     make_flag("I", assigned_to="nobody_else")
-    conn = get_connection()
-    tabs = {tab: [item["member_id"] for item in actions.get_tab(conn, tab)] for tab in actions.TABS}
-    mine = actions.get_tab(conn, "To do", assigned_to="staff")
-    counts = actions.get_counts(conn)
-    conn.close()
+    with closing(get_connection()) as conn:
+        tabs = {tab: [item["member_id"] for item in actions.get_tab(conn, tab)] for tab in actions.TABS}
+        mine = actions.get_tab(conn, "To do", assigned_to="staff")
+        counts = actions.get_counts(conn)
     assert tabs == {"To do": ["D", "I", "C", "B", "A"], "Contacted": ["E"], "Escalated": ["F"], "Done": ["H", "G"]}
     assert len(mine) == 4
     assert {tab: counts[tab] for tab in tabs} == {tab: len(ids) for tab, ids in tabs.items()}
@@ -156,12 +155,11 @@ def test_history_notes_and_dashboard_numbers(empty_db):
     make_flag("C", revenue=None, assigned_to=None)
     run(actions.record, a, "staff", "Contacted", "Called")
     run(actions.record, a, "staff", "Note only", "Will come Friday")
-    conn = get_connection()
-    history = actions.get_member_history(conn, "A")
-    notes = actions.get_notes(conn, "A")
-    everyone, mine = actions.get_counts(conn), actions.get_counts(conn, "staff")
-    recent = actions.get_recent_changes(conn)
-    conn.close()
+    with closing(get_connection()) as conn:
+        history = actions.get_member_history(conn, "A")
+        notes = actions.get_notes(conn, "A")
+        everyone, mine = actions.get_counts(conn), actions.get_counts(conn, "staff")
+        recent = actions.get_recent_changes(conn)
     assert list(history["Note"]) == ["Will come Friday", "Called"]  # newest first
     assert [n["note"] for n in notes] == ["Will come Friday", "Called"]
     assert (everyone["open"], everyone["high"], everyone["To do"], everyone["revenue_open"]) == (3, 2, 2, 400)

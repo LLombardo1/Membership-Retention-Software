@@ -1,33 +1,24 @@
-import io
 import sqlite3
 from contextlib import closing
-
 import pytest
 import streamlit as st
 from cryptography.fernet import Fernet
-
-from backend import actions, auth, csv_import, csv_reader, database
+from backend import actions, auth, database
+from csv_upload import upload
 
 MEMBERS = "member_id,barcode,name,plan\nM1,0004821937,Ana Ruiz,Basic\n"
 CHECKINS = "barcode,checkin_time\n0004821937,2026-11-01 08:00\n0004821937,2026-11-03 08:00\n"
 
 
-def upload(*files):
-    prepared = [csv_reader.prepare_file(name, io.StringIO(text)) for name, text in files]
-    return csv_import.import_files(prepared, "owner")
-
-
 def raw_dump(path):
     """Every value in every table, read with plain sqlite3 (no decrypt function)."""
-    conn = sqlite3.connect(path)
-    tables = [row[0] for row in conn.execute("SELECT name FROM sqlite_master WHERE type = 'table'")]
-    text = " ".join(str(row) for table in tables for row in conn.execute(f"SELECT * FROM {table}"))
-    conn.close()
-    return text
+    with closing(sqlite3.connect(path)) as conn:
+        tables = [row[0] for row in conn.execute("SELECT name FROM sqlite_master WHERE type = 'table'")]
+        return " ".join(str(row) for table in tables for row in conn.execute(f"SELECT * FROM {table}"))
 
 
 def test_raw_database_never_has_names_barcodes_or_notes(empty_db):
-    upload(("m.csv", MEMBERS), ("c.csv", CHECKINS))
+    upload(("m.csv", MEMBERS), ("c.csv", CHECKINS), user="owner")
     database.execute("INSERT INTO flags (member_id, flag_type, severity, status, assigned_to) "
                      "VALUES ('M1', 'declining_regular', 'High', 'New', 'staff')")
     with closing(database.get_connection()) as conn:
@@ -39,7 +30,7 @@ def test_raw_database_never_has_names_barcodes_or_notes(empty_db):
 
 
 def test_app_still_shows_the_real_name(open_page):
-    upload(("m.csv", MEMBERS))
+    upload(("m.csv", MEMBERS), user="owner")
     assert open_page("pages/member_detail.py", "owner", "Owner", member="M1").title[0].value == "Ana Ruiz"
 
 
@@ -59,7 +50,7 @@ def test_missing_key_stops_the_app(open_page, monkeypatch):
 
 
 def test_a_different_key_raises_instead_of_showing_gibberish(open_page, monkeypatch):
-    upload(("m.csv", MEMBERS))
+    upload(("m.csv", MEMBERS), user="owner")
     saved_name = database.fetch_value("SELECT name FROM members")
     assert auth.decrypt(saved_name) == "Ana Ruiz"
     monkeypatch.setitem(st.secrets, "DB_KEY", Fernet.generate_key().decode())

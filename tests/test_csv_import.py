@@ -1,15 +1,9 @@
-import io
-
-from backend import csv_import, csv_reader
+from backend import csv_import
 from backend.database import fetch_one, fetch_value, run_query
+from csv_upload import upload
 
 MEMBERS = "member_id,name,plan,monthly_price\nM1,Ana Ruiz,Basic,40\nM2,Ben Ode,Premium,80\n"
 CHECKINS = "member_id,checkin_time\nM1,2026-11-01 08:00\nM1,2026-11-03 08:00\nM2,2026-11-02 18:00\n"
-
-
-def upload(*files, user="staff"):
-    prepared = [csv_reader.prepare_file(name, io.StringIO(text)) for name, text in files]
-    return csv_import.import_files(prepared, user)
 
 
 def count(table):
