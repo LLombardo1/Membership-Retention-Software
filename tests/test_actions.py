@@ -172,7 +172,8 @@ def test_staff_record_a_follow_up_on_the_card(open_page):
     make_flag("D", "Dismissed")
     make_flag("E", assigned_to=None)  # not theirs: not shown
     app = open_page("pages/follow_ups.py", "staff", "Staff")
-    assert [tab.label for tab in app.tabs] == ["To do (1)", "Contacted (1)", "Escalated (1)", "Done (1)"]
+    assert [button.label for button in app.button if "(" in button.label] == [
+        "To do (1)", "Contacted (1)", "Escalated (1)", "Done (1)"]
     assert not [box for box in app.selectbox if box.label == "Assigned to"]
 
     flag_id = fetch_value("SELECT id FROM flags WHERE member_id = 'A'")
@@ -180,7 +181,8 @@ def test_staff_record_a_follow_up_on_the_card(open_page):
     app.text_input(key=f"note_{flag_id}").input("Left a voicemail")
     [b for b in app.button if b.label == "Save"][0].click().run()
     assert app.toast[0].value == "Saved: Member A - Contacted"
-    assert [tab.label for tab in app.tabs][:2] == ["To do (0)", "Contacted (2)"]
+    assert app.session_state["followup_status"] == "Contacted"
+    assert "Member A" in " ".join(markdown.value for markdown in app.markdown)
 
 
 def test_owner_assigns_and_decides_on_the_page(open_page):
@@ -188,14 +190,28 @@ def test_owner_assigns_and_decides_on_the_page(open_page):
     escalated = make_flag("C", "Escalated")
     open_flag = make_flag("A", assigned_to=None)
     app = open_page("pages/follow_ups.py", "owner", "Owner")
+    [button for button in app.button if button.label.startswith("Escalated")][0].click().run()
     assert app.selectbox(key=f"step_{escalated}").options == ["Approve", "Decline"]
+    app.selectbox(key=f"step_{escalated}").select("Approve")
+    [button for button in app.button if button.label == "Save"][0].click().run()
+    assert app.session_state["followup_status"] == "Contacted"
+    assert "Member C" in " ".join(markdown.value for markdown in app.markdown)
 
-    app.selectbox(key=f"assign_{open_flag}").select("sam").run()  # saved as soon as it's picked
+    [button for button in app.button if button.label.startswith("To do")][0].click().run()
+    app.button(key=f"toggle_assign_{open_flag}").click().run()
+    app.selectbox(key=f"assign_{open_flag}").select("sam").run()
+    app.button(key=f"save_assign_{open_flag}").click().run()
     assert fetch_value("SELECT assigned_to FROM flags WHERE id = ?", (open_flag,)) == "sam"
     assert app.toast[0].value == "Assigned Member A to sam"
+    assert app.session_state["followup_status"] == "Assigned"
+    assert "To do (0)" in [button.label for button in app.button]
+    assert "Assigned (2)" in [button.label for button in app.button]
+    assert any(caption.value == "Assigned to sam" for caption in app.caption)
 
     make_flag("B", assigned_to=None)
     app.run()
     [box for box in app.selectbox if box.label == "Give all unassigned to"][0].select("staff")
     [b for b in app.button if b.label == "Assign"][0].click().run()
     assert app.toast[0].value == "Assigned 1 follow-ups to staff"
+    assert app.session_state["followup_status"] == "Assigned"
+    assert "Assigned (3)" in [button.label for button in app.button]

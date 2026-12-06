@@ -130,7 +130,7 @@ def test_pages_after_a_flagging_run(open_page):
     assert [m.value for m in app.metric] == ["1", "0", "1", "0", "3 → 0.7", app.metric[5].value, "$708/yr",
                                              "Not assigned"]
     app = open_page("pages/follow_ups.py", "owner", "Owner")
-    assert app.tabs[0].label == "To do (1)"
+    assert [button.label for button in app.button if button.label == "To do (1)"]
     app = open_page("pages/member_detail.py", "owner", "Owner", member="DOWN")
     assert any("Went from about 3 to 0.7 visits a week." in text.value for text in app.markdown)
 
@@ -171,6 +171,16 @@ def test_at_risk_filters(open_page):
     assert names(app) == ["Cal Diaz"]
     app.text_input[0].input("nobody").run()
     assert names(app) == []
+
+
+def test_assign_from_at_risk_saves_selected_staff(open_page):
+    add_flagged_member()
+    execute("UPDATE flags SET assigned_to = NULL WHERE member_id = 'M1'")
+    app = open_page("pages/at_risk.py", "owner", "Owner")
+    [button for button in app.button if button.label == "Assign staff"][0].click().run()
+    [box for box in app.selectbox if box.label == "Staff member"][0].select("Staff(Demo)").run()
+    [button for button in app.button if button.label == "Save assignment"][0].click().run()
+    assert fetch_value("SELECT assigned_to FROM flags WHERE member_id = 'M1'") == "Staff(Demo)"
 
 
 def test_member_search(open_page):

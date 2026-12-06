@@ -23,19 +23,42 @@ if role == "Owner":
         to = give.selectbox("Give all unassigned to", staff_names)
         if give_button.button("Assign", width="stretch"):
             with closing(get_connection()) as conn:
-                st.session_state["action_message"] = f"Assigned {actions.assign_all(conn, username, to)} follow-ups to {to}"
+                assigned_count = actions.assign_all(conn, username, to)
+            st.session_state["action_message"] = f"Assigned {assigned_count} follow-ups to {to}"
+            if assigned_count:
+                st.session_state["followup_status"] = "Assigned"
             st.rerun()
     else:
         give.caption("Add staff accounts under Gym Setup to assign follow-ups.")
 
 with closing(get_connection()) as conn:
-    lists = {tab: actions.get_tab(conn, tab, assigned_to=staff) for tab in actions.TABS}
+    lists = {
+        tab: actions.get_tab(conn, tab, assigned_to=None if role == "Owner" and tab == "To do" else staff)
+        for tab in actions.TABS
+    }
+    if role == "Owner":
+        lists["To do"] = [item for item in lists["To do"] if not item["assigned_to"]]
+        lists = {
+            "To do": lists["To do"],
+            "Assigned": [item for item in actions.get_open_flags(conn)
+                         if item["assigned_to"] and (staff is None or item["assigned_to"] == staff)],
+            **{tab: items for tab, items in lists.items() if tab != "To do"},
+        }
 
-for tab, items in zip(st.tabs([f"{name} ({len(items)})" for name, items in lists.items()]), lists.values()):
-    with tab:
-        if not items:
-            st.info("Nothing here.")
-        for item in items[:50]:  # the most urgent 50, so the page stays fast
-            show_card(item)
-        if len(items) > 50:
-            st.caption(f"Showing the 50 most urgent of {len(items)}.")
+selected = st.session_state.get("followup_status", "To do")
+if selected not in lists:
+    selected = "To do"
+columns = st.columns(len(lists))
+for column, (tab, items) in zip(columns, lists.items()):
+    if column.button(f"{tab} ({len(items)})", key=f"followup_tab_{tab}",
+                     type="primary" if selected == tab else "secondary", width="stretch"):
+        st.session_state["followup_status"] = tab
+        st.rerun()
+
+items = lists[selected]
+if not items:
+    st.info("Nothing here.")
+for item in items[:50]:
+    show_card(item)
+if len(items) > 50:
+    st.caption(f"Showing the 50 most urgent of {len(items)}.")

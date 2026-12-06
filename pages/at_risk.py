@@ -3,7 +3,9 @@ from datetime import date
 import streamlit as st
 from backend import actions, auth, flags, queries
 from backend.database import get_connection
-from page_helpers import money, open_member, page_header, require_login, run_report_button, show_report, stat_row
+from flag_cards import assign_box
+from page_helpers import (money, open_member, page_header, require_login, run_report_button, show_message,
+                          show_report, stat_row)
 
 PER_PAGE = 15
 
@@ -11,6 +13,7 @@ require_login(owner_only=True)
 st.session_state["back_to"] = ("pages/at_risk.py", "At-Risk Members")
 
 _, right = page_header("At-Risk Members")
+show_message()
 run_report_button(right)
 show_report()  # Refresh flags before reading the list.
 
@@ -64,8 +67,9 @@ def last_visit(item):
 
 def member_row(item):
     with st.container(border=True):
-        top, button = st.columns([5, 1], vertical_alignment="center")
+        top, assign, button = st.columns([5, 1.4, 1], vertical_alignment="center")
         top.markdown(f"**{item['name']}** &nbsp; :gray-badge[{item['severity']}] &nbsp; :gray[{flag_label(item)}]")
+        assign_box(item, f"risk_{item['flag_id']}", assign)
         if button.button("Open", key=f"open_{item['flag_id']}", width="stretch"):
             open_member(item["member_id"])
 

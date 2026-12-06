@@ -30,6 +30,7 @@ def show_card(item, key="", compact=False, open_button=True):
 
         left, right = st.columns([4, 1], vertical_alignment="bottom")
         if role == "Owner" and actions.tab_of(item["status"], item["outcome"]) != "Done":
+            left.caption(f"Assigned to {item['assigned_to']}" if item["assigned_to"] else "Not assigned")
             assign_box(item, k, left)
         elif item["assigned_to"]:
             left.caption(f"Assigned to {item['assigned_to']}")
@@ -62,18 +63,42 @@ def follow_up_form(item, k):
             except (ValueError, PermissionError) as error:
                 st.error(str(error))
                 return
+            if step in actions.OUTCOMES or step == "Dismiss":
+                st.session_state["followup_status"] = "Done"
+            elif step in actions.DECISIONS:
+                st.session_state["followup_status"] = "Contacted"
+            else:
+                next_status = actions.STEPS.get(step) or item["status"]
+                st.session_state["followup_status"] = actions.tab_of(next_status, item["outcome"])
             st.rerun()
 
 
-def save_assignment(flag_id, k):
-    with closing(get_connection()) as conn:
-        message = actions.assign(conn, flag_id, st.session_state["username"], st.session_state[f"assign_{k}"])
-    st.session_state["action_message"] = message or "Nothing changed"
-
-
 def assign_box(item, k, where):
-    staff = [""] + auth.list_staff()
-    current = item["assigned_to"] if item["assigned_to"] in staff else ""
-    where.selectbox("Assigned to", staff, index=staff.index(current), key=f"assign_{k}",
-                    format_func=lambda name: name or "Not assigned", on_change=save_assignment,
-                    args=(item["flag_id"], k))
+    staff = auth.list_staff()
+    if not staff:
+        where.caption("Add staff accounts under Gym Setup to assign follow-ups.")
+        return
+
+    current = item["assigned_to"] if item["assigned_to"] in staff else "Not assigned"
+    label = "Assign staff" if current == "Not assigned" else "Change assignee"
+    open_key = f"assign_open_{k}"
+    if where.button(label, key=f"toggle_assign_{k}", width="stretch"):
+        st.session_state[open_key] = not st.session_state.get(open_key, False)
+
+    if not st.session_state.get(open_key):
+        return
+
+    options = ["Not assigned"] + staff
+    selected = where.selectbox("Staff member", options, index=options.index(current), key=f"assign_{k}")
+    save, cancel = where.columns(2)
+    if save.button("Save assignment", key=f"save_assign_{k}", type="primary", disabled=selected == current):
+        with closing(get_connection()) as conn:
+            message = actions.assign(conn, item["flag_id"], st.session_state["username"],
+                                     None if selected == "Not assigned" else selected)
+        st.session_state["action_message"] = message or "Nothing changed"
+        st.session_state["followup_status"] = item["status"] if selected == "Not assigned" else "Assigned"
+        st.session_state.pop(open_key, None)
+        st.rerun()
+    if cancel.button("Cancel", key=f"cancel_assign_{k}"):
+        st.session_state.pop(open_key, None)
+        st.rerun()
