@@ -11,7 +11,6 @@ CREATE TABLE IF NOT EXISTS users (
 CREATE TABLE IF NOT EXISTS members (
     member_id TEXT PRIMARY KEY,
     name TEXT NOT NULL,
-    email TEXT,
     join_date TEXT,
     plan TEXT,
     monthly_price REAL,

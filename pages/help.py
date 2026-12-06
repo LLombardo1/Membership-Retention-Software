@@ -33,7 +33,7 @@ with review:
     st.write("4. Check the visits chart and the reason they were flagged.")
     st.write("5. Choose an action:")
     st.write("   - **Confirm** if they really look at risk")
-    st.write("   - **Mark Contacted** after you call, text or email them")
+    st.write("   - **Mark Contacted** after you reach out to them")
     st.write("   - **Escalate** if the owner needs to decide something (like a discount or freeze)")
     st.write("   - **Dismiss** if it's a false alarm (vacation, injury, etc.)")
     st.info("The action buttons are coming soon. For now they show a message only.")
@@ -55,7 +55,7 @@ with csv_files:
     st.subheader("Which files do I need?")
     st.write("Export these from your gym software as **.csv** files:")
     st.write("- **Check-ins** (required): member ID and the date/time of each visit")
-    st.write("- **Members** (recommended): member ID, name, email, join date, plan, monthly price")
+    st.write("- **Members** (recommended): member ID, name, join date, plan, monthly price")
     st.write("- Optional: **class bookings** and **purchases**")
     st.write("Column names don't have to match exactly. The **CSV format** box on the "
              "Upload CSVs page lists every name the app understands.")

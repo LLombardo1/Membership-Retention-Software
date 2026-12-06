@@ -12,7 +12,6 @@ with st.form("settings_form"):
     st.text_input("Gym name", value="Iron Oak Fitness")
     st.slider("Flag a member after this many weeks with fewer visits", 1, 8, 3)
     st.slider("Flag when visits drop by at least (%)", 10, 90, 50)
-    st.checkbox("Email me a weekly summary", value=True)
     if st.form_submit_button("Save settings"):
         st.info("Coming soon")
 

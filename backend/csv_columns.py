@@ -10,7 +10,7 @@ TYPE_LABELS = {
 }
 
 FIELDS = {
-    "members": ["member_id", "name", "first_name", "last_name", "email",
+    "members": ["member_id", "name", "first_name", "last_name",
                 "join_date", "plan", "monthly_price", "status"],
     "checkins": ["member_id", "checkin_time"],
     "class_bookings": ["member_id", "class_name", "class_time", "attended"],
@@ -32,7 +32,6 @@ ALIASES = {
     "name": ["name", "full_name", "member_name"],
     "first_name": ["first_name", "first"],
     "last_name": ["last_name", "last", "surname"],
-    "email": ["email", "email_address"],
     "join_date": ["join_date", "joined", "start_date"],
     "plan": ["plan", "membership", "plan_name"],
     "monthly_price": ["monthly_price", "price", "monthly_fee", "fee", "dues"],

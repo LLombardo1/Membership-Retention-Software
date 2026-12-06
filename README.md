@@ -87,7 +87,7 @@ works out what's in each file from its **column headers**.
 | Data | Required columns | Optional columns |
 |------|------------------|------------------|
 | **Check-ins** (required) | member_id, checkin_time | - |
-| Members | member_id, name (or first_name + last_name) | email, join_date, plan, monthly_price, status |
+| Members | member_id, name (or first_name + last_name) | join_date, plan, monthly_price, status |
 | Class bookings | member_id, class_name, class_time | attended (yes/no/1/0/true/false) |
 | Purchases | member_id, item, amount, purchase_date | - |
 

@@ -28,7 +28,7 @@ def get_all_members(search=""):
     # Escape LIKE's wildcards so "%" and "_" are searched for as normal characters
     search = search.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
     return run_query("""
-        SELECT m.member_id, m.name, m.email, m.plan, m.monthly_price, m.join_date, m.status,
+        SELECT m.member_id, m.name, m.plan, m.monthly_price, m.join_date, m.status,
                (SELECT MAX(checkin_time) FROM checkins c WHERE c.member_id = m.member_id) AS last_visit
         FROM members m
         WHERE m.name LIKE ? ESCAPE '\\'

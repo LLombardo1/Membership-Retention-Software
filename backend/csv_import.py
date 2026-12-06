@@ -19,11 +19,10 @@ DATETIME_FORMAT = "%Y-%m-%d %H:%M:%S"
 
 # Later uploads fill in details, but never wipe out ones we already have
 SAVE_MEMBER_SQL = """
-    INSERT INTO members (member_id, name, email, join_date, plan, monthly_price, status)
-    VALUES (:member_id, COALESCE(:name, :member_id), :email, :join_date, :plan, :monthly_price, :status)
+    INSERT INTO members (member_id, name, join_date, plan, monthly_price, status)
+    VALUES (:member_id, COALESCE(:name, :member_id), :join_date, :plan, :monthly_price, :status)
     ON CONFLICT (member_id) DO UPDATE SET
         name = COALESCE(:name, name),
-        email = COALESCE(:email, email),
         join_date = COALESCE(:join_date, join_date),
         plan = COALESCE(:plan, plan),
         monthly_price = COALESCE(:monthly_price, monthly_price),
@@ -103,7 +102,6 @@ def read_members(df, mapping):
     names = get_column(df, mapping, "name")
     first_names = get_column(df, mapping, "first_name")
     last_names = get_column(df, mapping, "last_name")
-    emails = get_column(df, mapping, "email")
     plans = get_column(df, mapping, "plan")
     prices = get_column(df, mapping, "monthly_price")
     statuses = get_column(df, mapping, "status")
@@ -121,7 +119,6 @@ def read_members(df, mapping):
                 "row": i,
                 "member_id": clean(ids[i]),
                 "name": full_name(names[i], first_names[i], last_names[i]),
-                "email": clean(emails[i]),
                 "join_date": join_dates[i],
                 "plan": clean(plans[i]),
                 "monthly_price": price,

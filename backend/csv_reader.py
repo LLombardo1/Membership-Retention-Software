@@ -20,7 +20,7 @@ DETECT_ORDER = ["class_bookings", "purchases", "checkins", "members"]
 
 def normalize_header(header):
     """'  Visit-Date ' -> 'visit_date'"""
-    header = str(header).replace("﻿", "").strip().lower()
+    header = str(header).replace("\ufeff", "").strip().lower()
     header = re.sub(r"[\s\-]+", "_", header)
     header = re.sub(r"[^a-z0-9_]", "", header)
     header = re.sub(r"_+", "_", header)
