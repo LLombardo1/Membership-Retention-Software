@@ -1,15 +1,13 @@
-# conftest.py
-# Shared test setup: every test gets its own empty database in a temp folder.
-
 import pytest
 
-import db
+from backend import auth, database
 
 
 @pytest.fixture
 def empty_db(tmp_path, monkeypatch):
-    """Point RETENTION_DB at a fresh temp file and create the tables."""
+    """A brand-new database in a temp folder, with tables and the two login accounts."""
     path = tmp_path / "test.db"
     monkeypatch.setenv("RETENTION_DB", str(path))
-    db.init_db()
+    database.create_tables()
+    auth.create_default_users()
     return path

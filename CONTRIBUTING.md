@@ -31,10 +31,17 @@ python -m pytest
 6. Open a pull request on GitHub into `main`. Say what changed and how you tested it.
 7. Get one teammate to review before merging. Don't push straight to `main`.
 
+## Where code goes
+- **Screens** go in `pages/` and are added to the menu in `app.py`.
+- **Anything that touches the database** goes in `backend/`. Pages call those functions and never write SQL.
+- **New tables** go in `backend/schema.sql`.
+- **Tests** for `backend/x.py` go in `tests/test_x.py`.
+
 ## Code style
 - Plain Python functions with short comments. No classes or frameworks unless really needed.
 - Follow PEP 8 (4-space indents, `snake_case` names). Keep lines under about 110 characters.
-- SQL lives in `db.py` or `importer.py`, never in the pages. Always use `?` or `:name` placeholders, never f-strings with user values.
+- Always use `?` or `:name` placeholders in SQL, never f-strings with user values.
+- Only comment code that isn't obvious. Clear names beat comments.
 - Pages only use built-in Streamlit widgets (no custom HTML or CSS).
 - Never add fake or sample member data to the app or the repo.
 - Never commit `retention.db`, `venv/`, or secrets (they're in `.gitignore`).

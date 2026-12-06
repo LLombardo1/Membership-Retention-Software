@@ -14,16 +14,27 @@ members and follow up with them, and the owner approves escalations and tracks t
 - **bcrypt** for password hashing
 - **pytest** and Streamlit's `AppTest` for tests
 
-| File | What it does |
-|------|--------------|
-| `app.py` | Entry point: builds the page menu (only the login page until you log in) |
-| `pages/0_Login.py` | Login screen |
-| `db.py` | Creates the tables and has every database helper function |
-| `importer.py` | CSV import: detects columns, checks rows, saves them, reports data coverage |
-| `auth.py` | Password hashing and login checks |
-| `common.py` | Shared page helpers (login check, sidebar, empty state) |
-| `pages/` | One file per page, numbered in sidebar order |
-| `tests/` | pytest tests |
+## Project layout
+```
+app.py              Start here: builds the page menu (only Login until you log in)
+page_helpers.py     Shared page code: login check, sidebar, empty state
+
+pages/              One file per screen (only Streamlit code, no SQL)
+    login.py  dashboard.py  upload.py  at_risk.py  member_detail.py
+    owner_summary.py  members.py  settings.py  help.py
+
+backend/            All the logic (no Streamlit code)
+    schema.sql      Every table, in plain SQL
+    database.py     Connecting and running SQL
+    auth.py         Passwords and logging in
+    queries.py      What the pages read from the database, and the activity log
+    csv_columns.py  The kinds of CSV data and the column names accepted for each
+    csv_reader.py   Reading a CSV and detecting what's in it, saved column mappings
+    csv_import.py   Checking rows and saving them
+    coverage.py     The data coverage report shown after an import
+
+tests/              One test file per backend file, plus test_pages.py
+```
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) for how to work on the code.
 
