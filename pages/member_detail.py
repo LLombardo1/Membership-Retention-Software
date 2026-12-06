@@ -27,7 +27,8 @@ def member_search():
         members = members[members["name"].str.contains(search.strip(), case=False, regex=False)]
     members = members.reset_index(drop=True)
     if members.empty:
-        empty_state("No members match." if search else "No members yet.")
+        empty_state("No members match." if search else
+                    "No members yet." if role == "Owner" else "No members are assigned to you yet.")
         return
     table = members.assign(last_visit=members["last_visit"].str[:10]).rename(columns={
         "name": "Name", "plan": "Plan", "status": "Status", "last_visit": "Last visit", "at_risk": "Severity"})

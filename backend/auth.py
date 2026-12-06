@@ -99,8 +99,10 @@ def decrypt(token):
         return None
     try:
         return Fernet(need_key()).decrypt(token.encode("utf-8")).decode("utf-8")
-    except InvalidToken:  # saved before encryption was added: it's still plain text
-        return token
+    except InvalidToken:
+        if str(token).startswith("gAAAAA"):  # encrypted, but with a different key
+            raise RuntimeError("DB_KEY doesn't match this database")
+        return token  # saved before encryption was added: it's still plain text
 
 
 def hash_id(text):

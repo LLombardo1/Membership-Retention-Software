@@ -133,7 +133,6 @@ def run_import(files, price_lists):
 
 
 # Sample gyms in tests/test_files, for demos: (button label, folder)
-# Sample gyms in tests/test_files, for demos: (button label, folder)
 SAMPLES = [("ClubReady (Main build)", "01_clubready"), ("Test gym: Mindbody", "02_mindbody_style"),
            ("Test gym: Spreadsheet", "03_spreadsheet_export"), ("Bad files", "04_messy_gym")]
 

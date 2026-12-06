@@ -5,7 +5,9 @@ import os
 import sqlite3
 from contextlib import closing
 
+import pytest
 import streamlit as st
+from cryptography.fernet import Fernet
 from streamlit.testing.v1 import AppTest
 
 from backend import actions, auth, csv_import, csv_reader, database
@@ -67,5 +69,23 @@ def test_a_bad_key_counts_as_missing(monkeypatch):
 def test_missing_key_stops_the_app(empty_db, monkeypatch):
     monkeypatch.delitem(st.secrets, "DB_KEY")
     app = AppTest.from_file(os.path.join(ROOT, "app.py"), default_timeout=30).run()
-    assert [e.value for e in app.error] == ["Encryption key missing: add DB_KEY to secrets"]
+    assert [e.value for e in app.error] == [
+        "Encryption key missing. Add DB_KEY to Streamlit Secrets (Streamlit Cloud: your app > Settings > Secrets; "
+        "locally: .streamlit/secrets.toml)."]
+    assert "Fernet.generate_key()" in app.code[0].value
+    assert not app.text_input  # no login form
+
+
+def test_a_different_key_raises_instead_of_showing_gibberish(empty_db, monkeypatch):
+    upload(("m.csv", MEMBERS))
+    saved_name = database.fetch_value("SELECT name FROM members")
+    assert auth.decrypt(saved_name) == "Ana Ruiz"
+    monkeypatch.setitem(st.secrets, "DB_KEY", Fernet.generate_key().decode())  # a new key
+    with pytest.raises(RuntimeError, match="DB_KEY doesn't match this database"):
+        auth.decrypt(saved_name)
+    assert auth.decrypt("Plain Name") == "Plain Name"  # text saved before encryption still reads
+
+    app = AppTest.from_file(os.path.join(ROOT, "app.py"), default_timeout=30).run()
+    assert [e.value for e in app.error] == ["This database was saved with a different DB_KEY. Put the old key "
+                                            "back in Secrets, or delete retention.db and load the data again."]
     assert not app.text_input  # no login form

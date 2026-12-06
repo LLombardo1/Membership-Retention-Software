@@ -19,7 +19,7 @@ FAKE_KEY = "AIzaTESTKEY"
 GOOD = "Visits dropped from about 3 to 0.7 a week over the last 3 weeks. They were a steady regular, so a " \
        "quick hello could help."
 NO_NUMBERS = "Their visits have dropped lately. A quick hello could catch a problem early."  # passes for everyone
-LINE = "id=1; rule=declining_regular; weekly_avg_before=3.0; weekly_avg_now=0.7; days_since_last_visit=9; plan=Basic"
+LINE = "id=1; rule=declining_regular; weekly_avg_before=3.0; weekly_avg_now=0.7; days_since_last_visit=9"
 
 
 def set_key(monkeypatch, model=None):
@@ -106,8 +106,7 @@ def test_success_saves_two_sentences_and_logs_the_tokens(empty_db, monkeypatch):
     assert call["model"] == "gemini-3.5-flash-lite"
     assert call["headers"]["x-goog-api-key"] == FAKE_KEY and FAKE_KEY not in json.dumps(call["body"])
     assert call["body"]["generationConfig"] == {"maxOutputTokens": 2000, "temperature": 0.2,
-                                                "thinkingConfig": {"thinkingBudget": 0},
-                                                "responseMimeType": "application/json"}
+                                                "responseMimeType": "application/json"}  # no thinkingConfig
     assert call["lines"] == [LINE]  # one short line, only these numbers
     assert len(explain.PROMPT.splitlines()) < 10
 
@@ -274,15 +273,14 @@ def test_nothing_personal_is_sent(empty_db, monkeypatch):
             (flag_id,))
     explain.explain_open_flags("owner")
     sent = json.dumps(calls[0]["body"]).lower()
-    for private in ["zelda", "quixote", "secret-id-77", "bc-secret", "348", "29", "assigned", "revenue", "knee",
+    for private in ["zelda", "quixote", "secret-id-77", "bc-secret", "348", "29", "assigned", "revenue", "knee", "basic", "plan",
                     FAKE_KEY.lower()]:
         assert private not in sent, private
 
 
 # ---------- the checker ----------
 
-FACTS = {"rule": "declining_regular", "weekly_avg_before": 3.0, "weekly_avg_now": 0.7, "days_since_last_visit": 9,
-         "plan": "Basic"}
+FACTS = {"rule": "declining_regular", "weekly_avg_before": 3.0, "weekly_avg_now": 0.7, "days_since_last_visit": 9}
 
 
 @pytest.mark.parametrize("text, failed", [

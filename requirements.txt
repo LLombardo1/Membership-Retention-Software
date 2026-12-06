@@ -1,6 +1,6 @@
-streamlit>=1.68
-pandas
-bcrypt
-requests
-pytest
-cryptography>=42
+streamlit>=1.68,<2
+pandas>=2.2,<4
+bcrypt>=4.1,<6
+cryptography>=42,<51
+requests>=2.31,<3
+pytest>=8

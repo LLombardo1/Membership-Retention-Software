@@ -29,14 +29,14 @@ BATCH_SIZE = 25  # members per request for Gemini models
 GEMMA_BATCH_SIZE = 10
 MAX_REQUESTS_PER_DAY = 50  # counted in the activity log, across all models
 SECONDS_BETWEEN_REQUESTS = 5
-TIMEOUT = 180  # seconds
+TIMEOUT = 45  # seconds: 3 slow models wait about 2 minutes at most, then templates
 MAX_WORDS = 30  # per sentence
-PROMPT_VERSION = "3-short-lines"  # part of the saved hash, so answers from an older prompt are written again
+PROMPT_VERSION = "4-no-plan"  # part of the saved hash, so answers from an older prompt are written again
 WINDOWS = {3.0, 8.0}  # "the last 3 weeks" and "the 8 weeks before": in the prompt, so not invented numbers
 
 PROMPT = f"""You write notes for gym front-desk staff about members who may be drifting away.
 Each line below is one member: id, rule, weekly visits in their normal 8 weeks (before) and in the last 3 weeks
-(now), days since their last visit, and their plan.
+(now), and days since their last visit.
 For each member write exactly 2 short sentences, about 15 words each, never more than {MAX_WORDS}:
 1) what changed, using only the numbers given; 2) why a friendly check-in now could help.
 No names, no promises, no discounts, freezes or prices. Never invent numbers.
@@ -70,20 +70,19 @@ def batch_size(model):
 
 # ---------- what is sent: one short line per member ----------
 
-def facts_for(flag, profile, plan):
-    """The rule and the few numbers the sentences need. Never names, IDs, contact details, prices or notes."""
+def facts_for(flag, profile):
+    """The rule and the few numbers the sentences need. Never names, IDs, plans, contact details, prices or notes."""
     p = profile or {}
     facts = {"rule": flag["flag_type"]}
     for name, key in [("weekly_avg_before", "baseline_visits_per_week"), ("weekly_avg_now", "recent_visits_per_week"),
                       ("days_since_last_visit", "days_since_last_visit")]:
         if p.get(key) is not None:
             facts[name] = round(p[key], 1)
-    facts["plan"] = plan or "unknown"
     return facts
 
 
 def numbers_line(facts):
-    """'weekly_avg_before=3.2; weekly_avg_now=0.7; days_since_last_visit=9; plan=Basic Monthly'"""
+    """'weekly_avg_before=3.2; weekly_avg_now=0.7; days_since_last_visit=9'"""
     return "; ".join(f"{name}={value}" for name, value in facts.items() if name != "rule")
 
 
@@ -176,8 +175,8 @@ def ask(key, model, facts_list):
     (just "HTTP 429" or "empty answer": never the body, which could repeat the key)."""
     lines = "\n".join(member_line(number, facts) for number, facts in enumerate(facts_list, start=1))
     config = {"maxOutputTokens": 2000, "temperature": 0.2}
-    if not model.startswith("gemma"):  # Gemma doesn't take these two
-        config.update({"thinkingConfig": {"thinkingBudget": 0}, "responseMimeType": "application/json"})
+    if not model.startswith("gemma"):  # Gemma doesn't take it. (The 3.x Flash Lite models think minimally by default)
+        config["responseMimeType"] = "application/json"
     body = {"contents": [{"role": "user", "parts": [{"text": PROMPT + "\n\n" + lines}]}], "generationConfig": config}
     response = requests.post(GEMINI_URL.format(model=model), json=body, timeout=TIMEOUT,
                              headers={"x-goog-api-key": key, "Content-Type": "application/json"})
@@ -225,7 +224,7 @@ def requests_today(conn):
 def open_flags(conn):
     """Every open flag with its facts: High, then Medium, then Low (biggest revenue at risk first)."""
     rows = conn.execute("""
-        SELECT f.id, f.member_id, f.flag_type, f.explained_evidence, f.explanation, f.explanation_source, m.plan,
+        SELECT f.id, f.member_id, f.flag_type, f.explained_evidence, f.explanation, f.explanation_source,
                decrypt(m.name) AS name  -- only so the checker can reject a sentence that names them
         FROM flags f JOIN members m ON m.member_id = f.member_id
         WHERE f.outcome = 'Open' AND f.status != 'Dismissed'
@@ -234,7 +233,7 @@ def open_flags(conn):
     """).fetchall()
     flags = []
     for row in rows:
-        facts = facts_for(row, patterns.get_profile(conn, row["member_id"]), row["plan"])
+        facts = facts_for(row, patterns.get_profile(conn, row["member_id"]))
         flags.append({**dict(row), "facts": facts, "evidence": evidence_hash(facts)})
     return flags
 

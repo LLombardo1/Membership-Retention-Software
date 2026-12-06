@@ -340,13 +340,14 @@ template sentences are used.
 5. If anything fails, the template sentence is used instead.
 
 **What is sent.** One short line per member, numbered 1, 2, 3 in each request (never the member ID):
-`id=1; rule=gone_silent; weekly_avg_before=3.6; weekly_avg_now=0.0; days_since_last_visit=22; plan=Basic`.
-Never names, member IDs, barcodes, emails, phones, prices, revenue, assigned staff or notes. The instructions
+`id=1; rule=gone_silent; weekly_avg_before=3.6; weekly_avg_now=0.0; days_since_last_visit=22`.
+Never names, member IDs, plans, barcodes, emails, phones, prices, revenue, assigned staff or notes. The instructions
 are 6 lines, and the answer is compact JSON: `[{"id": 1, "text": "..."}]`.
 
 **Models** (top of `backend/explain.py`): `MODELS = gemini-3.5-flash-lite, gemini-3.1-flash-lite,
-gemma-4-31b-it`. If `LLM_MODEL` is in secrets it is tried first. Gemini models get `thinkingBudget: 0`,
-`maxOutputTokens: 2000` and a JSON answer; Gemma gets only `maxOutputTokens`. On a 429, a quota error or a bad
+gemma-4-31b-it`. If `LLM_MODEL` is in secrets it is tried first. Gemini models get
+`maxOutputTokens: 2000` and a JSON answer (no thinking setting: Flash Lite thinks minimally by default); Gemma
+gets only `maxOutputTokens`. Each request waits at most 45 seconds (`TIMEOUT`). On a 429, a quota error or a bad
 answer, the same batch goes to the next model, and the model that works is kept for the rest of the run. If
 every model is out, the rest keep their template sentences until the next run.
 
@@ -446,6 +447,8 @@ Every change adds a row to `flag_history` (who, when, the step, the decision, th
 - A member marked Re-engaged who still matches a rule is flagged again on the next upload
 - A new flag for a member isn't given to the staff member who had their last one: the owner assigns it again
 - Staff accounts can be added but not removed, and passwords can't be changed from the app yet
+- On Streamlit Community Cloud the database file is temporary: it's wiped when the app restarts, is redeployed or wakes from sleep. Click a sample gym on Upload CSVs to load it again.
+- The demo shows the test logins on the login page so graders can get in, so anyone with the link can log in as the owner. A real gym would change these passwords and remove that line.
 
 Import limits:
 - A column where every date could be either way round (like 05/03/2026) is read month-first (US style).
