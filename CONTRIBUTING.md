@@ -2,22 +2,62 @@
 
 How to work on Member Retention Advisor.
 
-## Setup (Mac)
+## Setup on Mac
 ```bash
-git clone <repo-url>
+git clone https://github.com/LLombardo1/Membership-Retention-Software.git
 cd Membership-Retention-Software
 python3 -m venv venv
 source venv/bin/activate
-pip install -r requirements.txt
+python -m pip install -r requirements.txt
+```
+
+## Setup on Windows
+Open PowerShell and run:
+
+```powershell
+git clone https://github.com/LLombardo1/Membership-Retention-Software.git
+cd Membership-Retention-Software
+py -3.11 -m venv venv
+.\venv\Scripts\Activate.ps1
+python -m pip install -r requirements.txt
+```
+
+If PowerShell blocks activation, run `Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass` in that terminal, then activate again.
+
+## Configuration
+Copy `.streamlit/secrets.toml.example` to `.streamlit/secrets.toml`. Set `DB_KEY` to a generated Fernet key. `GEMINI_API_KEY` is optional; without it, the app uses template explanations.
+
+Generate a key with:
+
+```bash
+python -c 'from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())'
+```
+
+## Run
+With the virtual environment activated, run this on either Mac or Windows:
+
+```bash
 streamlit run app.py
 ```
-Log in with `owner` / `owner123` or `staff` / `staff123`.
+
+Demo logins: `Owner(Demo)` / `123` and `Staff(Demo)` / `123`.
 
 ## Running tests
+On Mac:
+
 ```bash
 source venv/bin/activate
 python -m pytest
 ```
+
+On Windows PowerShell:
+
+```powershell
+.\venv\Scripts\Activate.ps1
+python -m pytest
+```
+
+If PowerShell blocks activation, run `Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass` first.
 - Tests use a temporary database (the `empty_db` fixture in `tests/conftest.py`), so they never touch `retention.db`.
 - Build any test CSVs as strings inside the test (`io.StringIO`). Don't add data files to the repo.
 - Run the tests before every pull request. They must all pass.

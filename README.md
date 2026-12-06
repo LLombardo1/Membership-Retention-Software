@@ -12,6 +12,7 @@ Helps gym owners spot members likely to cancel and track staff follow-up.
 - `backend/` handles imports, member profiles, flags, access, and follow-ups.
 - SQLite stores app data in `retention.db`; member names, barcodes, and notes are encrypted.
 - Gemini can write flag explanations. Saved explanations are reused; template sentences are the fallback.
+- System flow: [docs/architecture.md](docs/architecture.md).
 
 ## Prerequisites
 - macOS or Windows, Python 3.11 or newer, and `pip`.
@@ -123,6 +124,16 @@ ClubReady files are in `tests/test_files/01_clubready/`. In the app, log in as t
 - Streamlit Community Cloud's local database can reset when the app restarts. Load the sample again from **Upload CSVs**.
 - Gemini has a free daily request limit. Template explanations are used when the limit is reached.
 - Member records are added through CSV imports; sample data is provided for demos.
+
+## How AI was used
+### What AI helped with
+TODO
+
+### What I reviewed or changed
+TODO
+
+### How it was checked
+TODO
 
 ## License and contributing
 - License: [LICENSE](LICENSE)
