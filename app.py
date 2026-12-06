@@ -31,7 +31,10 @@ else:
              st.Page("pages/follow_ups.py", title="My Follow-ups"),
              st.Page("pages/member_detail.py", title="Members"),
              st.Page("pages/help.py", title="Help")]
-# Login is hidden from the menu, but it has to be there so Log out can go back to it
-pages.append(st.Page("pages/login.py", title="Login", visibility="hidden"))
-# The gym's name (Gym Setup) is the heading at the top of the menu
-st.navigation({queries.get_setting("gym_name") or "Member Retention Advisor": pages}).run()
+# The menu is drawn by hand so the gym's name (Gym Setup > Gym) can sit above it as a title
+current = st.navigation(pages + [st.Page("pages/login.py", title="Login")], position="hidden")  # login: for Log out
+with st.sidebar:
+    st.title(queries.get_setting("gym_name") or "Member Retention Advisor")
+    for page in pages:
+        st.page_link(page)
+current.run()

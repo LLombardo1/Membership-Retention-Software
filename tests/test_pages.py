@@ -215,12 +215,14 @@ def test_at_risk_opens_a_member_and_pages(empty_db):
     assert app.session_state["member_id"] == "M19"
 
 
-def test_gym_name_heads_the_menu(empty_db):
+def test_gym_name_is_the_sidebar_title(empty_db):
     from backend import queries
 
     queries.set_setting("gym_name", "Iron Works Gym", "owner")
     app = load("app.py", "owner", "Owner")
     assert not app.exception
+    assert app.sidebar.title[0].value == "Iron Works Gym"
+    assert app.sidebar.title[0].value == "Iron Works Gym"
 
 
 def test_at_risk_filters(empty_db):
@@ -305,6 +307,7 @@ def test_menu_loads_for_both_roles(empty_db):
     assert not app.exception
     app = load("app.py", "owner", "Owner")
     assert not app.exception
+    assert app.sidebar.title[0].value == "Member Retention Advisor"  # no gym name saved yet
 
 
 def test_plan_price_file_alone_shows_no_column_form(empty_db):
