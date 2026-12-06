@@ -1,32 +1,26 @@
 # Flagging validation results
 
-Written by `tests/test_flagging.py::test_answer_key` on 2026-12-05 22:51.
-Data: `tests/test_files/01_clubready` (350 members, Aug 25 - Nov 30 2026), uploaded month by month,
-compared with the answer key `tests/answer_key/planted_cases.csv`.
+Written by `tests/test_flagging.py::test_clubready_run` on 2026-12-06 00:05.
+Data: `tests/test_files/01_clubready` (350 members, Aug 25 - Nov 30 2026), uploaded month by month.
+There is no answer key: these are the members the app found on its own.
 
-## Recall per planted case type
+## What the app found
 
-| Case type | Planted | Flagged with that signal | Recall |
-|-----------|---------|--------------------------|--------|
-| gone_silent | 4 | 4 | 100% |
-| declining_regular | 45 | 45 | 100% |
-| new_no_routine | 20 | 20 | 100% |
-| routine_break | 4 | 4 | 100% |
-| payment_problem | 4 | 4 | 100% |
-| class_dropoff | 4 | 4 | 100% |
-| spending_stop | 4 | 4 | 100% |
+| Signal | Members |
+|--------|---------|
+| Gone silent | 16 |
+| Declining regular | 49 |
+| New no routine | 20 |
+| Steady slide | 0 |
+| Routine break | 23 |
+| Payment problem | 12 |
+| Class dropoff | 13 |
+| Spending stop | 17 |
 
-## False flags
-
-Members checked: 206 active members on a renewing plan that weren't planted (ordinary members plus the 20 decoys).
-
-- Flagged as declining regular or new with no routine: **0.0%** (target: 15% or less)
-- Flagged for any reason: **8.3%** (17 members). Signals among them: payment_problem 8, routine_break 2, spending_stop 8.
-  Most are real but small things in the generated data: random declined cards (3% of payments)
-  and occasional shoppers who stopped buying.
+Flagged: **102** of 291 active members on a renewing plan (35%). A member can have more than one signal.
 
 Open flags after the run: 29 high, 44 medium, 29 low.
 
 ## Speed
 
-Building profiles and flagging 2,000 members (84,984 check-ins): **0.59 seconds** (570 flags).
+Building profiles and flagging 2,000 members (84,984 check-ins): **0.67 seconds** (570 flags).

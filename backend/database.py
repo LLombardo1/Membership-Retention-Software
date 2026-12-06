@@ -1,7 +1,12 @@
-"""Connecting to the SQLite database and running SQL."""
+"""Connecting to the SQLite database and running SQL.
+
+Every use opens a connection, commits and closes it again (with closing(get_connection()) as conn).
+No connection is ever kept open in a global or in st.cache_resource, so one page can't lock out another.
+"""
 
 import os
 import sqlite3
+from contextlib import closing
 
 import pandas as pd
 
@@ -21,8 +26,14 @@ def get_db_path():
 
 
 def get_connection():
-    conn = sqlite3.connect(get_db_path())
+    """
+    timeout / busy_timeout: if another connection is writing, wait up to 30 seconds instead of failing
+    with "database is locked". WAL lets pages read while something else writes.
+    """
+    conn = sqlite3.connect(get_db_path(), timeout=30, check_same_thread=False)
     conn.row_factory = sqlite3.Row
+    conn.execute("PRAGMA journal_mode=WAL")
+    conn.execute("PRAGMA busy_timeout=30000")
     conn.execute("PRAGMA foreign_keys = ON")
     return conn
 
@@ -31,11 +42,13 @@ def create_tables():
     """Create missing tables, and add columns that an older retention.db doesn't have yet."""
     with open(SCHEMA_FILE) as file:
         schema = file.read()
-    conn = get_connection()
-    rebuild_old_flags_table(conn, schema)
-    add_missing_columns(conn, schema)
-    conn.executescript(schema)
-    conn.close()
+    with closing(get_connection()) as conn:
+        rebuild_old_flags_table(conn, schema)
+        add_missing_columns(conn, schema)
+        conn.executescript(schema)
+        # The old AI on/off switch: AI is always on now (only a missing key means templates)
+        conn.execute("DELETE FROM app_settings WHERE key = 'ai_explanations'")
+        conn.commit()
 
 
 def table_columns(conn, table):
@@ -45,7 +58,7 @@ def table_columns(conn, table):
 
 def add_missing_columns(conn, schema):
     """Compare each existing table with schema.sql and ALTER TABLE ADD COLUMN for anything missing."""
-    expected = sqlite3.connect(":memory:")
+    expected = sqlite3.connect(":memory:")  # a throwaway copy of schema.sql to compare with
     expected.executescript(schema)
     tables = [row[0] for row in expected.execute("SELECT name FROM sqlite_master WHERE type = 'table'")]
     for table in tables:
@@ -82,40 +95,31 @@ def rebuild_old_flags_table(conn, schema):
 
 def delete_all_data():
     """Delete every member, check-in, flag and import. Users, mappings and the audit log stay."""
-    conn = get_connection()
-    with conn:
+    with closing(get_connection()) as conn, conn:
         for table in DATA_TABLES:
             conn.execute(f"DELETE FROM {table}")
-    conn.close()
 
 
 def run_query(sql, params=()):
     """Run a SELECT and return the rows as a pandas DataFrame."""
-    conn = get_connection()
-    df = pd.read_sql_query(sql, conn, params=params)
-    conn.close()
-    return df
+    with closing(get_connection()) as conn:
+        return pd.read_sql_query(sql, conn, params=params)
 
 
 def fetch_one(sql, params=()):
     """Run a SELECT and return the first row as a dict, or None."""
-    conn = get_connection()
-    row = conn.execute(sql, params).fetchone()
-    conn.close()
+    with closing(get_connection()) as conn:
+        row = conn.execute(sql, params).fetchone()
     return dict(row) if row else None
 
 
 def fetch_value(sql, params=()):
     """Run a SELECT that returns a single value, like a COUNT."""
-    conn = get_connection()
-    value = conn.execute(sql, params).fetchone()[0]
-    conn.close()
-    return value
+    with closing(get_connection()) as conn:
+        return conn.execute(sql, params).fetchone()[0]
 
 
 def execute(sql, params=()):
     """Run an INSERT, UPDATE or DELETE and save it."""
-    conn = get_connection()
-    with conn:
+    with closing(get_connection()) as conn, conn:
         conn.execute(sql, params)
-    conn.close()

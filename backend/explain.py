@@ -1,34 +1,45 @@
 """
 C5 Explanation Generator + C6 Explanation Checker.
 
-After each flagging run, Gemini writes one plain sentence, 1-2 talking points and a suggested next step for
-every open High or Medium flag. Each answer is checked (C6) and the policy rule is applied before it is saved.
-Only numbers and signal names are sent: never names, IDs, contact details, prices, revenue or notes.
-If anything goes wrong the template reason (flags.reason) is used. Nothing else in the app talks to Gemini.
+After each flagging run, Gemini writes 2 short sentences (what changed + why check in now) and a suggested
+next step for every open High or Medium flag. Each answer is checked (C6) and the policy rule is applied
+before it is saved. Only numbers and signal names are sent: never names, IDs, contact details, prices,
+revenue or notes. If anything goes wrong the template reason (flags.reason) is used.
+Nothing else in the app talks to Gemini.
+
+No database connection is open while Gemini is answering: the flags are read first and the connection is
+closed, then each batch's answers are saved with a new, short connection.
 """
 
 import hashlib
 import json
+import math
 import re
+from contextlib import closing
 
+import requests
 import streamlit as st
 
-from backend import patterns, queries
+from backend import patterns
 from backend.database import get_connection
 
-GEMINI_URL = "https://generativelanguage.googleapis.com/v1beta/openai/"
+GEMINI_URL = "https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
+DEFAULT_MODEL = "gemini-flash-latest"
 BATCH_SIZE = 10
+MAX_WORDS = 20
+PROMPT_VERSION = "2-sentences"  # part of the saved hash, so answers from an older prompt are written again
 STEPS = ["Call this week", "Say hello at their usual time", "Send a check-in text from staff phone", "Needs owner"]
 
 PROMPT = f"""You help front-desk staff at an independent gym understand why a member was flagged as possibly
-drifting away. You get numbered items, each with facts about one member's visits (numbers and signal names only).
-For each item write:
-- "sentence": one plain sentence (max 30 words) explaining what changed, using only the numbers given.
-- "talking_points": at most 2 short ideas (max 12 words each) for a friendly check-in.
-- "suggested_step": exactly one of: {", ".join(f'"{step}"' for step in STEPS)}.
-Never invent numbers. Never promise anything (no discounts, freezes, refunds or free sessions).
-Never mention names or contact details.
-Answer with JSON only: {{"items": [{{"n": 1, "sentence": "...", "talking_points": ["..."], "suggested_step": "..."}}]}}"""
+drifting away. You get numbered items, each with facts about one member (numbers and signal names only).
+For each numbered member write exactly 2 short sentences, max {MAX_WORDS} words each.
+Sentence 1: what changed, using only the numbers given
+(e.g. 'Visits dropped from about 4 to 1 a week over the last 3 weeks.').
+Sentence 2: why staff should check in now
+(e.g. 'They were a steady regular, so a quick hello could catch a problem early.').
+Plain words, no names, no promises, no discounts. Never invent numbers.
+Also pick "suggested_step": exactly one of: {", ".join(f'"{step}"' for step in STEPS)}.
+Answer with JSON only: {{"items": [{{"n": 1, "explanation": "Sentence one. Sentence two.", "suggested_step": "..."}}]}}"""
 
 # The only facts ever sent. A whitelist, so a new evidence field can't leak by accident.
 # Evidence key -> the name Gemini sees
@@ -47,35 +58,28 @@ PROFILE_FACTS = ["baseline_visits_per_week", "recent_visits_per_week", "days_sin
                  "usual_days", "usual_time_window"]
 
 WORD_NUMBERS = {"one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7, "eight": 8,
-                "nine": 9, "ten": 10}
+                "nine": 9, "ten": 10, "eleven": 11, "twelve": 12}
 PROMISE = re.compile(r"\bguarantee|\bpromise|\bfree\b|\brefund|\bwaive|%\s*off|money back", re.IGNORECASE)
 POLICY = re.compile(r"discount|freeze|pause|cancel(lation)? fee|\bprice|\bdeal\b", re.IGNORECASE)
 URL = re.compile(r"https?://|www\.|\.(com|net|org|io)\b", re.IGNORECASE)
 
 
-# ---------- settings and the client ----------
+class GeminiError(Exception):
+    """A non-200 answer. The message is only the status code, so it's safe to log."""
+
+
+# ---------- settings ----------
 
 def get_ai_settings():
     """(key, model) from Streamlit secrets, or (None, None). The key is never printed or logged."""
     try:
-        key = st.secrets.get("GEMINI_API_KEY")
-        model = st.secrets.get("LLM_MODEL", "gemini-2.5-flash")
-    except Exception:
+        key = st.secrets["GEMINI_API_KEY"]
+        model = st.secrets.get("LLM_MODEL", DEFAULT_MODEL)
+    except Exception:  # no secrets.toml, or no key in it
         return None, None
-    if not key or key.startswith("PASTE") or key.startswith("paste"):
+    if not key or key.lower().startswith("paste"):
         return None, None
-    return key, model
-
-
-def ai_enabled():
-    """The owner's switch under Settings > Flagging rules (off until they turn it on)."""
-    return queries.get_setting("ai_explanations", "off") == "on"
-
-
-def make_client(key):
-    """The OpenAI client pointed at Gemini. Tests replace this function, so they never call the real API."""
-    from openai import OpenAI
-    return OpenAI(api_key=key, base_url=GEMINI_URL, timeout=20, max_retries=1)
+    return key, model or DEFAULT_MODEL
 
 
 # ---------- what is sent ----------
@@ -104,13 +108,13 @@ def facts_for(flag, profile):
 
 
 def evidence_hash(evidence):
-    return hashlib.sha256((evidence or "").encode("utf-8")).hexdigest()[:16]
+    return hashlib.sha256((PROMPT_VERSION + (evidence or "")).encode("utf-8")).hexdigest()[:16]
 
 
 # ---------- C6: the checker ----------
 
 def numbers_in(text):
-    """Every number in a piece of text, rounded to 1 decimal. Words "one" to "ten" count too."""
+    """Every number in a piece of text, rounded to 1 decimal. Words "one" to "twelve" count too."""
     text = re.sub(r"(\d),(\d)", r"\1\2", text)  # 1,234 -> 1234
     found = [float(n) for n in re.findall(r"\d+(?:\.\d+)?", text)]
     found += [WORD_NUMBERS[word] for word in re.findall(r"[a-z]+", text.lower()) if word in WORD_NUMBERS]
@@ -118,15 +122,27 @@ def numbers_in(text):
 
 
 def allowed_numbers(facts):
-    """Every number that appears anywhere in the facts (also inside text like "6-8 AM")."""
+    """Every number in the facts (also inside text like "5-7 AM"), plus each one rounded to a whole number,
+    so "about 4" is fine for 3.62."""
     allowed = set()
     for value in facts.values():
         for part in value if isinstance(value, list) else [value]:
+            if isinstance(part, bool):
+                continue
             if isinstance(part, (int, float)):
-                allowed.add(round(float(part), 1))
+                found = {float(part)}
             elif isinstance(part, str):
-                allowed |= numbers_in(part)
+                found = numbers_in(part)
+            else:
+                continue
+            for n in found:
+                allowed |= {round(n, 1), float(math.floor(n + 0.5))}
     return allowed
+
+
+def split_sentences(text):
+    """'Went from 3.5 to 1. Say hi.' -> ['Went from 3.5 to 1.', 'Say hi.'] (a decimal point doesn't end one)."""
+    return [part.strip() for part in re.split(r"(?<=[.!?])\s+", text.strip()) if part.strip()]
 
 
 def has_personal_info(text, name):
@@ -141,17 +157,12 @@ def has_personal_info(text, name):
 
 def check(item, facts, name):
     """C6: None if the answer is safe to show, otherwise the name of the check that failed."""
-    sentence = item.get("sentence") if isinstance(item.get("sentence"), str) else ""
-    points = item.get("talking_points") or []
-    if not isinstance(points, list) or not all(isinstance(p, str) for p in points):
-        return "talking points"
-    plain = re.sub(r"\d\.\d", "00", sentence.strip())  # a decimal point isn't the end of a sentence
-    marks = re.findall(r"[.!?]", plain)
-    if not plain or len(marks) > 1 or (marks and not plain.endswith(marks[0])) or len(plain.split()) > 30:
-        return "one sentence"
-    if len(points) > 2 or any(len(p.split()) > 12 for p in points):
-        return "talking points"
-    text = " ".join([sentence] + points)
+    text = item.get("explanation") if isinstance(item.get("explanation"), str) else ""
+    sentences = split_sentences(text)
+    if len(sentences) != 2 or not sentences[-1][-1] in ".!?":
+        return "two sentences"
+    if any(len(sentence.split()) > MAX_WORDS for sentence in sentences):
+        return "too long"
     if has_personal_info(text, name):
         return "personal info"
     if PROMISE.search(text):
@@ -163,30 +174,30 @@ def check(item, facts, name):
 
 def apply_policy(item):
     """
-    Discounts, freezes and prices are the owner's call: a step or talking point about them becomes
-    "Needs owner" and the talking point is removed. Returns (step, talking points, overridden).
+    Discounts, freezes and prices are the owner's call: if the step or the explanation is about them,
+    the step becomes "Needs owner". Returns (step, overridden).
     """
     step = str(item.get("suggested_step") or "").strip()
-    points = [p.strip() for p in item.get("talking_points") or []]
-    kept = [p for p in points if not POLICY.search(p)]
-    if POLICY.search(step) or len(kept) < len(points):
-        return "Needs owner", kept, True
-    step = next((s for s in STEPS if s.lower() == step.lower()), "Call this week")
-    return step, kept, False
+    if POLICY.search(step) or POLICY.search(item.get("explanation") or ""):
+        return "Needs owner", True
+    return next((s for s in STEPS if s.lower() == step.lower()), "Call this week"), False
 
 
-# ---------- C5: asking Gemini and saving ----------
+# ---------- C5: asking Gemini ----------
 
-def ask(client, model, facts_list):
+def ask(key, model, facts_list):
     """One request for up to 10 flags, numbered 1, 2, 3... Returns {number: answer}. Raises on any problem."""
     items = [{"n": n, "facts": facts} for n, facts in enumerate(facts_list, start=1)]
-    response = client.chat.completions.create(
-        model=model,
-        temperature=0.2,
-        response_format={"type": "json_object"},
-        messages=[{"role": "system", "content": PROMPT}, {"role": "user", "content": json.dumps({"items": items})}],
-    )
-    text = (response.choices[0].message.content or "").strip()
+    body = {
+        "systemInstruction": {"parts": [{"text": PROMPT}]},
+        "contents": [{"role": "user", "parts": [{"text": json.dumps({"items": items})}]}],
+        "generationConfig": {"temperature": 0.2, "responseMimeType": "application/json"},
+    }
+    response = requests.post(GEMINI_URL.format(model=model), json=body, timeout=20,
+                             headers={"x-goog-api-key": key, "Content-Type": "application/json"})
+    if response.status_code != 200:
+        raise GeminiError(f"HTTP {response.status_code}")  # 429 = over the free limit
+    text = response.json()["candidates"][0]["content"]["parts"][0]["text"].strip()
     text = re.sub(r"^```(json)?|```$", "", text).strip()  # some models wrap JSON in a code block
     answers = {}
     for answer in json.loads(text)["items"]:
@@ -194,6 +205,8 @@ def ask(client, model, facts_list):
             answers[int(answer["n"])] = answer
     return answers
 
+
+# ---------- saving ----------
 
 def log(conn, username, action, details=""):
     """Activity log on the same connection, so it's saved with the flags (never the key or the AI text)."""
@@ -207,88 +220,96 @@ def save_template(conn, flag_id, evidence=None):
                  "WHERE id = ?", (evidence, flag_id))
 
 
-def clear_ai_explanations():
-    """Every flag back to its template (used when the owner turns AI off, or the key is gone)."""
-    conn = get_connection()
-    with conn:
-        conn.execute("UPDATE flags SET explanation = NULL, talking_points = NULL, suggested_step = NULL, "
-                     "explanation_source = 'template', explained_evidence = NULL, explained_at = NULL "
-                     "WHERE explanation_source = 'ai' OR explained_evidence IS NOT NULL")
-    conn.close()
+def save_ai(conn, flag_id, explanation, step, evidence):
+    conn.execute("UPDATE flags SET explanation = ?, talking_points = NULL, suggested_step = ?, "
+                 "explanation_source = 'ai', explained_evidence = ?, explained_at = datetime('now', 'localtime') "
+                 "WHERE id = ?", (explanation, step, evidence, flag_id))
 
 
-def explain_open_flags(username):
-    """
-    Explain every open High/Medium flag whose evidence changed since it was last explained.
-    Returns {"enabled", "written", "template", "rejected", "policy", "failed"}.
-    """
-    counts = {"enabled": False, "written": 0, "template": 0, "rejected": 0, "policy": 0, "failed": 0}
-    key, model = get_ai_settings()
-    if not key or not model or not ai_enabled():
-        clear_ai_explanations()  # no client is created: the templates are used
-        conn = get_connection()
-        log(conn, username, summary(counts))  # every run is in the activity log, even when AI is off
-        conn.commit()
-        conn.close()
-        return counts
-    counts["enabled"] = True
-
-    conn = get_connection()
-    try:
+def read_todo():
+    """The open High/Medium flags whose numbers changed since they were last explained, with their facts.
+    The connection is closed before any call to Gemini."""
+    with closing(get_connection()) as conn:
         rows = conn.execute("""
             SELECT f.id, f.member_id, f.severity, f.flag_evidence, f.explained_evidence, m.name
             FROM flags f JOIN members m ON m.member_id = f.member_id
             WHERE f.outcome = 'Open' AND f.status != 'Dismissed' AND f.severity IN ('High', 'Medium')
             ORDER BY f.id
         """).fetchall()
-        todo = [row for row in rows if row["explained_evidence"] != evidence_hash(row["flag_evidence"])]
-        client = make_client(key) if todo else None
+        return [{"id": row["id"], "name": row["name"], "evidence": evidence_hash(row["flag_evidence"]),
+                 "facts": facts_for(row, patterns.get_profile(conn, row["member_id"]))}
+                for row in rows if row["explained_evidence"] != evidence_hash(row["flag_evidence"])]
 
-        for start in range(0, len(todo), BATCH_SIZE):
-            batch = todo[start:start + BATCH_SIZE]
-            facts = [facts_for(row, patterns.get_profile(conn, row["member_id"])) for row in batch]
+
+def explain_open_flags(username, progress=None):
+    """
+    Explain every open High/Medium flag whose numbers changed since it was last explained.
+    progress(step, text) is called with step 5 (the Upload page's progress screen), if given.
+    Returns {"enabled", "written", "template", "rejected", "policy", "failed"}.
+    """
+    counts = {"enabled": False, "written": 0, "template": 0, "rejected": 0, "policy": 0, "failed": 0}
+    key, model = get_ai_settings()
+    if not key:  # no key: no request is made, the templates are used
+        if progress:
+            progress(5, "Using templates (no AI key)")
+        with closing(get_connection()) as conn, conn:
+            log(conn, username, summary(counts))  # every run is in the activity log
+        return counts
+    counts["enabled"] = True
+
+    todo = read_todo()
+    batches = [todo[start:start + BATCH_SIZE] for start in range(0, len(todo), BATCH_SIZE)]
+    if progress:
+        progress(5, f"Writing AI explanations ({len(todo)} to write)" if todo else "AI explanations are up to date")
+    stopped = False  # after one failed call, the rest of this run uses templates (tried again next run)
+
+    for number, batch in enumerate(batches, start=1):
+        if progress:
+            progress(5, f"Writing AI explanations (batch {number} of {len(batches)})")
+        answers, problem = {}, None
+        if not stopped:
             try:
-                answers = ask(client, model, facts)
-            except Exception as error:  # timeout, API error, bad JSON: retry these next run
-                counts["failed"] += 1
-                log(conn, username, "AI call failed", type(error).__name__)
-                answers = {}
+                answers = ask(key, model, [flag["facts"] for flag in batch])  # no connection open here
+            except GeminiError as error:
+                problem = str(error)
+            except Exception as error:  # timeout, no internet, bad JSON. Only the type: never the key
+                problem = type(error).__name__
+        if problem:
+            stopped = True
+            counts["failed"] += 1
 
-            for n, (row, flag_facts) in enumerate(zip(batch, facts), start=1):
-                evidence = evidence_hash(row["flag_evidence"])
+        with closing(get_connection()) as conn, conn:  # a new, short connection just to save this batch
+            if problem:
+                log(conn, username, "AI call failed", problem)
+            for n, flag in enumerate(batch, start=1):
                 answer = answers.get(n)
-                if answer is None:  # failed call or missing item: template, and try again next run
-                    save_template(conn, row["id"])
+                if answer is None:  # failed or skipped call, or a missing item: template, try again next run
+                    save_template(conn, flag["id"])
                     counts["template"] += 1
                     continue
-                problem = check(answer, flag_facts, row["name"])
-                if problem:
-                    log(conn, username, "AI explanation rejected", f"flag {row['id']}: {problem}")
-                    save_template(conn, row["id"], evidence)
+                failed_check = check(answer, flag["facts"], flag["name"])
+                if failed_check:
+                    log(conn, username, "AI explanation rejected", f"flag {flag['id']}: {failed_check}")
+                    save_template(conn, flag["id"], flag["evidence"])
                     counts["rejected"] += 1
                     counts["template"] += 1
                     continue
-                step, points, overridden = apply_policy(answer)
+                step, overridden = apply_policy(answer)
                 if overridden:
-                    log(conn, username, "policy override", f"flag {row['id']}: next step set to Needs owner")
+                    log(conn, username, "policy override", f"flag {flag['id']}: next step set to Needs owner")
                     counts["policy"] += 1
-                conn.execute("UPDATE flags SET explanation = ?, talking_points = ?, suggested_step = ?, "
-                             "explanation_source = 'ai', explained_evidence = ?, "
-                             "explained_at = datetime('now', 'localtime') WHERE id = ?",
-                             (answer["sentence"].strip(), json.dumps(points), step, evidence, row["id"]))
+                save_ai(conn, flag["id"], " ".join(split_sentences(answer["explanation"])), step, flag["evidence"])
                 counts["written"] += 1
 
+    with closing(get_connection()) as conn, conn:
         log(conn, username, summary(counts))
-        conn.commit()
-    finally:
-        conn.close()
     return counts
 
 
 def summary(counts):
     """The one line for the activity log and the Upload and Settings pages."""
     if not counts or not counts["enabled"]:
-        return "AI explanations are off: template reasons are used."
+        return "AI explanations: using templates (no key set)."
     return (f"AI explanations: {counts['written']} written, {counts['template']} used template "
             f"({counts['rejected']} rejected by checker, {counts['policy']} policy overrides, "
             f"{counts['failed']} failed calls)")

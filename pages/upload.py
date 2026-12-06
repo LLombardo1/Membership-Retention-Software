@@ -82,14 +82,17 @@ def show_results(result):
     summary = result["summary"]
     skipped = result["skipped"]
     flag_result = st.session_state.get("flag_result")
-    flagged = sum(flag_result["counts"].values()) if flag_result else 0
+    counts = flag_result["counts"] if flag_result else None
+    ai = flag_result["ai"] if flag_result else None
     saved = sum(outcome["saved"] for _, outcome in st.session_state.get("price_results", []))
     stat_row([("Files", len(summary), f"{saved} plan prices saved" if saved else "imported"),
               ("Rows Loaded", f"{int(summary['Records added'].sum()):,}",
                f"{int(summary['Already imported'].sum()):,} already imported"),
               ("Rows Skipped", f"{len(skipped):,}", "see Skipped rows below"),
-              ("Members Flagged", flagged, f"{flag_result['counts']['High']} high, {flag_result['counts']['Medium']} "
-                                           f"medium, {flag_result['counts']['Low']} low" if flag_result else "-")])
+              ("Members Flagged", sum(counts.values()) if counts else 0,
+               f"{counts['High']} high, {counts['Medium']} medium, {counts['Low']} low" if counts else "-"),
+              ("AI Explanations", ai["written"] if ai else 0,
+               ("written by AI" if ai["enabled"] else "templates used (no key set)") if ai else "-")])
 
     with st.container(border=True):
         st.subheader("Import summary")
@@ -117,6 +120,49 @@ def show_results(result):
             st.markdown(f"- {warning}")
 
 
+STEPS = 5  # reading, importing, profiles, flagging, AI explanations
+
+
+def run_import(files, price_lists):
+    """The progress screen: a bar and one line per step. The results are kept in session_state."""
+    username = st.session_state["username"]
+    for name in ["import_result", "flag_result", "price_results"]:
+        st.session_state.pop(name, None)
+
+    with st.status("Processing your files...", expanded=True) as box:
+        bar = st.progress(0.0)
+        lines = {}
+
+        def progress(step, text):
+            """Called by the backend at each step. A step's line is updated in place (like "batch 2 of 5")."""
+            if step not in lines:
+                lines[step] = st.empty()
+            lines[step].write(f"{step}. {text}")
+            bar.progress((step - 1) / STEPS)
+
+        try:
+            st.session_state["price_results"] = [(file["name"], prices.save_price_table(file["df"], username))
+                                                 for file in price_lists]
+            result = csv_import.import_files(files, username, progress)
+        except Exception as error:  # never show a traceback to the owner
+            box.update(label="The import stopped", state="error")
+            st.error(f"The import stopped: {error}.\n\nNo rows from these files were saved. How to fix: check "
+                     "the files and upload them again.")
+            return
+        st.session_state["import_result"] = result
+
+        try:
+            st.session_state["flag_result"] = flags.run_all(username, progress)
+        except Exception as error:
+            box.update(label="Checking members stopped", state="error")
+            st.error(f"Your files were imported ({int(result['summary']['Records added'].sum()):,} rows from "
+                     f"{len(result['summary'])} file(s) are saved), but checking members stopped: {error}.\n\n"
+                     "How to fix: click Re-run flagging under Settings > Flagging rules.")
+            return
+        bar.progress(1.0)
+        box.update(label="Done", state="complete")
+
+
 page_header("Upload CSVs", "Data > Upload CSVs", ("At-Risk Members", "pages/at_risk.py"))
 
 with st.container(border=True):
@@ -142,23 +188,7 @@ if uploads:
     ready = [file for file in files if file["types"]] + price_lists
 
     if st.button(f"Import {len(ready)} file(s)", type="primary", disabled=not ready):
-        try:
-            with st.spinner("Importing..."):
-                st.session_state["price_results"] = [
-                    (file["name"], prices.save_price_table(file["df"], st.session_state["username"]))
-                    for file in price_lists]
-                st.session_state["import_result"] = csv_import.import_files(files, st.session_state["username"])
-        except Exception as error:  # never show a traceback to the owner
-            st.error(f"The import stopped: {error}.\n\nHow to fix: check the files and upload them again. "
-                     "Rows that were already saved won't be added twice.")
-        else:
-            try:
-                with st.spinner("Checking members..."):
-                    st.session_state["flag_result"] = flags.run_all(st.session_state["username"])
-            except Exception as error:
-                st.session_state.pop("flag_result", None)
-                st.error(f"The data was imported, but checking members stopped: {error}.\n\n"
-                         "How to fix: re-run flagging from the Settings page.")
+        run_import(files, price_lists)
 
 # Kept in session_state so the results stay on screen after reruns (like downloading)
 if "import_result" in st.session_state:

@@ -1,7 +1,7 @@
 """The card for one flag and its "Update status" form. Every flag card in the app comes from show_card():
 Dashboard, My Follow-ups / All Follow-ups and Owner Review. Member Detail reuses status_form() and show_reason()."""
 
-import json
+from contextlib import closing
 
 import streamlit as st
 
@@ -12,15 +12,13 @@ from page_helpers import money, open_member
 
 def save(step, item, **fields):
     """Run one status change. On success, reload the page so the card moves to its new tab."""
-    conn = get_connection()
     try:
-        message = actions.update_status(conn, item["flag_id"], st.session_state["username"],
-                                        st.session_state["role"], step, **fields)
+        with closing(get_connection()) as conn:
+            message = actions.update_status(conn, item["flag_id"], st.session_state["username"],
+                                            st.session_state["role"], step, **fields)
     except (ValueError, actions.NotAllowed) as error:
         st.error(str(error))
         return
-    finally:
-        conn.close()
     st.session_state["action_message"] = message
     st.rerun()
 
@@ -53,19 +51,15 @@ def show_card(item, key="", compact=False):
 
 
 def show_reason(item):
-    """The AI sentence if the checker passed it, otherwise the template reason, plus the follow-up helper."""
+    """The 2 sentences (the AI ones if the checker passed them, otherwise the template), where they came from,
+    and the suggested next step."""
     ai = item["explanation_source"] == "ai" and item["explanation"]
     st.write(item["explanation"] if ai else (item["reason"] or "No reason recorded."))
-    st.caption("Source: AI (checked)" if ai else "Source: Template")
-    points = json.loads(item["talking_points"] or "[]") if ai else []
-    if points:
-        with st.expander("Follow-up helper"):
-            for point in points:
-                st.markdown(f"- {point}")
-            step = item["suggested_step"] or "Call this week"
-            if step == "Needs owner":
-                step += " (use Escalate: discounts and freezes are the owner's call)"
-            st.write(f"Suggested next step: {step}")
+    step = (item["suggested_step"] if ai else None) or flags.template_step(item["flag_type"])
+    if step == "Needs owner":
+        step += " (use Escalate: discounts and freezes are the owner's call)"
+    st.caption("Source: AI" if ai else "Source: Template")
+    st.caption(f"Suggested next step: {step}")
 
 
 def last_change(item):

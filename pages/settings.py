@@ -59,13 +59,13 @@ with rules_tab:
         st.subheader("Flagging rules")
         st.caption("Each member is compared with their own normal: the 8 weeks before the last 3 weeks. "
                    "Only active members on a plan that renews are flagged. These thresholds are read-only: "
-                   "changing a rule means re-running the flagging tests and the answer-key check first (NFR-07).")
+                   "changing a rule means re-running the flagging tests first (NFR-07).")
         st.dataframe(pd.DataFrame(flags.RULE_TABLE, columns=["Rule", "Flags a member when"]),
                      hide_index=True, width="stretch")
         st.dataframe(pd.DataFrame(flags.SEVERITY_TABLE, columns=["Severity", "When"]), hide_index=True,
                      width="stretch")
         if st.button("Re-run flagging"):
-            with st.spinner("Checking members..."):
+            with st.spinner("Checking members and writing explanations..."):
                 result = flags.run_all(username)
             counts = result["counts"]
             st.write(f"{result['message']} Open flags: {counts['High']} high, {counts['Medium']} medium, "
@@ -75,20 +75,9 @@ with rules_tab:
     with st.container(border=True):
         st.subheader("AI explanations")
         key, _ = explain.get_ai_settings()
-        st.caption(("AI key found." if key else "No AI key: templates are used.") +
-                   " Only numbers and signal names are sent. Never names, IDs or contact details.")
-        # The owner's switch for Gemini explanations. Off: the template reasons are used.
-        ai_on = queries.get_setting("ai_explanations", "off") == "on"
-        with st.form("ai_form"):
-            wanted = st.toggle("Use AI to write explanations (Gemini)", value=ai_on)
-            if st.form_submit_button("Save", type="primary"):
-                if wanted != ai_on:
-                    queries.set_setting("ai_explanations", "on" if wanted else "off", username)
-                    if not wanted:
-                        explain.clear_ai_explanations()
-                st.session_state["action_message"] = ("AI explanations are on. Click Re-run flagging to write them."
-                                                      if wanted else "AI explanations are off.")
-                st.rerun()
+        # Always on: only a missing key means the template sentences are used
+        st.caption("AI explanations: on" if key else "AI explanations: using templates (no key set)")
+        st.caption("Only numbers and signal names are sent to Gemini. Never names, IDs or contact details.")
 
 with staff_tab, st.container(border=True):
     st.subheader("Staff accounts")

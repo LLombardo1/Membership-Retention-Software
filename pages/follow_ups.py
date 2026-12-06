@@ -1,3 +1,5 @@
+from contextlib import closing
+
 import streamlit as st
 
 from backend import actions, auth
@@ -23,9 +25,8 @@ if role == "Owner":
     picked = col3.selectbox("Assigned staff", ["All staff"] + auth.list_staff())
     staff = None if picked == "All staff" else picked
 
-conn = get_connection()
-lists = {tab: actions.get_tab(conn, tab, severities, search, assigned_to=staff) for tab in actions.TABS}
-conn.close()
+with closing(get_connection()) as conn:
+    lists = {tab: actions.get_tab(conn, tab, severities, search, assigned_to=staff) for tab in actions.TABS}
 
 stat_row([(tab, len(items), {"To do": "New or Confirmed", "Contacted": "Waiting to hear back",
                               "Escalated": "Waiting on the owner", "Done": "Closed or dismissed"}[tab])
