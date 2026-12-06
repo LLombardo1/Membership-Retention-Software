@@ -2,17 +2,18 @@
 
 Helps gym owners spot members likely to cancel and track staff follow-up.
 
+| [**Demo**](DEMO.md) | [**Architecture**](docs/architecture.md) |
+| --- | --- |
+
 ## Links
 - Live app: https://mrp-prototype.streamlit.app/
 - Repo: https://github.com/LLombardo1/Membership-Retention-Software
-- Demo: [DEMO.md](DEMO.md)
 
 ## Architecture
 - `pages/` contains the Streamlit screens.
 - `backend/` handles imports, member profiles, flags, access, and follow-ups.
 - SQLite stores app data in `retention.db`; member names, barcodes, and notes are encrypted.
 - Gemini can write flag explanations. Saved explanations are reused; template sentences are the fallback.
-- System flow: [docs/architecture.md](docs/architecture.md).
 
 ## Prerequisites
 - macOS or Windows, Python 3.11 or newer, and `pip`.
