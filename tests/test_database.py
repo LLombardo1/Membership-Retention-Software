@@ -43,6 +43,30 @@ def test_delete_all_data_keeps_users(empty_db):
     assert count("users") == 2
 
 
+def test_reset_all_data_clears_every_table_and_default_users_can_be_restored(empty_db):
+    execute("INSERT INTO members (member_id, name) VALUES ('M1', 'Test Member')")
+    execute("INSERT INTO checkins (member_id, checkin_time) VALUES ('M1', '2026-11-01 09:00')")
+    execute("INSERT INTO class_bookings (member_id) VALUES ('M1')")
+    execute("INSERT INTO purchases (member_id) VALUES ('M1')")
+    execute("INSERT INTO declined_payments (member_id) VALUES ('M1')")
+    execute("INSERT INTO member_profiles (member_id) VALUES ('M1')")
+    execute("INSERT INTO profile_history (member_id) VALUES ('M1')")
+    execute("INSERT INTO flags (member_id, flag_type) VALUES ('M1', 'declining_regular')")
+    execute("INSERT INTO flag_history (flag_id) VALUES (1)")
+    execute("INSERT INTO imports DEFAULT VALUES")
+    execute("INSERT INTO plan_prices (plan, monthly_price) VALUES ('Basic', 29)")
+    execute("INSERT INTO column_mappings (header_signature, record_type, mapping_json) VALUES ('h', 'members', '{}')")
+    execute("INSERT INTO app_settings (key, value) VALUES ('gym_name', 'Test Gym')")
+    execute("INSERT INTO audit_log (action) VALUES ('test')")
+
+    database.reset_all_data()
+    assert all(count(table) == 0 for table in ALL_TABLES)
+
+    database.create_tables()
+    auth.create_default_users()
+    assert count("users") == 2
+
+
 def add_member(member_id, name):
     execute("INSERT INTO members (member_id, name) VALUES (?, ?)", (member_id, name))
 

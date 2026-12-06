@@ -86,6 +86,15 @@ def test_login_and_logout(open_page):
     assert "username" not in app.session_state
 
 
+def test_login_shows_reset_notice(open_page):
+    message = "Everything was cleared. Sign in with the default owner or staff account."
+    app = open_page("pages/login.py")
+    app.session_state["reset_notice"] = message
+    app.run()
+    assert app.info[0].value == message
+    assert "reset_notice" not in app.session_state
+
+
 def test_pages_ask_for_login(open_page):
     assert open_page("pages/dashboard.py").warning[0].value == "Please log in"
 
@@ -182,12 +191,25 @@ def test_gym_setup_saves_gym_name_and_staff(open_page):
     assert auth.check_login("sam", "password1")["role"] == "Staff"
 
 
-def test_gym_setup_clear_data(open_page):
+def test_gym_setup_resets_everything(open_page):
     add_flagged_member()
+    queries.set_setting("gym_name", "Test Gym", "owner")
+    auth.add_staff("sam", "password1")
+    execute("INSERT INTO plan_prices (plan, monthly_price) VALUES ('Basic', 29)")
+    execute("INSERT INTO column_mappings (header_signature, record_type, mapping_json) VALUES ('h', 'members', '{}')")
+    queries.log_action("owner", "test")
     app = open_page("pages/gym_setup.py", "owner", "Owner")
     app.checkbox[0].check().run()
-    click(app, "Clear data")
+    click(app, "Reset everything")
     assert queries.count_members() == 0
+    assert queries.get_setting("gym_name") == ""
+    assert auth.check_login("sam", "password1") is None
+    assert auth.check_login("owner", "owner123")["role"] == "Owner"
+    assert fetch_value("SELECT COUNT(*) FROM plan_prices") == 0
+    assert fetch_value("SELECT COUNT(*) FROM column_mappings") == 0
+    assert fetch_value("SELECT COUNT(*) FROM audit_log") == 0
+    assert app.session_state["reset_notice"] == "Everything was cleared. Sign in with the default owner or staff account."
+    assert "username" not in app.session_state
 
 
 def test_plan_price_file_needs_no_column_form(open_page):

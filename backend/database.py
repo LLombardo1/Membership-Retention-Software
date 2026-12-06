@@ -47,6 +47,14 @@ def delete_all_data():
             conn.execute(f"DELETE FROM {table}")
 
 
+def reset_all_data():
+    """Delete every row; setup recreates the default accounts on the next run."""
+    tables = DATA_TABLES + ["plan_prices", "column_mappings", "app_settings", "audit_log", "users"]
+    with closing(get_connection()) as conn, conn:
+        for table in tables:
+            conn.execute(f"DELETE FROM {table}")
+
+
 def run_query(sql, params=()):
     with closing(get_connection()) as conn:
         return pd.read_sql_query(sql, conn, params=params)

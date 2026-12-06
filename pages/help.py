@@ -41,7 +41,7 @@ OWNER = {
     "Plan prices and the activity log": [
         "Revenue at risk is the monthly price x 12, from **Gym Setup > Plan prices** if a member has none.",
         "Every login, upload, change and AI run is in **Gym Setup > Activity log**.",
-        "**Clear data** on that tab deletes member data but keeps the logins and the log.",
+        "**Reset everything** on that tab deletes all gym data and accounts, clears the caches, and restores the default logins.",
     ],
 }
 

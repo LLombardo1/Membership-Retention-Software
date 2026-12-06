@@ -92,12 +92,14 @@ with log_tab:
         log.columns = ["Date", "User", "Action", "Details"]
         st.dataframe(log, hide_index=True, width="stretch", height=400)
 
-    st.subheader("Clear data")
-    confirmed = st.checkbox("Delete all members, check-ins, flags and imports (logins and this log are kept)")
-    if st.button("Clear data", disabled=not confirmed):
-        database.delete_all_data()
-        queries.log_action(username, "cleared all data")
-        for name in ["member_id", "import_result"]:
-            st.session_state.pop(name, None)
-        st.session_state["action_message"] = "All member data was deleted."
+    st.subheader("Reset everything")
+    st.warning("This permanently deletes all gym data, saved settings, mappings, accounts and the activity log. "
+               "Caches are cleared and the default owner and staff accounts are restored.")
+    confirmed = st.checkbox("I understand this permanently deletes everything")
+    if st.button("Reset everything", disabled=not confirmed):
+        database.reset_all_data()
+        st.cache_data.clear()
+        st.cache_resource.clear()
+        st.session_state.clear()
+        st.session_state["reset_notice"] = "Everything was cleared. Sign in with the default owner or staff account."
         st.rerun()

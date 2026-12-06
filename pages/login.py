@@ -10,6 +10,8 @@ with middle:
     st.write("")
     st.write("")
     st.header("Member Retention Advisor", text_alignment="center")
+    if "reset_notice" in st.session_state:
+        st.info(st.session_state.pop("reset_notice"))
     with st.form("login_form"):
         username = st.text_input("Username").strip()
         password = st.text_input("Password", type="password")

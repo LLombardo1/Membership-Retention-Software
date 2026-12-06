@@ -152,7 +152,8 @@ at once). They're never loaded automatically.
 - Times are stored in the computer's local time.
 - Member data will come **only from CSV uploads** (the Upload CSVs page).
 - To start over, stop the app and delete `retention.db`. An empty one is rebuilt on the next run.
-  The owner can also use **Clear data** under **Gym Setup > Activity log**, which keeps the login accounts and the activity log.
+  The owner can also use **Reset everything** under **Gym Setup > Activity log** to delete all saved data, clear the caches,
+  and restore the default owner and staff accounts.
 - To use a different database file, set the `RETENTION_DB` environment variable,
   e.g. `RETENTION_DB=/path/to/other.db streamlit run app.py`.
 - `*.db` files are in `.gitignore`, so the database is never committed.
