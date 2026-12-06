@@ -12,7 +12,7 @@ members and follow up with them, and the owner approves escalations and tracks t
 - **SQLite** (Python's built-in `sqlite3`) for the database
 - **pandas** for tables
 - **bcrypt** for password hashing
-- **Gemini** (through the `openai` client) for optional AI explanations
+- **Gemini** (a plain `requests` call to its REST API) for AI explanations
 - **pytest** and Streamlit's `AppTest` for tests
 
 ## Project layout
@@ -46,11 +46,11 @@ backend/            All the logic (no Streamlit code)
 
 tests/              One test file per backend file, plus test_pages.py
     test_files/     4 folders of fake CSV exports to upload by hand
-    answer_key/     The ClubReady generator and planted_cases.csv (who should be flagged)
+    make_clubready.py   Makes the fake ClubReady exports in test_files/01_clubready
 docs/
-    validation_results.md   Recall, false flags and speed, written by the answer-key test
+    validation_results.md   What flagging found in the ClubReady files, and how fast
 .streamlit/
-    secrets.toml.example    Copy to secrets.toml and paste your Gemini key (secrets.toml is never committed)
+    secrets.toml    Your Gemini key (local only, in .gitignore, never committed)
 ```
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) for how to work on the code.
@@ -89,8 +89,8 @@ page's address as staff shows "Only the owner can view this page."
 | Members | Member Detail | One member: Overview, Visits, Classes, Purchases and History tabs, notes, signals, Update status. With no member picked, a member search. |
 | Follow-ups | Owner Review | Escalations waiting for a decision, assigning follow-ups to staff, staff workload |
 | Follow-ups | All Follow-ups | Everyone's follow-up cards in four tabs: To do, Contacted, Escalated, Done |
-| Data | Upload CSVs | Drop CSV files, match unknown columns, import, then results and data coverage |
-| Admin | Settings | Plan prices, Flagging rules (and the AI switch), Staff accounts, Gym, Column mappings, Activity log (and Clear data) |
+| Data | Upload CSVs | Drop CSV files, match unknown columns, import with a progress screen (reading, importing, profiles, flagging, AI), then results and data coverage |
+| Admin | Settings | Plan prices, Flagging rules (and whether AI is on), Staff accounts, Gym, Column mappings, Activity log (and Clear data) |
 | Admin | Help | The owner's guide |
 
 | Staff menu | Page | What it shows |
@@ -110,7 +110,7 @@ source venv/bin/activate
 python -m pytest
 ```
 The tests use their own temporary database, so they never touch `retention.db`. They never call Gemini
-(a fake client is used) and they pass without a `secrets.toml`.
+(the request is replaced by a fake) and they pass without a `secrets.toml`.
 
 To refresh `docs/validation_results.md` after changing a rule, run `WRITE_VALIDATION=1 python -m pytest
 tests/test_flagging.py`. A normal test run writes it to a temporary folder instead.
@@ -286,8 +286,9 @@ less, they're skipped and the page says "need 11 weeks of check-ins, have N".
 | Medium | Declining regular alone; new with no routine; or 2 or more of the other signals |
 | Low | Any one of the other signals alone |
 
-The reason is one sentence per signal, using only real numbers, for example *"Went from about 3.5 to 1
-visits a week. Usually comes Mon/Wed/Fri 6-8 AM but came on only 1 of those days in the last 3 weeks."*
+The reason is 2 sentences, using only real numbers: what changed (from the main signal) and why to check in
+now, for example *"Went from about 3.5 to 1 visit a week. They were a steady regular, so a quick hello
+could catch a problem early."* The other signals are listed on Member Detail.
 Revenue at risk is the monthly price x 12 (blank when the price is unknown). The At-Risk list is sorted by
 severity, then revenue at risk, then the biggest drop in visits.
 
@@ -300,17 +301,29 @@ severity, then revenue at risk, then the biggest drop in visits.
 - A member whose first check-in is in the first 2 weeks of the data isn't treated as new (they may be older).
 - Every run is written to the activity log ("Flagging run: N new, M updated").
 
-The rule thresholds are shown read-only under **Settings**. Changing one means re-running the tests and the
-answer-key check (`tests/test_flagging.py`) first. The latest results are in
+The rule thresholds are shown read-only under **Settings**. Changing one means re-running the tests
+(`tests/test_flagging.py` runs flagging on the full ClubReady files) first. The latest results are in
 [docs/validation_results.md](docs/validation_results.md).
 
 ## AI explanations
-After each upload (and **Re-run flagging**) Gemini can rewrite the reason for every open **High** or
-**Medium** flag as one plain sentence, with 1-2 talking points for a friendly check-in and a suggested next
-step (Call this week, Say hello at their usual time, Send a check-in text from staff phone, or Needs owner,
-which means use **Escalate**).
-The cards show it with **Source: AI (checked)** and a **Follow-up helper**; otherwise they show the template
-reason with **Source: Template**. The owner turns it on under **Settings > Flagging rules**. It's off until then.
+AI is always on. After each upload (and **Re-run flagging**) Gemini rewrites the reason for every open
+**High** or **Medium** flag as 2 short sentences, and picks a suggested next step (Call this week, Say hello
+at their usual time, Send a check-in text from staff phone, or Needs owner, which means use **Escalate**).
+Only a missing key turns it off: then the template sentences are used. **Settings > Flagging rules** says
+"AI explanations: on" or "AI explanations: using templates (no key set)".
+
+**How the AI works**
+1. Rules in Python find members whose visits dropped.
+2. Only numbers and signal names are sent to Gemini; never names, IDs or contact details.
+3. Gemini writes 2 short sentences: what changed and why to check in.
+4. A checker confirms the numbers match, the length is right and there's no personal info or promises;
+   discount/freeze ideas become "Needs owner".
+5. If anything fails, a template sentence is used instead.
+6. Answers are saved so the same member isn't sent again unless their numbers change.
+
+Every card shows the 2 sentences, then **Source: AI** or **Source: Template**, then
+**Suggested next step**. The template has the same shape (what changed + why check in), so cards look the
+same either way.
 
 **What is sent.** Only the severity, the signal names and the numbers each rule used (visits a week before
 and now, days since last visit, usual days and time, regular class, no-shows, declined payments, spend,
@@ -319,30 +332,38 @@ or notes. Flags are numbered 1, 2, 3 in each request, never by their ID. The fre
 inputs to improve Google's products, which is why only numbers are sent, and only synthetic test data
 should be used with it.
 
-**The checker (C6).** Every answer is rejected, and the template kept, if it isn't one sentence of at most
-30 words, if any number isn't in that member's facts, if it has more than 2 talking points (12 words each),
-if it contains an email, phone number, link or the member's name, or if it promises anything (free,
-refund, guarantee, % off...). Each rejection is logged with the check that failed, never the text.
-**Policy rule:** a step or talking point about a discount, freeze, pause, price or deal becomes
-"Needs owner" (those are the owner's decision), and that talking point is removed.
+**The request.** A `POST` to
+`https://generativelanguage.googleapis.com/v1beta/models/{LLM_MODEL}:generateContent` with the key in the
+`x-goog-api-key` header, temperature 0.2, JSON answers, a 20-second timeout and up to 10 flags per request.
 
-**It always works without a key.** No key, a placeholder key, the switch off, a timeout, an error or bad
-JSON all mean the template reasons are used, and flagging still finishes. A flag is only sent again when
-its numbers change. Each run adds one line to the activity log, like "AI explanations: 12 written, 2 used
-template (1 rejected by checker, 1 policy overrides, 0 failed calls)", or "AI explanations are off" when
-the switch is off.
+**The checker (C6).** An answer is rejected, and the template kept, if it isn't exactly 2 sentences of at
+most 20 words each, if any number isn't in that member's facts (rounding to a whole number is fine, so
+"about 4" is fine for 3.62, and "two weeks" counts as 2), if it contains an email, phone number, link or the
+member's name, or if it promises anything (free, refund, guarantee, % off...). Each rejection is logged
+with the check that failed, never the text.
+**Policy rule:** if the step or the sentences are about a discount, freeze, pause, price or deal, the step
+becomes "Needs owner" (those are the owner's decision).
+
+**It always works.** No key means no request is made. A timeout, an error (like `HTTP 429`, over the free
+limit) or bad JSON stops the calls for that run: the rest use templates, flagging still finishes, and
+they're tried again on the next run. Each run adds one line to the activity log, like "AI explanations: 12
+written, 2 used template (1 rejected by checker, 1 policy overrides, 0 failed calls)".
+
+**No locked database.** The flags are read and the connection is closed before Gemini is asked; each
+batch's answers are saved with a new, short connection. Every connection waits up to 30 seconds for
+another one to finish writing (and the database uses WAL), so a slow Gemini answer never locks other pages.
 
 ## API key / secrets
 The key is never in GitHub: `.streamlit/secrets.toml` is in `.gitignore`.
-- **Local:** copy `.streamlit/secrets.toml.example` to `.streamlit/secrets.toml` and paste your key:
+- **Local:** put your key in `.streamlit/secrets.toml`:
   ```toml
   GEMINI_API_KEY = "your-key"
-  LLM_MODEL = "gemini-2.5-flash"
+  LLM_MODEL = "gemini-flash-latest"
   ```
 - **Deployed:** Streamlit Community Cloud > your app > **Settings > Secrets**, paste the same two lines.
 
 The app reads the key only in `backend/explain.py` (`get_ai_settings()`) and never shows or logs it.
-Errors from Gemini are logged by type only (like `TimeoutError`).
+Errors from Gemini are logged by status code or type only (like `HTTP 429` or `Timeout`).
 
 ## Following up on flags
 New flags start unassigned. On **Owner Review** the owner assigns each one to a staff member (one at a

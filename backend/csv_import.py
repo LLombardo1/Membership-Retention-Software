@@ -1,6 +1,7 @@
 """Checking the rows of uploaded files and saving the good ones. Members are always saved first."""
 
 import re
+from contextlib import closing
 from datetime import datetime
 
 import pandas as pd
@@ -288,22 +289,28 @@ def remove_duplicates(jobs, skipped):
             job["rows"][record_type] = unique
 
 
-def import_files(prepared_files, username):
+def import_files(prepared_files, username, progress=None):
     """
     Import files from csv_reader.prepare_file(). Returns {"summary": DataFrame (one row per file),
-    "skipped": DataFrame (one row per skipped row), "messages": [...]}.
+    "skipped": DataFrame (one row per skipped row), "messages": [...], "added": {record type: rows added}}.
+    progress(step, text) is called for steps 1-2 of the Upload page's progress screen, if given.
     """
     skipped, jobs = [], []
-    for item in prepared_files:
+    added = {"members": 0, "checkins": 0, "class_bookings": 0, "purchases": 0}
+    for number, item in enumerate(prepared_files, start=1):
+        if progress:
+            progress(1, f"Reading files (file {number} of {len(prepared_files)})")
         job = {"item": item, "rows": {}, "added": 0, "already": 0, "note": ""}
         for record_type, mapping in item["types"].items():
             job["rows"][record_type], problems = read_rows(record_type, item["df"], mapping)
             skipped += [skipped_row(item, record_type, *problem) for problem in problems]
         jobs.append(job)
     remove_duplicates(jobs, skipped)
+    if progress:
+        progress(2, "Importing rows")
 
-    conn = get_connection()
-    with conn:
+    # One transaction: if anything goes wrong nothing from these files is saved, and the connection is closed
+    with closing(get_connection()) as conn, conn:
         # Members are only created from check-ins until a member list has been uploaded
         has_member_list = (any(job["rows"].get("members") for job in jobs) or
                            conn.execute("SELECT 1 FROM imports WHERE record_type LIKE '%members%'").fetchone())
@@ -312,6 +319,7 @@ def import_files(prepared_files, username):
                 exists = conn.execute("SELECT 1 FROM members WHERE member_id = ?", (row["member_id"],)).fetchone()
                 conn.execute(SAVE_SQL["members"], row)
                 job["already" if exists else "added"] += 1
+                added["members"] += 0 if exists else 1
             if not has_member_list and job["rows"].get("checkins"):
                 names = names_in_file(job["item"])
                 created = 0
@@ -319,6 +327,7 @@ def import_files(prepared_files, username):
                     created += conn.execute("INSERT OR IGNORE INTO members (member_id, name) VALUES (?, ?)",
                                             (member_id, names.get(member_id, member_id))).rowcount
                 job["added"] += created
+                added["members"] += created
                 job["note"] = f"{created} member(s) created from check-ins (price unknown)" if created else ""
 
         known = {row[0] for row in conn.execute("SELECT member_id FROM members")}
@@ -335,6 +344,7 @@ def import_files(prepared_files, username):
                         reason = "Declined payment"
                     elif conn.execute(SAVE_SQL[record_type], row).rowcount == 1:
                         job["added"] += 1
+                        added[record_type] += 1
                     else:
                         job["already"] += 1
                     if reason:
@@ -346,7 +356,9 @@ def import_files(prepared_files, username):
                 conn.execute("INSERT INTO imports (filename, record_type, rows_loaded, rows_rejected, imported_by) "
                              "VALUES (?, ?, ?, ?, ?)", (job["item"]["name"], ", ".join(job["item"]["types"]),
                                                         job["added"], job["skipped"], username))
-    conn.close()
+    if progress:
+        progress(2, f"Importing rows ({added['members']:,} members / {added['checkins']:,} check-ins / "
+                    f"{added['class_bookings']:,} classes / {added['purchases']:,} purchases)")
 
     summary = []
     for job in jobs:
@@ -364,7 +376,8 @@ def import_files(prepared_files, username):
     skipped_df = pd.DataFrame(skipped, columns=["File", "Row", "Type", "Column", "Reason", "Row data"])
     skipped_df = skipped_df.drop_duplicates(subset=["File", "Row", "Reason"]).reset_index(drop=True)
     return {"summary": pd.DataFrame(summary), "skipped": skipped_df,
-            "messages": make_messages([j for j in jobs if j["item"]["types"]], skipped_df.to_dict("records"))}
+            "messages": make_messages([j for j in jobs if j["item"]["types"]], skipped_df.to_dict("records")),
+            "added": added}
 
 
 def names_in_file(item):

@@ -7,8 +7,7 @@ __pycache__/
 retention.db
 .DS_Store
 .env
-# The Gemini key lives here and must never reach GitHub (copy secrets.toml.example)
+# The Gemini key lives here and must never reach GitHub (on Streamlit Cloud it goes in Settings > Secrets)
 .streamlit/secrets.toml
-# Editor backups of it too (nano leaves secrets.toml.save), but keep the example file
+# Editor backups of it too (nano leaves secrets.toml.save)
 .streamlit/secrets.toml*
-!.streamlit/secrets.toml.example

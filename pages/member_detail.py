@@ -1,4 +1,5 @@
 import json
+from contextlib import closing
 
 import pandas as pd
 import streamlit as st
@@ -60,22 +61,20 @@ if member is None:
     member_search()
     st.stop()
 
-conn = get_connection()
-allowed = actions.can_open_member(conn, username, role, member_id)
-conn.close()
+with closing(get_connection()) as conn:
+    allowed = actions.can_open_member(conn, username, role, member_id)
 if not allowed:
     queries.log_action(username, "blocked from member", member_id)
     st.session_state.pop("member_id")
     st.error("You can only open members with a follow-up assigned to you.")
     st.stop()
 
-conn = get_connection()
-profile = patterns.get_profile(conn, member_id)
 flag = member["flag"]
-item = actions.get_flag(conn, flag["id"]) if flag else None
-history = actions.get_member_history(conn, member_id)
-notes = actions.get_notes(conn, member_id)
-conn.close()
+with closing(get_connection()) as conn:
+    profile = patterns.get_profile(conn, member_id)
+    item = actions.get_flag(conn, flag["id"]) if flag else None
+    history = actions.get_member_history(conn, member_id)
+    notes = actions.get_notes(conn, member_id)
 
 # ---------- header ----------
 
@@ -111,9 +110,8 @@ with right.popover("More actions", width="stretch"):
         with st.form("assign_form"):
             person = st.selectbox("Assign follow-up to", staff, index=staff.index(item["assigned_to"] or ""))
             if st.form_submit_button("Save"):
-                conn = get_connection()
-                message = actions.assign(conn, item["flag_id"], username, role, person)
-                conn.close()
+                with closing(get_connection()) as conn:
+                    message = actions.assign(conn, item["flag_id"], username, role, person)
                 st.session_state["action_message"] = message or "Nothing changed"
                 st.rerun()
 
@@ -230,15 +228,14 @@ with side, st.container(border=True):
             with st.form("note_form", clear_on_submit=True):
                 text = st.text_area("Note")
                 if st.form_submit_button("Save", type="primary"):
-                    conn = get_connection()
                     try:
-                        st.session_state["action_message"] = actions.add_note(conn, item["flag_id"], username, text)
+                        with closing(get_connection()) as conn:
+                            st.session_state["action_message"] = actions.add_note(conn, item["flag_id"], username,
+                                                                                  text)
                     except (ValueError, actions.NotAllowed) as error:
                         st.error(str(error))
                     else:
                         st.rerun()
-                    finally:
-                        conn.close()
 
     st.divider()
     st.subheader("Signals")

@@ -136,7 +136,7 @@ CREATE TABLE IF NOT EXISTS flags (
     assigned_to TEXT,  -- the staff username the owner gave this follow-up to (NULL = not assigned yet)
     -- Written by backend/explain.py (Gemini) after the checker passes it. NULL = use the template reason.
     explanation TEXT,
-    talking_points TEXT,      -- JSON list of 1-2 short check-in ideas
+    talking_points TEXT,      -- no longer used (the AI writes 2 sentences instead); kept for older databases
     suggested_step TEXT,
     explained_evidence TEXT,  -- hash of the flag_evidence that was explained, so it isn't asked twice
     explained_at TEXT,

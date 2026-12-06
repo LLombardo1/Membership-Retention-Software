@@ -1,3 +1,5 @@
+from contextlib import closing
+
 import streamlit as st
 
 from backend import actions, auth, queries
@@ -20,11 +22,10 @@ if role == "Owner":
 else:
     staff = username
 
-conn = get_connection()
-counts = actions.get_counts(conn, staff)
-due = actions.get_tab(conn, "To do", assigned_to=staff)
-recent = actions.get_recent_changes(conn, 10, staff if role != "Owner" else None)
-conn.close()
+with closing(get_connection()) as conn:
+    counts = actions.get_counts(conn, staff)
+    due = actions.get_tab(conn, "To do", assigned_to=staff)
+    recent = actions.get_recent_changes(conn, 10, staff if role != "Owner" else None)
 
 if role == "Owner":
     stat_row([("Open Flags", counts["open"], "Not dismissed or closed"),
@@ -63,9 +64,8 @@ with middle.container(border=True):
 with right.container(border=True):
     st.subheader("Summary")
     period = st.selectbox("Period", ["This month", "All time"], label_visibility="collapsed")
-    conn = get_connection()
-    summary = actions.get_status_summary(conn, this_month=period == "This month")
-    conn.close()
+    with closing(get_connection()) as conn:
+        summary = actions.get_status_summary(conn, this_month=period == "This month")
     for label, number in summary.items():
         name, value = st.columns([3, 1])
         name.write(label)

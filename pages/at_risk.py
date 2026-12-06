@@ -1,3 +1,5 @@
+from contextlib import closing
+
 import pandas as pd
 import streamlit as st
 
@@ -10,9 +12,8 @@ st.session_state["back_to"] = ("pages/at_risk.py", "At-Risk Members")  # Member 
 
 page_header("At-Risk Members", "Members > At-Risk Members", ("Owner Review", "pages/owner_review.py"))
 
-conn = get_connection()
-items = actions.get_open_flags(conn)
-conn.close()
+with closing(get_connection()) as conn:
+    items = actions.get_open_flags(conn)
 
 severities = [item["severity"] for item in items]
 stat_row([(level, severities.count(level), f"open {level.lower()} flags") for level in actions.SEVERITIES])

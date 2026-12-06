@@ -7,6 +7,7 @@ Its docstring is the plain-English rule shown on the Settings page.
 """
 
 import json
+from contextlib import closing
 from datetime import datetime, timedelta
 
 from backend import explain, patterns, prices, queries
@@ -93,10 +94,14 @@ def rule_class_dropoff(p):
     stopped = p["regular_class"] is not None and p["attended_regular_class_recent"] == 0
     misses = p["no_shows_recent"] + p["late_cancels_recent"]
     if stopped or misses >= 2:
-        text = f"Stopped attending {p['regular_class']}. " if stopped else ""
-        if misses >= 2:
-            text += f"{p['no_shows_recent']} no-show(s) and {p['late_cancels_recent']} late cancel(s) in 3 weeks."
-        return text.strip(), {"regular_class": p["regular_class"], "no_shows": p["no_shows_recent"],
+        missed = f"{p['no_shows_recent']} no-show(s) and {p['late_cancels_recent']} late cancel(s) in 3 weeks"
+        if stopped and misses >= 2:
+            text = f"Stopped attending {p['regular_class']}, with {missed}."
+        elif stopped:
+            text = f"Stopped attending {p['regular_class']}."
+        else:
+            text = missed[0].upper() + missed[1:] + "."
+        return text, {"regular_class": p["regular_class"], "no_shows": p["no_shows_recent"],
                               "late_cancels": p["late_cancels_recent"]}
 
 
@@ -130,6 +135,31 @@ SEVERITY_TABLE = [
     ("Low", "Any one of the other signals on its own"),
 ]
 SEVERITY_RANK = {"High": 3, "Medium": 2, "Low": 1}
+
+# The template's 2nd sentence (why check in now) and next step, by the flag's main type.
+# Same shape as the AI answer: sentence 1 says what changed, sentence 2 why staff should check in.
+WHY = {
+    "gone_silent": "They used to come in every week, so a friendly call now could bring them back.",
+    "declining_regular": "They were a steady regular, so a quick hello could catch a problem early.",
+    "new_no_routine": "New members who don't build a habit early often quit, so a welcome check-in helps.",
+    "steady_slide": "Their visits keep dropping week after week, so a quick check-in could stop the slide.",
+    "routine_break": "A change in routine can mean something changed for them, so ask how things are going.",
+    "payment_problem": "A failed payment can turn into a lost member, so a friendly heads-up helps them fix it.",
+    "class_dropoff": "Skipping a class they loved can be an early sign, so say hello soon.",
+    "spending_stop": "Spending less can be an early sign of losing interest, so a friendly chat could help.",
+}
+TEMPLATE_STEPS = {"gone_silent": "Call this week", "declining_regular": "Call this week",
+                  "new_no_routine": "Send a check-in text from staff phone", "payment_problem": "Call this week"}
+
+
+def template_reason(evidence):
+    """2 sentences: what changed (the main signal's sentence) + why check in now."""
+    names = [name for name in RULES if name in evidence]  # priority order
+    return f"{evidence[names[0]].get('text', '')} {WHY[names[0]]}".strip()
+
+
+def template_step(flag_type):
+    return TEMPLATE_STEPS.get(flag_type, "Say hello at their usual time")
 
 
 def find_signals(profile, visit_rules=True):
@@ -181,7 +211,7 @@ def save_flag(conn, p, evidence, severity, flag_id=None):
     names = [name for name in RULES if name in evidence]  # priority order
     values = (names[0], json.dumps(names), severity, json.dumps(evidence),
               p["baseline_visits_per_week"] - p["recent_visits_per_week"] if p["baseline_visits_per_week"] else None,
-              " ".join(evidence[name].get("text", "") for name in names), prices.revenue_at_risk(p["member_id"]))
+              template_reason(evidence), prices.revenue_at_risk(p["member_id"]))
     if flag_id:
         # New evidence: the old AI explanation no longer fits, so go back to the template until explain runs
         conn.execute("UPDATE flags SET flag_type = ?, signals = ?, severity = ?, flag_evidence = ?, visit_drop = ?, "
@@ -218,7 +248,8 @@ def run_flagging(conn, username):
             old = json.loads(flag["flag_evidence"] or "{}")
             merged = {**old, **found}
             severity = max(combine_severity(merged), flag["severity"] or "Low", key=SEVERITY_RANK.get)
-            if set(merged) != set(old) or severity != flag["severity"]:
+            # (a reason written in the old one-paragraph style is rewritten as the 2-sentence template once)
+            if set(merged) != set(old) or severity != flag["severity"] or flag["reason"] != template_reason(merged):
                 save_flag(conn, p, merged, severity, flag["id"])
                 updated += 1
             continue
@@ -240,19 +271,30 @@ def run_flagging(conn, username):
             "counts": {level: counts.get(level, 0) for level in SEVERITY_RANK}}
 
 
-def run_all(username):
-    """Build profiles, flag, then let Gemini explain the flags. Used after an upload and by Re-run flagging."""
-    conn = get_connection()
-    try:
+def run_all(username, progress=None):
+    """
+    Build profiles, flag, then let Gemini explain the flags. Used after an upload and by Re-run flagging.
+    progress(step, text) is called for steps 3-5 of the Upload page's progress screen, if given.
+    The connection is closed before Gemini is asked, so nothing is locked while it answers.
+    """
+    if progress:
+        progress(3, "Building member profiles")
+    with closing(get_connection()) as conn:
         if patterns.build_profiles(conn)["as_of"] is None:
+            if progress:
+                progress(4, "Finding at-risk members: no check-ins yet, nothing to check")
             return {"new": 0, "updated": 0, "outcomes": {"Re-engaged": 0, "Canceled": 0}, "ai": None,
                     "counts": {"High": 0, "Medium": 0, "Low": 0}, "message": "No check-ins yet, nothing to check."}
+        if progress:
+            progress(4, "Finding at-risk members")
         result = run_flagging(conn, username)
-    finally:
-        conn.close()
+    if progress:
+        counts = result["counts"]
+        progress(4, f"Finding at-risk members ({sum(counts.values())} flagged: {counts['High']} high, "
+                    f"{counts['Medium']} medium, {counts['Low']} low)")
     # Flagging never fails because of Gemini: any problem leaves the template reasons in place
     try:
-        result["ai"] = explain.explain_open_flags(username)
+        result["ai"] = explain.explain_open_flags(username, progress)
     except Exception as error:
         queries.log_action(username, "AI explanations failed", type(error).__name__)
         result["ai"] = None

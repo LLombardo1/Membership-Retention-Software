@@ -1,7 +1,9 @@
 """
-Makes the fake ClubReady-style exports in tests/test_files/01_clubready (one folder per month)
-and the answer key tests/answer_key/planted_cases.csv. All names and numbers are made up.
-Run with:  python tests/answer_key/make_clubready.py
+Makes the fake ClubReady-style exports in tests/test_files/01_clubready (one folder per month).
+Some members are made to drift away (visit less, skip their class, stop buying...) so the app has
+something to find. No list of who they are is written: the app has to find them from the data.
+All names and numbers are made up.
+Run with:  python tests/make_clubready.py
 The output is the same every time (random.seed(42)).
 """
 
@@ -13,7 +15,7 @@ import shutil
 from datetime import date, timedelta
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-OUT = os.path.join(os.path.dirname(HERE), "test_files", "01_clubready")
+OUT = os.path.join(HERE, "test_files", "01_clubready")
 AS_OF = date(2026, 11, 30)
 WEEKS = 14
 START = AS_OF - timedelta(days=WEEKS * 7 - 1)  # first day of week 1
@@ -28,7 +30,6 @@ CLASS_COLUMNS = ["Class Date", "Class Time", "Class Name", "Instructor", "Client
                  "User ID", "Barcode", "Status"]
 PAYMENT_COLUMNS = ["Transaction Date", "User ID", "Client Name", "Description", "Amount",
                    "Payment Type", "Status"]
-PLANTED_COLUMNS = ["User ID", "Barcode", "case_type", "note"]
 
 FIRST_NAMES = ["Aiden", "Bella", "Carlos", "Dana", "Elijah", "Fiona", "Gabe", "Hana", "Isaac", "Jada",
                "Kai", "Lena", "Marco", "Nina", "Owen", "Priya", "Quinn", "Rosa", "Sam", "Tara",
@@ -442,10 +443,6 @@ def make_dataset(folder, member_count, planted, messy, by_month=True):
     return members, counts
 
 
-def case_type(case):
-    return "decoy" if case.startswith("decoy") else case
-
-
 def load_test_members(folder):
     """The same kind of files for 2,000 members, in one folder (no month split), for the speed test."""
     random.seed(7)
@@ -457,14 +454,9 @@ def load_test_members(folder):
 def main():
     random.seed(42)
     shutil.rmtree(OUT, ignore_errors=True)
-    members, counts = make_dataset(OUT, 350, PLANTED, messy=True)
+    _, counts = make_dataset(OUT, 350, PLANTED, messy=True)
     write_csv(os.path.join(OUT, "plan_prices.csv"), ["Plan", "Monthly Price"],
               [[plan, f"{price:.2f}"] for plan, price in PACKAGES.items()])
-
-    planted_rows = [[m["id"], m["barcode"], case_type(m["case"]), m["note"]]
-                    for m in members if m["case"] != "normal"]
-    planted_rows.sort(key=lambda row: (row[2], row[0]))
-    counts["planted_cases.csv"] = write_csv(os.path.join(HERE, "planted_cases.csv"), PLANTED_COLUMNS, planted_rows)
     for name, rows in counts.items():
         print(f"{name}: {rows} rows")
 

@@ -14,8 +14,8 @@ def staff_help():
     with st.expander("2. Your daily routine"):
         st.write("1. Open **My Follow-ups**.")
         st.write("2. Start with the members marked **HIGH**.")
-        st.write("3. Read **Why this member was flagged** on their card.")
-        st.write("4. Open **Follow-up helper** (when there is one) for ideas on what to say.")
+        st.write("3. Read the 2 sentences on their card: what changed, and why to check in now.")
+        st.write("4. Look at **Suggested next step** under them (call, say hello, or send a text).")
         st.write("5. Talk to the member, then click **Update status** and write down what happened.")
 
     with st.expander("3. What each button does"):
@@ -72,9 +72,17 @@ def owner_help():
     with st.expander("4. Flagging rules and AI"):
         st.write("Each member is compared with their own normal: the 8 weeks before the last 3 weeks. The rules "
                  "are listed under **Settings > Flagging rules** and need 11 weeks of check-ins.")
-        st.write("AI explanations are off until you turn them on in the same tab. When on, only numbers and rule "
-                 "names are sent, never names or contact details. Every AI sentence is checked, and the plain "
-                 "template sentence is used if it fails.")
+        st.write("**How the AI works** (always on, as long as a key is set):")
+        st.write("1. Rules in Python find members whose visits dropped.")
+        st.write("2. Only numbers and signal names are sent to Gemini; never names, IDs or contact details.")
+        st.write("3. Gemini writes 2 short sentences: what changed and why to check in.")
+        st.write("4. A checker confirms the numbers match, the length is right and there's no personal info or "
+                 "promises; discount/freeze ideas become \"Needs owner\".")
+        st.write("5. If anything fails, a template sentence is used instead.")
+        st.write("6. Answers are saved so the same member isn't sent again unless their numbers change.")
+        st.write("The key lives in `.streamlit/secrets.toml` on your computer (never uploaded to GitHub), and in "
+                 "**Settings > Secrets** on Streamlit Cloud when the app is deployed. Each card says "
+                 "**Source: AI** or **Source: Template**.")
 
     with st.expander("5. Data that is never stored"):
         st.write("Email, phone and date of birth columns are ignored when you upload. The app never contacts "

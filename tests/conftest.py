@@ -20,8 +20,9 @@ def never_call_gemini(monkeypatch):
 
     from backend import explain
 
-    def blocked(key):
-        raise AssertionError("A test tried to create a real Gemini client")
-    monkeypatch.setattr(explain, "make_client", blocked)
+    def blocked(*args, **kwargs):
+        # pytest.fail can't be caught by explain's "except Exception", so the test really fails
+        pytest.fail("A test tried to send a real request to Gemini")
+    monkeypatch.setattr(explain.requests, "post", blocked)
     # Tests never see the real key: they start with no secrets (tests that need a key set a fake one)
     monkeypatch.setattr(st, "secrets", {})

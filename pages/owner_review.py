@@ -1,3 +1,5 @@
+from contextlib import closing
+
 import pandas as pd
 import streamlit as st
 
@@ -13,11 +15,10 @@ username = st.session_state["username"]
 page_header("Owner Review", "Follow-ups > Owner Review", ("All Follow-ups", "pages/follow_ups.py"))
 show_message()
 
-conn = get_connection()
-waiting = actions.get_tab(conn, "Escalated")
-open_items = [item for tab in ["To do", "Contacted", "Escalated"] for item in actions.get_tab(conn, tab)]
-workload = actions.get_workload(conn)
-conn.close()
+with closing(get_connection()) as conn:
+    waiting = actions.get_tab(conn, "Escalated")
+    open_items = [item for tab in ["To do", "Contacted", "Escalated"] for item in actions.get_tab(conn, tab)]
+    workload = actions.get_workload(conn)
 staff = auth.list_staff()
 unassigned = [item for item in open_items if not item["assigned_to"]]
 
@@ -45,10 +46,9 @@ with assign_tab, st.container(border=True):
         col1, col2 = st.columns([1, 2], vertical_alignment="bottom")
         everyone = col1.selectbox("Staff member", staff)
         if unassigned and col2.button(f"Give all {len(unassigned)} unassigned follow-ups to {everyone}"):
-            conn = get_connection()
-            for item in unassigned:
-                actions.assign(conn, item["flag_id"], username, "Owner", everyone)
-            conn.close()
+            with closing(get_connection()) as conn:
+                for item in unassigned:
+                    actions.assign(conn, item["flag_id"], username, "Owner", everyone)
             st.session_state["action_message"] = f"Assigned {len(unassigned)} follow-ups to {everyone}"
             st.rerun()
 
@@ -83,10 +83,9 @@ with assign_tab, st.container(border=True):
         if st.button("Save assignments", type="primary"):
             changes = [(int(row["flag_id"]), row["Assigned to"]) for (_, row), (_, old) in
                        zip(edited.iterrows(), table.iterrows()) if (row["Assigned to"] or "") != old["Assigned to"]]
-            conn = get_connection()
-            for flag_id, person in changes:
-                actions.assign(conn, flag_id, username, "Owner", person)
-            conn.close()
+            with closing(get_connection()) as conn:
+                for flag_id, person in changes:
+                    actions.assign(conn, flag_id, username, "Owner", person)
             st.session_state["assign_table_version"] = version + 1
             st.session_state["action_message"] = f"Saved {len(changes)} assignment(s)"
             st.rerun()
