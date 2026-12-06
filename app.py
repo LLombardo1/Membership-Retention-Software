@@ -31,22 +31,27 @@ if "username" not in st.session_state:
 
 # Each page also checks the role itself
 if st.session_state["role"] == "Owner":
-    pages = [st.Page("pages/dashboard.py", title="Dashboard", default=True),
-             st.Page("pages/follow_ups.py", title="Follow-ups"),
-             st.Page("pages/at_risk.py", title="At-Risk Members"),
-             st.Page("pages/member_detail.py", title="Members"),
-             st.Page("pages/upload.py", title="Upload CSVs"),
-             st.Page("pages/gym_setup.py", title="Gym Setup"),
-             st.Page("pages/help.py", title="Help")]
+    pages = {
+        "Overview": [st.Page("pages/dashboard.py", title="Dashboard", default=True)],
+        "Member work": [st.Page("pages/follow_ups.py", title="Follow-ups"),
+                        st.Page("pages/at_risk.py", title="At-Risk Members"),
+                        st.Page("pages/member_detail.py", title="Members")],
+        "Data and settings": [st.Page("pages/upload.py", title="Upload CSVs"),
+                              st.Page("pages/gym_setup.py", title="Gym Setup")],
+        "More": [st.Page("pages/help.py", title="Help")],
+    }
 else:
-    pages = [st.Page("pages/dashboard.py", title="Dashboard", default=True),
-             st.Page("pages/follow_ups.py", title="My Follow-ups"),
-             st.Page("pages/member_detail.py", title="Members"),
-             st.Page("pages/help.py", title="Help")]
-# The menu is drawn by hand so the gym's name (Gym Setup > Gym) can sit above it as a title
-current = st.navigation(pages + [st.Page("pages/login.py", title="Login")], position="hidden")
+    pages = {
+        "Overview": [st.Page("pages/dashboard.py", title="Dashboard", default=True)],
+        "My work": [st.Page("pages/follow_ups.py", title="My Follow-ups"),
+                    st.Page("pages/member_detail.py", title="Members")],
+        "More": [st.Page("pages/help.py", title="Help")],
+    }
+current = st.navigation(pages | {"Account": [st.Page("pages/login.py", title="Login")]}, position="hidden")
 with st.sidebar:
     st.title(queries.get_setting("gym_name") or "Member Retention Advisor")
-    for page in pages:
-        st.page_link(page)
+    for section, section_pages in pages.items():
+        st.caption(section)
+        for page in section_pages:
+            st.page_link(page)
 current.run()

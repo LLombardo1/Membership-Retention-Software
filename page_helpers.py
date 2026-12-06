@@ -34,6 +34,7 @@ def require_login(owner_only=False):
 
 def show_sidebar():
     with st.sidebar:
+        st.divider()
         st.caption(f"Logged in as {st.session_state['username']} ({st.session_state['role']})")
         if st.button("Log out", width="stretch"):
             queries.log_action(st.session_state["username"], "logged out")
