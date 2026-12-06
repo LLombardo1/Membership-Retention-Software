@@ -2,7 +2,9 @@
 # Home page after login: quick numbers and shortcuts.
 
 import streamlit as st
-from common import require_login, members_df
+
+import db
+from common import require_login, money, show_empty_state
 
 st.set_page_config(page_title="Dashboard", page_icon="📊")
 require_login()
@@ -10,15 +12,16 @@ require_login()
 st.title("Dashboard")
 st.write(f"Hi {st.session_state['username']}, here is how your members are doing.")
 
-df = members_df()
-# Count everyone who is still being worked on (not dismissed)
-flagged = df[df["Status"] != "Dismissed"]
+nums = db.get_dashboard_numbers()
 
-# Three summary tiles (fake numbers for now)
+# Three summary tiles (all 0 until data is uploaded)
 col1, col2, col3 = st.columns(3)
-col1.metric("Members flagged", len(flagged))
-col2.metric("Revenue at risk", f"${flagged['Revenue at Risk'].sum():,}")
-col3.metric("New flags this week", len(df[df["Status"] == "New"]), delta="+1")
+col1.metric("Members flagged", nums["members_flagged"])
+col2.metric("Revenue at risk", money(nums["revenue_at_risk"]))
+col3.metric("New flags this week", nums["new_flags_this_week"])
+
+if nums["total_members"] == 0:
+    show_empty_state()
 
 st.subheader("What do you want to do?")
 b1, b2, b3 = st.columns(3)
