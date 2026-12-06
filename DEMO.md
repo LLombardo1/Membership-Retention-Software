@@ -25,6 +25,7 @@ Screenshot: TODO
   Screenshot: TODO
 
 4. Open **At-Risk Members** for the ranked list. The row shows the flag type (main signal). Click **Open** to see the two-sentence explanation in **Overview**.
+  When AI is enabled, the explanation compares usual and recent visits using numbers only; member names are not sent.
 
   Screenshot: TODO
 
