@@ -206,7 +206,7 @@ def test_owner_assigns_and_decides_on_the_page(open_page):
     assert app.session_state["followup_status"] == "Assigned"
     assert "To do (0)" in [button.label for button in app.button]
     assert "Assigned (2)" in [button.label for button in app.button]
-    assert any(caption.value == "Assigned to sam" for caption in app.caption)
+    assert any("Assigned to sam" in markdown.value for markdown in app.markdown)
 
     make_flag("B", assigned_to=None)
     app.run()

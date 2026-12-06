@@ -4,43 +4,38 @@ from page_helpers import page_header, require_login
 require_login()
 
 STAFF = {
-    "Your daily routine": [
-        "Open **My Follow-ups**: the most urgent members are at the top.",
-        "Read the 2 sentences on the card and the **Next step** under them.",
-        "Talk to the member, then pick **What happened**, write a short note and click **Save**.",
+    "Work your follow-ups": [
+        "Open **My Follow-ups** and start in **To do**. The most urgent cards are first.",
+        "Read the explanation and **Next step**. Speak with the member outside the app.",
     ],
-    "What happened: the choices": [
-        "**Contacted**: you talked to them. **Note only**: add a note, nothing else changes.",
-        "**Escalate**: it needs the owner, like a freeze, a discount or cancelling.",
-        "**Dismiss**: not a concern, so they stay off your list for 28 days. **Re-engaged** / **Canceled** close it.",
+    "Record an update": [
+        "Choose **Contacted**, enter a **Note**, and click **Save**.",
+        "Choose **Note only** to add information without changing the follow-up status.",
+        "Choose **Escalate**, add a note, and click **Save** when the owner needs to decide.",
     ],
-    "Severity": [
-        "**High**: hasn't been in for a while, or several warning signs at once. Call first.",
-        "**Medium**: clearly coming less, or a new member who hasn't settled in.",
-        "**Low**: one small change. Say hello when you see them.",
-    ],
-    "Rules": [
-        "Never promise discounts, freezes or refunds: **Escalate** them.",
-        "Use the gym's phone, not your own, and write short, factual notes.",
-        "Questions? Ask the owner.",
+    "Finish a follow-up": [
+        "Choose **Re-engaged** or **Canceled** when that is the outcome. The card moves to **Done**.",
+        "Choose **Dismiss** if the flag is not a concern. It stays off your list for 28 days.",
     ],
 }
 
 OWNER = {
-    "Your weekly routine": [
-        "Drop this week's CSV exports on **Upload CSVs** and click **Import files** (or use a sample gym button).",
-        "Click **Run report**, choose AI on or off, then look over **At-Risk Members**.",
-        "On **Follow-ups**, assign the new ones to staff, and **Approve** or **Decline** the Escalated tab.",
+    "Import data and run a report": [
+        "Open **Upload CSVs**. For a demo, click **ClubReady (Main build)**. For your own data, add CSVs and click **Import files**.",
+        "Click **Run report**. Choose **Write explanations with AI** if available, then click **Run**.",
     ],
-    "Which CSV files to upload": [
-        "**Check-ins** are required. **Members**, **Class bookings** and **Purchases** add more checks.",
-        "If a file isn't recognized, match its columns once and the app remembers.",
-        "Uploading the same file twice doesn't add anything twice.",
+    "Review at-risk members": [
+        "Check **Dashboard** for **Open Flags**, **High**, **Follow-ups Due**, and **Revenue at Risk / Year**.",
+        "Open **At-Risk Members** to see the ranked list. Click **Open** on a member to read the explanation and **Next step**.",
     ],
-    "Plan prices and the activity log": [
-        "Revenue at risk is the monthly price x 12, from **Gym Setup > Plan prices** if a member has none.",
-        "Every login, upload, change and AI run is in **Gym Setup > Activity log**.",
-        "**Reset everything** on that tab deletes all gym data and accounts, clears the caches, and restores the default logins.",
+    "Assign follow-ups": [
+        "In **Follow-ups > To do**, choose a staff member under **Give all unassigned to** and click **Assign** to assign them in bulk.",
+        "For one member, open **Assign staff**, choose a **Staff member**, then click **Save assignment**.",
+        "Assigned follow-ups leave **To do** and appear in **Assigned**. Staff see their work in **My Follow-ups**.",
+    ],
+    "Review escalations": [
+        "Open **Follow-ups > Escalated**. Choose **Approve** or **Decline** in **What happened**, then click **Save**.",
+        "Open **Gym Setup > Activity log** to review imports, report runs, and follow-up actions.",
     ],
 }
 

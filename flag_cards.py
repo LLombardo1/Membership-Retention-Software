@@ -14,6 +14,7 @@ def show_card(item, key="", compact=False, open_button=True):
         if role == "Owner":
             top += " &nbsp; " + ("price unknown" if item["revenue_at_risk"] is None
                                  else f"{money(item['revenue_at_risk'])}/yr")
+        top += f" &nbsp; :gray-badge[Assigned to {item['assigned_to'] or 'Not assigned'}]"
         if compact:
             left, right = st.columns([4, 1], vertical_alignment="center")
             left.markdown(top)
@@ -30,10 +31,7 @@ def show_card(item, key="", compact=False, open_button=True):
 
         left, right = st.columns([4, 1], vertical_alignment="bottom")
         if role == "Owner" and actions.tab_of(item["status"], item["outcome"]) != "Done":
-            left.caption(f"Assigned to {item['assigned_to']}" if item["assigned_to"] else "Not assigned")
             assign_box(item, k, left)
-        elif item["assigned_to"]:
-            left.caption(f"Assigned to {item['assigned_to']}")
         if open_button and right.button("Open", key=f"open_{k}", width="stretch"):
             open_member(item["member_id"])
 
