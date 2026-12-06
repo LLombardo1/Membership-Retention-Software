@@ -3,7 +3,7 @@
 Helps gym owners spot members likely to cancel and track staff follow-up.
 
 ## Links
-- Live app: TODO
+- Live app: https://mrp-prototype.streamlit.app/
 - Repo: https://github.com/LLombardo1/Membership-Retention-Software
 - Demo: [DEMO.md](DEMO.md)
 
@@ -14,48 +14,63 @@ Helps gym owners spot members likely to cancel and track staff follow-up.
 - Gemini can write flag explanations. Saved explanations are reused; template sentences are the fallback.
 
 ## Prerequisites
-- Python 3.11 or newer
-- `pip`
+- Mac with Python 3.11 or newer and `pip`.
+- Check with `python3 --version` and `python3 -m pip --version`. Install Python from [python.org](https://www.python.org/downloads/macos/) if needed.
 
-## Setup
+## Set up on Mac
 ```bash
 git clone https://github.com/LLombardo1/Membership-Retention-Software.git
 cd Membership-Retention-Software
 python3 -m venv venv
 source venv/bin/activate
-pip install -r requirements.txt
+python -m pip install -r requirements.txt
 ```
 
-## Configuration
+Create the local settings file:
+
 ```bash
 cp .streamlit/secrets.toml.example .streamlit/secrets.toml
 ```
-Set these values in `.streamlit/secrets.toml`:
 
-```toml
-DB_KEY = "your-generated-fernet-key"
-GEMINI_API_KEY = ""
-# LLM_MODEL = "gemini-3.5-flash-lite"
-```
+Open `.streamlit/secrets.toml` and set `DB_KEY` to a generated key. Leave `GEMINI_API_KEY` blank to run without AI.
 
-`DB_KEY` is required. Generate it with:
+Generate a `DB_KEY` in Terminal:
 
 ```bash
 python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"
 ```
 
-`GEMINI_API_KEY` and `LLM_MODEL` are optional. The app runs without a Gemini key and uses template explanations.
+`GEMINI_API_KEY` and `LLM_MODEL` are optional. Add your Gemini API key to `.streamlit/secrets.toml` to enable AI explanations; otherwise the app uses template explanations.
 
 For Streamlit Community Cloud, add the same settings under **App settings > Secrets**.
 
-## Run
+## Run on Mac
 ```bash
 streamlit run app.py
 ```
 
+Open the local address Streamlit prints, usually `http://localhost:8501`.
+
 Demo logins:
 - Owner: `Owner(Demo)` / `123`
 - Staff: `Staff(Demo)` / `123`
+
+## Use on iPhone or iPad
+The app runs on the Mac and opens in a browser on iOS; it is not installed as a native iPhone or iPad app. The easiest option is to open the **Live app** link above in Safari.
+
+To view your Mac's local copy, connect the Mac and iPhone or iPad to the same Wi-Fi network. Stop the local server with Control-C, then start it so other devices can reach it:
+
+```bash
+streamlit run app.py --server.address 0.0.0.0
+```
+
+In another Mac Terminal window, get the Mac's Wi-Fi address:
+
+```bash
+ipconfig getifaddr en0
+```
+
+On the iPhone or iPad, open Safari and go to `http://MAC-IP:8501`, replacing `MAC-IP` with the address printed by the command. This local address works only while the Mac server is running and both devices are on the same network.
 
 ## Tests
 ```bash
