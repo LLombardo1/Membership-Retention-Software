@@ -34,12 +34,12 @@ def test_every_page_loads_with_data(empty_db):
         assert not app.exception, page
 
     app = load("pages/dashboard.py", "owner", "Owner")
-    assert [metric.value for metric in app.metric] == ["1", "$474", "1"]
+    assert [metric.value for metric in app.metric][-3:] == ["1", "$474", "1"]
 
 
 def test_dashboard_on_empty_database(empty_db):
     app = load("pages/dashboard.py", "staff", "Staff")
-    assert [metric.value for metric in app.metric] == ["0", "$0", "0"]
+    assert [metric.value for metric in app.metric] == ["0", "0", "0", "$0", "0", "$0", "0"]
     assert any("No members yet" in info.value for info in app.info)
 
 

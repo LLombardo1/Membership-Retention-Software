@@ -109,6 +109,56 @@ def get_dashboard_numbers():
     }
 
 
+# A member counts as active unless their status says otherwise (members made from check-ins have none)
+ACTIVE = "(m.status IS NULL OR LOWER(m.status) = 'active')"
+PRICED_MEMBERS = "members m LEFT JOIN plan_prices p ON p.plan = m.plan"
+
+
+def get_gym_numbers():
+    """Totals for the top of the Dashboard. Monthly income only counts active members with a known price."""
+    numbers = fetch_one(f"""
+        SELECT COUNT(*) AS total,
+               COALESCE(SUM({ACTIVE}), 0) AS active,
+               COALESCE(SUM(CASE WHEN {ACTIVE} THEN COALESCE(m.monthly_price, p.monthly_price) END), 0) AS income,
+               COALESCE(SUM({ACTIVE} AND m.monthly_price IS NULL AND p.monthly_price IS NULL), 0) AS unpriced
+        FROM {PRICED_MEMBERS}
+    """)
+    numbers["visits_30_days"] = fetch_value(
+        "SELECT COUNT(*) FROM checkins WHERE checkin_time >= datetime('now', 'localtime', '-30 days')")
+    return numbers
+
+
+def get_plan_breakdown():
+    """Active members and monthly income per plan, biggest earners first."""
+    return run_query(f"""
+        SELECT COALESCE(m.plan, 'No plan') AS Plan,
+               COUNT(*) AS "Active members",
+               SUM(COALESCE(m.monthly_price, p.monthly_price)) AS "Expected monthly income"
+        FROM {PRICED_MEMBERS}
+        WHERE {ACTIVE}
+        GROUP BY COALESCE(m.plan, 'No plan')
+        ORDER BY "Expected monthly income" DESC, "Active members" DESC
+    """)
+
+
+# A payment is membership income if it's named after a plan ("Basic Monthly") or says dues/membership
+IS_MEMBERSHIP = """(item IN (SELECT plan FROM plan_prices UNION SELECT plan FROM members WHERE plan IS NOT NULL)
+                   OR LOWER(item) LIKE '%dues%' OR LOWER(item) LIKE '%membership%')"""
+
+
+def get_income_by_month():
+    """Money actually paid each month (from the payments export), split into membership and other sales."""
+    return run_query(f"""
+        SELECT SUBSTR(purchase_date, 1, 7) AS Month,
+               SUM(CASE WHEN {IS_MEMBERSHIP} THEN amount ELSE 0 END) AS Membership,
+               SUM(CASE WHEN {IS_MEMBERSHIP} THEN 0 ELSE amount END) AS "Other sales",
+               SUM(amount) AS Total
+        FROM purchases
+        GROUP BY Month
+        ORDER BY Month DESC
+    """)
+
+
 def get_escalated():
     """Escalated flags still waiting for the owner."""
     return run_query("""

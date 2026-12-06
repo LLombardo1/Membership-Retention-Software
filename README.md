@@ -71,16 +71,17 @@ python -m pytest
 The tests use their own temporary database, so they never touch `retention.db`.
 
 ## Testing with sample exports
-`tests/test_files/` has 4 folders of made-up CSV exports. Each folder is one gym's upload: start with an
-empty database, select **every file in the folder at once** on the Upload CSVs page, and click Import.
-They're never loaded automatically.
+`tests/test_files/` has 4 folders of made-up exports, one per gym. Each has a `plan_prices.csv` and one
+subfolder per month (`2026-09`, `2026-10`, ...) holding that month's exports. To test one, start with an
+empty database, upload `plan_prices.csv`, then upload each month's folder in order (every file in the month
+at once). They're never loaded automatically.
 
-| Folder | Scenario |
-|--------|----------|
-| `01_clubready` | A clean ClubReady export: plan prices, members, check-ins, class attendance and payments |
-| `02_mindbody_style` | A Mindbody-style client list and visits, with plan prices |
-| `03_spreadsheet_export` | One semicolon-separated spreadsheet with day/month/year dates and euro prices, with plan prices |
-| `04_messy_gym` | A full upload full of problems: injection and emoji names, bad prices, Excel-damaged IDs, mixed and impossible dates, barcode-only check-ins, unknown members, declined payments, a Latin-1 file, and an old visits file the owner has to match columns for |
+| Folder | Months | Scenario |
+|--------|--------|----------|
+| `01_clubready` | Aug (from the 25th) - Nov | Clean ClubReady exports: members, check-ins, class attendance and payments |
+| `02_mindbody_style` | Aug (from the 25th) - Nov | A Mindbody-style client list and visits |
+| `03_spreadsheet_export` | Sep - Nov | One semicolon-separated spreadsheet a month, with day/month/year dates and euro prices |
+| `04_messy_gym` | Sep - Nov | A gym full of problems. Sep and Oct visits come from an old system whose columns the owner matches once (October reuses it). November has the new system's check-ins, classes and payments, with injection and emoji names, bad prices, Excel-damaged IDs, mixed and impossible dates, barcode-only check-ins, unknown members, declined payments and a Latin-1 file |
 
 ## Data
 - The database (`retention.db` in the project folder) starts **empty** and creates itself the
