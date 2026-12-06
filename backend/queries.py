@@ -3,19 +3,19 @@
 from backend.database import execute, fetch_one, fetch_value, run_query
 
 
-# ---------- activity log ----------
-
-def log_action(username, action, details=""):
-    execute("INSERT INTO audit_log (username, action, details) VALUES (?, ?, ?)",
-            (username, action, details))
+def log_action(username, action, details="", conn=None):
+    """With conn, the log row is saved in the same transaction as the change."""
+    sql, params = "INSERT INTO audit_log (username, action, details) VALUES (?, ?, ?)", (username, action, details)
+    if conn is None:
+        execute(sql, params)
+    else:
+        conn.execute(sql, params)
 
 
 def get_recent_activity(limit=20):
     return run_query("SELECT created_at, username, action, details FROM audit_log "
                      "ORDER BY created_at DESC, id DESC LIMIT ?", (limit,))
 
-
-# ---------- settings ----------
 
 def get_setting(key, default=""):
     row = fetch_one("SELECT value FROM app_settings WHERE key = ?", (key,))
@@ -29,17 +29,12 @@ def set_setting(key, value, username):
     log_action(username, "changed setting", f"{key}: {value}")
 
 
-# ---------- members ----------
-
 def count_members():
     return fetch_value("SELECT COUNT(*) FROM members")
 
 
-def get_all_members(search="", assigned_to=None):
-    """All members whose name contains the search text, with their last visit and open flag severity.
-    assigned_to: only members with a follow-up assigned to this staff member."""
-    # Escape LIKE's wildcards so "%" and "_" are searched for as normal characters
-    search = search.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+def get_all_members(assigned_to=None):
+    """assigned_to: only members with a follow-up assigned to this staff member."""
     return run_query("""
         SELECT m.member_id, decrypt(m.name) AS name, m.plan, COALESCE(m.monthly_price, p.monthly_price) AS monthly_price,
                m.join_date, m.status,
@@ -48,14 +43,13 @@ def get_all_members(search="", assigned_to=None):
                 AND f.status != 'Dismissed' ORDER BY f.id DESC LIMIT 1) AS at_risk
         FROM members m
         LEFT JOIN plan_prices p ON p.plan = m.plan
-        WHERE decrypt(m.name) LIKE ? ESCAPE '\\'
-          AND (? IS NULL OR m.member_id IN (SELECT member_id FROM flags WHERE assigned_to = ?))
+        WHERE ? IS NULL OR m.member_id IN (SELECT member_id FROM flags WHERE assigned_to = ?)
         ORDER BY name
-    """, ("%" + search + "%", assigned_to, assigned_to))
+    """, (assigned_to, assigned_to))
 
 
 def get_member(member_id):
-    """One member with their plan's price, last visit and latest flag, or None if not found."""
+    """With their plan's price, last visit and latest flag, or None."""
     member = fetch_one("""
         SELECT m.member_id, decrypt(m.name) AS name, decrypt(m.barcode) AS barcode, m.join_date, m.plan,
                m.monthly_price, m.status, p.monthly_price AS plan_price
@@ -64,21 +58,18 @@ def get_member(member_id):
     """, (member_id,))
     if member is None:
         return None
-    member["last_visit"] = fetch_value(
-        "SELECT MAX(checkin_time) FROM checkins WHERE member_id = ?", (member_id,))
+    member["last_visit"] = fetch_value("SELECT MAX(checkin_time) FROM checkins WHERE member_id = ?", (member_id,))
     member["flag"] = fetch_one(
         "SELECT * FROM flags WHERE member_id = ? ORDER BY created_at DESC, id DESC LIMIT 1", (member_id,))
     return member
 
 
 def get_visits(member_id):
-    """Every check-in of one member, newest first."""
     return run_query("SELECT checkin_time AS \"Check-in\" FROM checkins WHERE member_id = ? "
                      "ORDER BY checkin_time DESC", (member_id,))
 
 
 def get_classes(member_id):
-    """Every class booking of one member, newest first."""
     return run_query("""
         SELECT class_time AS "When", class_name AS "Class",
                COALESCE(booking_status, CASE attended WHEN 1 THEN 'Attended' WHEN 0 THEN 'Missed' END) AS "Status"
@@ -87,6 +78,5 @@ def get_classes(member_id):
 
 
 def get_purchases(member_id):
-    """Every purchase of one member, newest first."""
     return run_query("SELECT purchase_date AS \"Date\", item AS \"Item\", amount AS \"Amount\" "
                      "FROM purchases WHERE member_id = ? ORDER BY purchase_date DESC", (member_id,))

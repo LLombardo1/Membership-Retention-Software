@@ -5,7 +5,7 @@ import streamlit as st
 from backend import actions, auth
 from backend.database import get_connection
 from flag_cards import show_card
-from page_helpers import empty_state, page_header, require_login, show_message
+from page_helpers import page_header, require_login, show_message
 
 require_login()
 username, role = st.session_state["username"], st.session_state["role"]
@@ -15,7 +15,7 @@ st.session_state["back_to"] = ("pages/follow_ups.py", title)  # the member page'
 page_header(title)
 show_message()
 
-# Staff only ever see their own. The owner sees everyone's, can filter, and can hand out the unassigned ones.
+# Staff only ever see their own follow-ups
 staff = username
 if role == "Owner":
     staff_names = auth.list_staff()
@@ -37,7 +37,7 @@ with closing(get_connection()) as conn:
 for tab, items in zip(st.tabs([f"{name} ({len(items)})" for name, items in lists.items()]), lists.values()):
     with tab:
         if not items:
-            empty_state("Nothing here.")
+            st.info("Nothing here.")
         for item in items[:50]:  # the most urgent 50, so the page stays fast
             show_card(item)
         if len(items) > 50:

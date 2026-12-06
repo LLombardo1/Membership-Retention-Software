@@ -43,12 +43,11 @@ def list_users():
 
 
 def list_staff():
-    """Usernames the owner can assign follow-ups to."""
     return database.run_query("SELECT username FROM users WHERE role = 'Staff' ORDER BY username")["username"].tolist()
 
 
 def add_staff(username, password):
-    """Create a staff login. Returns an error message, or None if it worked."""
+    """Returns an error message, or None if it worked."""
     username = (username or "").strip().lower()
     if not re.fullmatch(r"[a-z0-9_.]{3,30}", username):
         return "Usernames are 3-30 letters, numbers, dots or underscores."
@@ -62,21 +61,18 @@ def add_staff(username, password):
 
 
 def check_login(username, password):
-    """Return the user if the username and password are right, otherwise None."""
     user = get_user(username)
     if user and check_password(password, user["password_hash"]):
         return user
     return None
 
 
-# ---------- encryption (the key only ever comes from st.secrets and is never shown or logged) ----------
-
 def get_db_key():
-    """The DB_KEY secret, or None if it's missing or not a valid Fernet key."""
+    """None if it's missing or not a valid Fernet key."""
     try:
         key = st.secrets["DB_KEY"]
         Fernet(key)
-    except Exception:  # no secrets.toml, no DB_KEY in it, or not a real key
+    except Exception:
         return None
     return key
 

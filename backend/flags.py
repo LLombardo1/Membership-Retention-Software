@@ -1,10 +1,5 @@
-"""
-C4 Flag Detector + Ranker: compares each member's recent weeks with their own profile
-(backend/patterns.py) and keeps one open flag per member, with a severity and a plain-English reason.
-
-Each rule returns None, or (a sentence using the real numbers, the numbers it used).
-Its docstring is the plain-English rule shown on the Gym Setup page.
-"""
+"""C4 Flag Detector + Ranker: compares each member's recent weeks with their own profile (patterns.py).
+Each rule returns None, or (a sentence using the real numbers, the numbers it used)."""
 
 import json
 from contextlib import closing
@@ -90,7 +85,7 @@ def rule_payment_problem(p):
 def rule_class_dropoff(p):
     """Has a regular class (attended 3+ times in the baseline) and skipped it for 3 weeks, or 2+ no-shows/late cancels."""
     if p["classes_attended_baseline"] is None:
-        return None  # no class file uploaded
+        return None
     stopped = p["regular_class"] is not None and p["attended_regular_class_recent"] == 0
     misses = p["no_shows_recent"] + p["late_cancels_recent"]
     if stopped or misses >= 2:
@@ -109,7 +104,7 @@ def rule_spending_stop(p):
     """Something they bought 3+ times in the baseline not bought for 4 weeks, or monthly spend at or below 50% of
     the baseline (needs 3+ baseline purchases)."""
     if p["purchases_baseline"] is None:
-        return None  # no payment file uploaded
+        return None
     last = patterns.to_date(p["last_purchase_date"])
     days = (patterns.to_date(p["as_of"]) - last).days if last else None
     before, now = p["spend_baseline_per_month"], p["spend_recent_per_month"]
@@ -122,16 +117,16 @@ def rule_spending_stop(p):
 
 
 # In priority order: the first one found is the flag's main type
-RULES = {f.__name__[5:]: f for f in [rule_gone_silent, rule_declining_regular, rule_new_no_routine,
-                                       rule_steady_slide, rule_routine_break, rule_payment_problem,
-                                       rule_class_dropoff, rule_spending_stop]}
+RULES = {"gone_silent": rule_gone_silent, "declining_regular": rule_declining_regular,
+         "new_no_routine": rule_new_no_routine, "steady_slide": rule_steady_slide,
+         "routine_break": rule_routine_break, "payment_problem": rule_payment_problem,
+         "class_dropoff": rule_class_dropoff, "spending_stop": rule_spending_stop}
 VISIT_RULES = ["declining_regular", "gone_silent", "steady_slide", "routine_break"]  # need 11 weeks of check-ins
 MINOR_RULES = ["steady_slide", "routine_break", "class_dropoff", "spending_stop", "payment_problem"]
 LABELS = {name: name.replace("_", " ").capitalize() for name in RULES}
 SEVERITY_RANK = {"High": 3, "Medium": 2, "Low": 1}
 
-# The template's 2nd sentence (why check in now) and next step, by the flag's main type.
-# Same shape as the AI answer: sentence 1 says what changed, sentence 2 why staff should check in.
+# The template's 2nd sentence (why check in now), by the flag's main type
 WHY = {
     "gone_silent": "They used to come in every week, so a friendly call now could bring them back.",
     "declining_regular": "They were a steady regular, so a quick hello could catch a problem early.",
@@ -147,7 +142,6 @@ TEMPLATE_STEPS = {"gone_silent": "Call this week", "declining_regular": "Call th
 
 
 def template_reason(evidence):
-    """2 sentences: what changed (the main signal's sentence) + why check in now."""
     names = [name for name in RULES if name in evidence]  # priority order
     return f"{evidence[names[0]].get('text', '')} {WHY[names[0]]}".strip()
 
@@ -157,7 +151,7 @@ def template_step(flag_type):
 
 
 def find_signals(profile, visit_rules=True):
-    """{rule name: {"text": sentence, ...numbers}} for every rule that fires."""
+    """{rule name: {"text": sentence, ...numbers}}"""
     found = {}
     for name, rule in RULES.items():
         result = rule(profile) if visit_rules or name not in VISIT_RULES else None
@@ -242,7 +236,6 @@ def run_flagging(conn, username):
             old = json.loads(flag["flag_evidence"] or "{}")
             merged = {**old, **found}
             severity = max(combine_severity(merged), flag["severity"] or "Low", key=SEVERITY_RANK.get)
-            # (a reason written in the old one-paragraph style is rewritten as the 2-sentence template once)
             if set(merged) != set(old) or severity != flag["severity"] or flag["reason"] != template_reason(merged):
                 save_flag(conn, p, merged, severity, flag["id"])
                 updated += 1
@@ -266,12 +259,8 @@ def run_flagging(conn, username):
 
 
 def run_all(username, use_ai=True, progress=None):
-    """
-    The report: build profiles, flag, then (if use_ai and there's a key) let Gemini explain the flags.
-    Run from the "Run report" pop-up on Upload CSVs and At-Risk Members. use_ai is the owner's choice for this run.
-    progress(step, text) is called for steps 1-3 of the progress screen, if given.
-    The connection is closed before Gemini is asked, so nothing is locked while it answers.
-    """
+    """The report: build profiles, flag, then let Gemini explain the flags if use_ai and there's a key.
+    progress(step, text) is called for steps 1-3 of the progress box."""
     key, _ = explain.get_ai_settings()
     ai_on = use_ai and bool(key)
     queries.log_action(username, f"Report run (AI {'on' if ai_on else 'off'}) by {username}",
@@ -293,11 +282,11 @@ def run_all(username, use_ai=True, progress=None):
                     f"{counts['Medium']} medium, {counts['Low']} low)")
 
     result["ai"] = None
-    if not ai_on:  # AI off for this run, or no key: Gemini isn't called at all
+    if not ai_on:
         if progress:
             progress(3, "Using template sentences" + (" (AI off)" if not use_ai else " (no AI key)"))
         return result
-    # Flagging never fails because of Gemini: any problem leaves the template reasons in place
+    # Any problem with Gemini leaves the template reasons in place
     try:
         result["ai"] = explain.explain_open_flags(username, progress)
     except Exception as error:

@@ -1,10 +1,5 @@
-"""
-C3 Pattern Builder: what is normal for each member, worked out from their own history.
-
-as_of ("today") = the date of the newest check-in, so older uploads still work.
-Recent window = the last 3 weeks. Baseline = the 8 weeks before that.
-A field is None (NULL) when the data it needs wasn't uploaded. Nothing is guessed.
-"""
+"""C3 Pattern Builder: what is normal for each member. "Today" is the newest check-in, recent is the last
+3 weeks, baseline the 8 weeks before. A field is None when the data it needs wasn't uploaded."""
 
 import json
 import math
@@ -47,7 +42,7 @@ def time_window(hour):
 
 def visit_stats(visits, as_of, start):
     """visits: the member's check-in times, oldest first. start: join date or first check-in."""
-    counts = [0] * WEEKS_NEEDED  # visits per week, oldest first, last week at the end
+    counts = [0] * WEEKS_NEEDED  # visits per week, oldest first
     for when in visits:
         if days_ago(as_of, when) // 7 < WEEKS_NEEDED:
             counts[WEEKS_NEEDED - 1 - days_ago(as_of, when) // 7] += 1
@@ -188,7 +183,7 @@ def membership_stats(member, first_visit, declined, as_of, data_start):
 
 
 def read_rows(conn, sql, date_column):
-    """{member_id: [row dict, ...]} oldest first, with a "when" timestamp on each row."""
+    """{member_id: [rows oldest first, each with a "when" timestamp]}"""
     df = pd.read_sql_query(sql, conn)
     df["when"] = pd.to_datetime(df[date_column], errors="coerce")
     groups = {}
@@ -198,13 +193,11 @@ def read_rows(conn, sql, date_column):
 
 
 def weeks_of_checkins(conn):
-    """Whole weeks between the first and last check-in in the database."""
     first, last = conn.execute("SELECT MIN(checkin_time), MAX(checkin_time) FROM checkins").fetchone()
     return ((to_date(last) - to_date(first)).days + 1) // 7 if first else 0
 
 
 def build_profiles(conn):
-    """Save every member's profile to member_profiles, plus one profile_history row each."""
     first, last = conn.execute("SELECT MIN(checkin_time), MAX(checkin_time) FROM checkins").fetchone()
     if not last:
         return {"members": 0, "as_of": None, "weeks": 0}
@@ -250,6 +243,5 @@ def build_profiles(conn):
 
 
 def get_profile(conn, member_id):
-    """One member's saved profile as a dict (weekly_counts as a list), or None."""
     row = conn.execute("SELECT * FROM member_profiles WHERE member_id = ?", (member_id,)).fetchone()
     return None if row is None else {**dict(row), "weekly_counts": json.loads(row["weekly_counts"] or "[]")}

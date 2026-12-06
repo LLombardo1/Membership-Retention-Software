@@ -1,14 +1,6 @@
-"""
-C5 Explanation Generator + C6 Explanation Checker.
-
-The report asks Gemini for 2 sentences (what changed + why check in now) for each open flag, High first.
-To use as little of the free quota as possible:
-- members already explained with the same rule and numbers are skipped,
-- each member is one short line of numbers (never names, IDs, contact details, prices or notes),
-- 25 members a request (10 for Gemma), one request at a time, 5 seconds apart, at most 50 a day,
-- on a 429 (or any failed call) the next model in MODELS is tried; if all fail, templates are used.
-Every answer is checked (C6) before it's saved. No database connection is open while Gemini answers.
-"""
+"""C5 Explanation Generator + C6 Explanation Checker: Gemini writes 2 sentences for each open flag.
+Free quota: 25 members a request (10 for Gemma), 5 s apart, 50 a day, the next model on a 429.
+Anything that fails or doesn't pass the checker keeps the template sentences."""
 
 import hashlib
 import json
@@ -21,6 +13,7 @@ import requests
 import streamlit as st
 
 from backend import patterns
+from backend.queries import log_action
 from backend.database import get_connection
 
 GEMINI_URL = "https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
@@ -29,7 +22,7 @@ BATCH_SIZE = 25  # members per request for Gemini models
 GEMMA_BATCH_SIZE = 10
 MAX_REQUESTS_PER_DAY = 50  # counted in the activity log, across all models
 SECONDS_BETWEEN_REQUESTS = 5
-TIMEOUT = 45  # seconds: 3 slow models wait about 2 minutes at most, then templates
+TIMEOUT = 45  # seconds
 MAX_WORDS = 30  # per sentence
 PROMPT_VERSION = "4-no-plan"  # part of the saved hash, so answers from an older prompt are written again
 WINDOWS = {3.0, 8.0}  # "the last 3 weeks" and "the 8 weeks before": in the prompt, so not invented numbers
@@ -49,11 +42,8 @@ POLICY = re.compile(r"discount|freeze|pause|cancel(lation)? fee|\bprice|\bdeal\b
 URL = re.compile(r"https?://|www\.|\.(com|net|org|io)\b", re.IGNORECASE)
 
 
-# ---------- settings ----------
-
 def get_ai_settings():
-    """(key, the models to try in order) from Streamlit secrets, or (None, None). The key is never shown or logged.
-    LLM_MODEL in secrets, if set, is tried first."""
+    """(key, the models to try in order), or (None, None). LLM_MODEL in secrets, if set, is tried first."""
     try:
         key = st.secrets["GEMINI_API_KEY"]
         first = st.secrets.get("LLM_MODEL")
@@ -68,10 +58,8 @@ def batch_size(model):
     return GEMMA_BATCH_SIZE if model.startswith("gemma") else BATCH_SIZE
 
 
-# ---------- what is sent: one short line per member ----------
-
 def facts_for(flag, profile):
-    """The rule and the few numbers the sentences need. Never names, IDs, plans, contact details, prices or notes."""
+    """Only the rule and the numbers the sentences need."""
     p = profile or {}
     facts = {"rule": flag["flag_type"]}
     for name, key in [("weekly_avg_before", "baseline_visits_per_week"), ("weekly_avg_now", "recent_visits_per_week"),
@@ -95,8 +83,6 @@ def evidence_hash(facts):
     text = PROMPT_VERSION + facts["rule"] + numbers_line(facts)
     return hashlib.sha256(text.encode("utf-8")).hexdigest()[:16]
 
-
-# ---------- C6: the checker ----------
 
 def numbers_in(text):
     """Every number in a piece of text, rounded to 1 decimal. Words "one" to "twelve" count too."""
@@ -167,15 +153,11 @@ def check(text, facts, name):
     return None
 
 
-
-# ---------- C5: asking Gemini ----------
-
 def ask(key, model, facts_list):
-    """One request. Returns (answers {id: text}, usageMetadata, problem). problem is None, or safe to log
-    (just "HTTP 429" or "empty answer": never the body, which could repeat the key)."""
+    """One request. Returns (answers {id: text}, usageMetadata, problem). problem is None or short, like "HTTP 429"."""
     lines = "\n".join(member_line(number, facts) for number, facts in enumerate(facts_list, start=1))
     config = {"maxOutputTokens": 2000, "temperature": 0.2}
-    if not model.startswith("gemma"):  # Gemma doesn't take it. (The 3.x Flash Lite models think minimally by default)
+    if not model.startswith("gemma"):  # Gemma doesn't take it
         config["responseMimeType"] = "application/json"
     body = {"contents": [{"role": "user", "parts": [{"text": PROMPT + "\n\n" + lines}]}], "generationConfig": config}
     response = requests.post(GEMINI_URL.format(model=model), json=body, timeout=TIMEOUT,
@@ -197,15 +179,7 @@ def ask(key, model, facts_list):
     return answers, usage, None
 
 
-# ---------- saving ----------
-
-def log(conn, username, action, details=""):
-    """Activity log on the same connection (never the key or the AI text)."""
-    conn.execute("INSERT INTO audit_log (username, action, details) VALUES (?, ?, ?)", (username, action, details))
-
-
 def save_template(conn, flag_id, evidence=None):
-    """Back to the template reason. evidence = the hash when it was checked and rejected (so it isn't re-asked)."""
     conn.execute("UPDATE flags SET explanation = NULL, suggested_step = NULL, explanation_source = 'template', "
                  "explained_evidence = ?, explained_at = datetime('now', 'localtime') WHERE id = ?", (evidence, flag_id))
 
@@ -222,7 +196,7 @@ def requests_today(conn):
 
 
 def open_flags(conn):
-    """Every open flag with its facts: High, then Medium, then Low (biggest revenue at risk first)."""
+    """High, then Medium, then Low (biggest revenue at risk first), with their facts."""
     rows = conn.execute("""
         SELECT f.id, f.member_id, f.flag_type, f.explained_evidence, f.explanation, f.explanation_source,
                decrypt(m.name) AS name  -- only so the checker can reject a sentence that names them
@@ -238,31 +212,41 @@ def open_flags(conn):
     return flags
 
 
+def save_answers(batch, answers, counts, username):
+    with closing(get_connection()) as conn, conn:
+        for number, flag in enumerate(batch, start=1):
+            text = answers.get(number)
+            if text is None:  # missing from the answer: tried again next run
+                counts["left"] += 1
+                continue
+            failed_check = check(text, flag["facts"], flag["name"])
+            if failed_check:
+                log_action(username, "AI explanation rejected", f"flag {flag['id']}: {failed_check}", conn)
+                save_template(conn, flag["id"], flag["evidence"])
+                counts["template"] += 1
+            else:
+                save_ai(conn, flag["id"], " ".join(split_sentences(text)), flag["evidence"])
+                counts["written"] += 1
+
+
 def explain_open_flags(username, progress=None):
-    """
-    Explain the open flags whose rule or numbers changed since they were last explained.
-    progress(step, text) is called with step 3 of the report's progress screen, if given.
-    Returns {"enabled", "written", "template", "left", "requests", "failed", "stopped", "error"}:
-    template = rejected by the checker, left = tried next run.
-    """
+    """Explains the open flags whose rule or numbers changed since last time.
+    Returns counts: template = rejected by the checker, left = tried next run."""
     counts = {"enabled": False, "written": 0, "template": 0, "left": 0, "requests": 0, "failed": 0,
               "stopped": False, "error": None}
     key, models = get_ai_settings()
-    if not key:  # no key: no request is made, the templates are used
+    if not key:
         if progress:
             progress(3, "Using templates (no AI key)")
-        with closing(get_connection()) as conn, conn:
-            log(conn, username, summary(counts))
+        log_action(username, summary(counts))
         return counts
     counts["enabled"] = True
 
-    # 1. Skip members already explained with the same rule and numbers
     with closing(get_connection()) as conn:
         queue = [flag for flag in open_flags(conn) if flag["explained_evidence"] != flag["evidence"]]
     if progress and not queue:
         progress(3, "AI explanations are up to date")
 
-    # 2. Ask Gemini, one request at a time, moving to the next model when one is limited
     model_number = 0
     while queue:
         with closing(get_connection()) as conn:
@@ -278,48 +262,32 @@ def explain_open_flags(username, progress=None):
             progress(3, f"Writing AI explanations: request {counts['requests']} with {model} "
                         f"({len(queue)} members left, a few seconds apart to respect the free limit)")
         try:
-            answers, usage, problem = ask(key, model, [flag["facts"] for flag in batch])  # no connection open
-        except Exception as error:  # timeout, no internet, bad JSON. Only the type: never the key
+            answers, usage, problem = ask(key, model, [flag["facts"] for flag in batch])
+        except Exception as error:  # timeout, no internet, bad JSON
             answers, usage, problem = None, {}, type(error).__name__
-        with closing(get_connection()) as conn, conn:
-            log(conn, username, "AI request", f"{model}, {len(batch)} members: " + (problem or (
-                f"{usage.get('promptTokenCount', 0)} tokens in, {usage.get('candidatesTokenCount', 0)} out")))
-        if problem:
+        log_action(username, "AI request", f"{model}, {len(batch)} members: " + (problem or (
+            f"{usage.get('promptTokenCount', 0)} tokens in, {usage.get('candidatesTokenCount', 0)} out")))
+        if problem:  # move to the next model and retry this batch
             counts["failed"] += 1
             model_number += 1
-            if model_number == len(models):  # every model is limited or failing: templates until next run
+            if model_number == len(models):
                 counts["error"] = problem
                 break
             continue
-
-        with closing(get_connection()) as conn, conn:  # a new, short connection just to save this batch
-            for number, flag in enumerate(batch, start=1):
-                text = answers.get(number)
-                if text is None:  # missing from the answer: template for now, tried again next run
-                    counts["left"] += 1
-                    continue
-                failed_check = check(text, flag["facts"], flag["name"])
-                if failed_check:
-                    log(conn, username, "AI explanation rejected", f"flag {flag['id']}: {failed_check}")
-                    save_template(conn, flag["id"], flag["evidence"])
-                    counts["template"] += 1
-                else:
-                    save_ai(conn, flag["id"], " ".join(split_sentences(text)), flag["evidence"])
-                    counts["written"] += 1
+        save_answers(batch, answers, counts, username)
         queue = queue[len(batch):]
 
     counts["left"] += len(queue)
     counts["stopped"] = bool(queue)
-    with closing(get_connection()) as conn, conn:
-        log(conn, username, summary(counts))
+    log_action(username, summary(counts))
     return counts
 
 
 def summary(counts):
-    """The one line for the activity log and the report."""
     if not counts or not counts["enabled"]:
         return "AI explanations: using templates (no key set)."
-    text = (f"AI explanations: {counts['written']} written, {counts['template']} rejected by the checker, {counts['requests']} requests")
+    text = (f"AI explanations: {counts['written']} written, {counts['template']} rejected by the checker, "
+            f"{counts['requests']} requests")
     if counts["error"] == "daily request cap":
         text += f". Daily limit of {MAX_REQUESTS_PER_DAY} requests reached"
     elif counts["error"]:

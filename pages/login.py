@@ -2,11 +2,9 @@ import streamlit as st
 
 from backend import auth, queries
 
-# Just logged in: go to the Dashboard
 if "username" in st.session_state:
     st.switch_page("pages/dashboard.py")
 
-# Centered: an empty column on each side
 _, middle, _ = st.columns([1, 1.2, 1])
 with middle:
     st.write("")
@@ -29,4 +27,4 @@ with middle:
             queries.log_action(username, "logged in")
             st.session_state["username"] = user["username"]
             st.session_state["role"] = user["role"]
-            st.rerun()  # the menu is built again for their role
+            st.rerun()

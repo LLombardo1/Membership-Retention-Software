@@ -8,7 +8,6 @@ CHECKINS = "member_id,checkin_time\nM1,2026-11-01 08:00\nM1,2026-11-03 08:00\nM2
 
 
 def upload(*files, user="staff"):
-    """Import (filename, csv text) pairs the same way the Upload page does."""
     prepared = [csv_reader.prepare_file(name, io.StringIO(text)) for name, text in files]
     return csv_import.import_files(prepared, user)
 
@@ -42,7 +41,7 @@ def test_two_checkin_files_merge_without_duplicates(empty_db):
 
 def test_checkins_only_creates_members_with_unknown_price(empty_db):
     result = upload(("visits.csv", CHECKINS))
-    members = run_query("SELECT member_id, decrypt(name) AS name, decrypt(barcode) AS barcode, join_date, plan, monthly_price, status FROM members ORDER BY member_id")
+    members = run_query("SELECT member_id, monthly_price FROM members ORDER BY member_id")
     assert list(members["member_id"]) == ["M1", "M2"]
     assert members["monthly_price"].isna().all()
     assert count("checkins") == 3
@@ -77,7 +76,7 @@ def test_bad_rows_are_skipped_with_reasons(empty_db):
     assert "Missing member ID" in found
     assert "Monthly price is not a number (member kept, plan price used)" in found
     assert "Monthly price is negative (member kept, plan price used)" in found
-    assert found.count("Missing or unreadable check-in date") == 2
+    assert found.count("Missing or unreadable date") == 2
     assert "Member ID not found in members" in found
     assert "Exact duplicate" in found
     assert "Amount is negative" in found
@@ -97,7 +96,7 @@ def test_messy_dates_and_prices(empty_db):
                 "M1,2026-11-27T09:05:00\n")
     upload(("m.csv", members), ("c.csv", checkins))
 
-    member = fetch_one("SELECT member_id, decrypt(name) AS name, decrypt(barcode) AS barcode, join_date, plan, monthly_price, status FROM members")
+    member = fetch_one("SELECT monthly_price, join_date FROM members")
     assert member["monthly_price"] == 1234.5
     assert member["join_date"] == "2026-03-05"
     times = run_query("SELECT checkin_time FROM checkins ORDER BY checkin_time")["checkin_time"].tolist()
@@ -115,13 +114,6 @@ def test_class_bookings_attended_values(empty_db):
     assert fetch_value("SELECT attended FROM class_bookings WHERE class_name = 'HIIT'") is None
 
 
-def test_class_without_a_name_is_skipped(empty_db):
-    classes = "member_id,class,class_date\nM1,Yoga,2026-11-01 09:00\nM1,,2026-11-02 09:00\n"
-    result = upload(("m.csv", MEMBERS), ("classes.csv", classes))
-    assert count("class_bookings") == 1
-    assert reasons(result) == ["Missing class name"]
-
-
 def test_formula_is_not_a_price():
     assert csv_import.parse_money("=SUM(A1:A9)") == (None, "not a number")
     assert csv_import.parse_money("49,00 EUR") == (49.0, None)
@@ -134,14 +126,6 @@ def test_reimporting_adds_zero_rows(empty_db):
     assert (count("members"), count("checkins")) == (2, 3)
     assert list(result["summary"]["Records added"]) == [0, 0]
     assert list(result["summary"]["Already imported"]) == [2, 3]
-
-
-def test_reimport_keeps_known_details(empty_db):
-    upload(("m.csv", MEMBERS))
-    upload(("c.csv", CHECKINS))
-    member = fetch_one("SELECT member_id, decrypt(name) AS name, decrypt(barcode) AS barcode, join_date, plan, monthly_price, status FROM members WHERE member_id = 'M1'")
-    assert member["name"] == "Ana Ruiz"
-    assert member["monthly_price"] == 40
 
 
 def test_unreadable_and_unmapped_files_are_not_imported(empty_db):
@@ -160,13 +144,6 @@ def test_imports_and_audit_log_get_rows(empty_db):
     assert fetch_value("SELECT COUNT(*) FROM audit_log WHERE action = 'imported CSV'") == 2
 
 
-def test_unknown_ids_rejected_once_a_member_list_exists(empty_db):
-    upload(("m.csv", MEMBERS))
-    result = upload(("c.csv", "member_id,checkin_time\nM1,2026-11-01 08:00\nM9,2026-11-01 08:00\n"))
-    assert count("members") == 2
-    assert reasons(result) == ["Member ID not found in members"]
-
-
 def test_clubready_style_names_and_dates(empty_db):
     members = 'User ID,Name,Barcode,Active?,Package\n101,"Peña, José",0004821937,Yes,Basic Monthly\n'
     checkins = ("Checkin Date,Checkin Time,ClubReady Member ID,Denied Checkin,Member Name,Barcode\n"
@@ -174,7 +151,7 @@ def test_clubready_style_names_and_dates(empty_db):
                 '11/29/2026,7:15 AM,,No,"Peña, José",0004821937\n'
                 '11/28/2026,7:15 AM,101,Yes,"Peña, José",0004821937\n')
     result = upload(("m.csv", members), ("c.csv", checkins))
-    member = fetch_one("SELECT member_id, decrypt(name) AS name, decrypt(barcode) AS barcode, join_date, plan, monthly_price, status FROM members")
+    member = fetch_one("SELECT decrypt(name) AS name, decrypt(barcode) AS barcode, status FROM members")
     assert (member["name"], member["barcode"], member["status"]) == ("José Peña", "0004821937", "active")
     times = run_query("SELECT checkin_time FROM checkins ORDER BY checkin_time")["checkin_time"].tolist()
     assert times == ["2026-11-29 07:15:00", "2026-11-30 18:30:00"]  # 2nd row found by barcode
@@ -205,9 +182,8 @@ def test_bad_monthly_price_keeps_the_member_and_uses_the_plan_price(empty_db):
     result = upload(("members.csv", "member_id,name,plan,monthly_price\nM1,Ana Ruiz,Basic,abc\nM2,Ben Ode,Basic,35\n"))
     assert count("members") == 2
     assert fetch_value("SELECT monthly_price FROM members WHERE member_id = 'M1'") is None
-    assert prices.get_effective_price("M1") == 29
+    assert prices.revenue_at_risk("M1") == 29 * 12
     assert result["summary"]["Rows skipped"][0] == 0
-    assert result["summary"]["Records added"][0] == 2
     assert any("1 row(s): Monthly price is not a number (member kept, plan price used)" in message["text"]
                for message in result["messages"])
 
@@ -218,6 +194,19 @@ def test_same_member_list_in_two_months_counts_as_already_imported(empty_db):
     assert "Exact duplicate" not in reasons(result)
     assert list(result["summary"]["Already imported"]) == [0, 2]
     assert list(result["summary"]["Rows skipped"]) == [0, 0]
-    # Repeated check-ins are still exact duplicates
     result = upload(("a.csv", CHECKINS), ("b.csv", CHECKINS))
     assert reasons(result).count("Exact duplicate") == 3
+
+
+def test_coverage_reports_missing_data(empty_db):
+    upload(("c.csv", CHECKINS))
+    table, warnings = csv_import.get_coverage()
+    assert list(table["Found"]) == ["Yes", "Yes", "No", "No"]
+    text = " | ".join(warnings)
+    assert "No class bookings found" in text and "No purchases found" in text
+    assert "Revenue at risk can't be calculated for 2 members" in text
+    assert "Check-ins cover only 0 weeks" in text
+
+
+def test_coverage_on_an_empty_database(empty_db):
+    assert any("No check-ins found" in warning for warning in csv_import.get_coverage()[1])

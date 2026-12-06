@@ -70,7 +70,7 @@ def test_missing_key_stops_the_app(empty_db, monkeypatch):
     monkeypatch.delitem(st.secrets, "DB_KEY")
     app = AppTest.from_file(os.path.join(ROOT, "app.py"), default_timeout=30).run()
     assert [e.value for e in app.error] == [
-        "Encryption key missing. Add DB_KEY to Streamlit Secrets (Streamlit Cloud: your app > Settings > Secrets; "
+        "Encryption key missing. Add DB_KEY to Streamlit Secrets (Cloud: app > Settings > Secrets; "
         "locally: .streamlit/secrets.toml)."]
     assert "Fernet.generate_key()" in app.code[0].value
     assert not app.text_input  # no login form

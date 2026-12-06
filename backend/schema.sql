@@ -130,7 +130,7 @@ CREATE TABLE IF NOT EXISTS flags (
     explanation_source TEXT CHECK (explanation_source IN ('ai', 'template')),
     revenue_at_risk REAL,  -- NULL = price unknown
     status TEXT NOT NULL DEFAULT 'New'
-        CHECK (status IN ('New', 'Confirmed', 'Contacted', 'Escalated', 'Dismissed')),  -- Confirmed: older data
+        CHECK (status IN ('New', 'Contacted', 'Escalated', 'Dismissed')),
     outcome TEXT NOT NULL DEFAULT 'Open'
         CHECK (outcome IN ('Open', 'Re-engaged', 'Canceled')),
     assigned_to TEXT,  -- the staff username the owner gave this follow-up to (NULL = not assigned yet)

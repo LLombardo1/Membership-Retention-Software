@@ -5,7 +5,7 @@ import streamlit as st
 
 from backend import actions, auth, flags, queries
 from backend.database import get_connection
-from page_helpers import empty_state, money, open_member, page_header, require_login, run_report_button, show_report, stat_row
+from page_helpers import money, open_member, page_header, require_login, run_report_button, show_report, stat_row
 
 PER_PAGE = 15
 
@@ -23,15 +23,13 @@ severities = [item["severity"] for item in items]
 stat_row([("Open Flags", len(items))] + [(level, severities.count(level)) for level in actions.SEVERITIES])
 
 if queries.count_members() == 0:
-    empty_state("No members yet. Upload CSVs to get started.")
+    st.info("No members yet. Upload CSVs to get started.")
     st.stop()
 
 
 def flag_label(item):
     return flags.LABELS.get(item["flag_type"], item["flag_type"])
 
-
-# ---------- filters ----------
 
 col1, col2, col3, col4 = st.columns(4)
 search = col1.text_input("Search name")
@@ -46,13 +44,11 @@ shown = [item for item in items
          and staff in ("All", item["assigned_to"] or "Not assigned")]
 
 if not shown:
-    empty_state("No open flags match these filters." if items else "No open flags. Nobody is at risk right now.")
+    st.info("No open flags match these filters." if items else "No open flags. Nobody is at risk right now.")
     st.stop()
 
 
-# ---------- one row per member ----------
-
-def visits(item):
+def visit_change(item):
     before, now = item["baseline_visits_per_week"], item["recent_visits_per_week"]
     if before is None:
         return "-", "no visit history"
@@ -68,12 +64,6 @@ def last_visit(item):
     return day.strftime("%b %-d, %Y"), ("" if days is None else f"{days} day{'s' if days != 1 else ''} without a visit")
 
 
-def number(column, label, value, note=""):
-    """A small grey label, the number in bold, and an optional grey note under it."""
-    column.caption(label)
-    column.markdown(f"**{value}**" + (f"  \n:gray[{note}]" if note else ""))
-
-
 def member_row(item):
     with st.container(border=True):
         top, button = st.columns([5, 1], vertical_alignment="center")
@@ -81,12 +71,12 @@ def member_row(item):
         if button.button("Open", key=f"open_{item['flag_id']}", width="stretch"):
             open_member(item["member_id"])
 
-        a, b, c, d = st.columns(4)
-        number(a, "Visits", *visits(item))
-        number(b, "Last visit", *last_visit(item))
-        number(c, "Revenue at risk", "Unknown" if item["revenue_at_risk"] is None
-               else f"{money(item['revenue_at_risk'])}/yr")
-        number(d, "Assigned to", item["assigned_to"] or "Not assigned", item["status"])
+        revenue = "Unknown" if item["revenue_at_risk"] is None else f"{money(item['revenue_at_risk'])}/yr"
+        for column, label, (value, note) in zip(st.columns(4), ["Visits", "Last visit", "Revenue at risk", "Assigned to"],
+                                                [visit_change(item), last_visit(item), (revenue, ""),
+                                                 (item["assigned_to"] or "Not assigned", item["status"])]):
+            column.metric(label, value)
+            column.caption(note)
 
         ai = item["explanation_source"] == "ai" and item["explanation"]
         st.caption(item["explanation"] if ai else (item["reason"] or "No reason recorded."))

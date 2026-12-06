@@ -9,8 +9,6 @@ import pandas as pd
 from backend import queries
 from backend.database import execute, run_query
 
-# ---------- the kinds of data, and the column names understood for each ----------
-
 TYPE_LABELS = {
     "members": "Members",
     "checkins": "Check-ins",
@@ -68,32 +66,6 @@ ALIASES = {
     "payment_status": ["payment_status", "status"],
 }
 
-# Looser guesses, only used to pre-fill the column-matching form (never to import on their own)
-WEAK_ALIASES = {
-    "member_id": ["ref", "reference", "no", "number", "card", "card_no", "customer", "client", "account"],
-    "name": ["who", "person", "customer_name", "full_name"],
-    "plan": ["tier", "level", "type", "plan_level"],
-    "checkin_time": ["when", "time", "visited", "dt", "visit_dt", "datetime", "day"],
-}
-
-def format_help_table():
-    """The table in the "CSV format" box on the Upload page."""
-    rows = []
-    for record_type, label in TYPE_LABELS.items():
-        required = REQUIRED[record_type]
-        stand_ins = [other for field in required for other in ALTERNATIVES.get(field, [])]
-        rows.append({
-            "Data": label + (" (required)" if record_type == "checkins" else " (optional)"),
-            "Required columns": ", ".join(f"{f} (or {' + '.join(ALTERNATIVES[f])})" if f in ALTERNATIVES else f
-                                          for f in required),
-            "Optional columns": ", ".join(f for f in FIELDS[record_type] if f not in required + stand_ins) or "-",
-            "Other accepted names": "; ".join(f"{f}: {', '.join(a for a in ALIASES[f] if a != f)}"
-                                              for f in FIELDS[record_type] if ALIASES[f] != [f]),
-        })
-    return pd.DataFrame(rows)
-
-# ---------- reading a file ----------
-
 NOT_IN_FILE = "Not in this file"
 MAX_FILE_MB = 50
 MAX_ROWS = 250_000
@@ -103,7 +75,7 @@ SHARED_FIELDS = ["member_id", "barcode"]  # every kind of data can use these col
 
 
 def message(level, text, fix=""):
-    """One message for the Upload page. level is "error", "warning" or "info"."""
+    """level is "error", "warning" or "info"."""
     return {"level": level, "text": text, "fix": fix}
 
 
@@ -114,7 +86,7 @@ def normalize_header(header):
 
 
 def read_file(file):
-    """Read an uploaded CSV. Returns (DataFrame of text, or None, and a list of messages). Never raises."""
+    """Returns (a DataFrame of text or None, a list of messages)."""
     data = file.read()
     if isinstance(data, bytes):
         if len(data) > MAX_FILE_MB * 1024 * 1024:
@@ -123,10 +95,6 @@ def read_file(file):
         if data.startswith(b"PK\x03\x04"):
             return None, [message("error", "This is an Excel file (.xlsx) saved with a .csv name.",
                                   "Open it in Excel, choose File > Save As > CSV UTF-8, and upload the new file.")]
-        sample = data[:4096]
-        if b"\x00" in sample or sum(b < 9 or 13 < b < 32 for b in sample) > len(sample) * 0.05:
-            return None, [message("error", "This doesn't look like a CSV file (it contains binary data).",
-                                  "Upload a CSV report exported from your gym software.")]
         try:
             text, messages = data.decode("utf-8-sig"), []
         except UnicodeDecodeError:
@@ -153,7 +121,7 @@ def read_file(file):
     headers = []
     for number, header in enumerate(original, start=1):
         name = normalize_header(header) or f"column_{number}"
-        if name in headers:  # the same name twice: only the first one is used
+        if name in headers:
             messages.append(message("warning", f"This file has more than one column named '{header}'. "
                                                "Only the first one is used."))
             name = f"{name}_{number}"
@@ -169,18 +137,16 @@ def read_file(file):
     if len(df) > MAX_ROWS:
         return None, messages + [message("error", f"This file has {len(df):,} rows. The limit is {MAX_ROWS:,}.",
                                          "Export a shorter date range and upload it in parts.")]
-    df.attrs["original_headers"] = dict(zip(headers, original))  # for messages to the owner
+    df.attrs["original_headers"] = dict(zip(headers, original))
     return df, messages
 
-
-# ---------- working out what's in a file ----------
 
 def find_column(columns, field, taken=()):
     return next((alias for alias in ALIASES[field] if alias in columns and alias not in taken), None)
 
 
 def has_required(record_type, mapping):
-    """True if every required field has a column (or all the columns that can stand in for it)."""
+    """A required field can also be covered by all of its ALTERNATIVES."""
     for field in REQUIRED[record_type]:
         others = ALTERNATIVES.get(field, [])
         if not mapping.get(field) and not (others and all(mapping.get(o) for o in others)):
@@ -189,7 +155,7 @@ def has_required(record_type, mapping):
 
 
 def detect_types(columns):
-    """Every kind of data in a file, from its headers: {record_type: {field: column}}."""
+    """{record_type: {field: column}} from the headers."""
     found, taken = {}, set()
     for record_type in DETECT_ORDER:
         mapping = {}
@@ -210,38 +176,16 @@ def detect_types(columns):
     return {record_type: found[record_type] for record_type in TYPE_LABELS if record_type in found}
 
 
-def looks_like_dates(values):
-    """True if most of the first 20 filled-in values look like dates."""
-    sample = [value for value in values if value][:20]
-    dated = [value for value in sample if re.search(r"\d{1,4}[/\-.]\d{1,2}|[A-Za-z]{3}", value)]
-    parsed = pd.to_datetime(pd.Series(dated, dtype="object"), errors="coerce", format="mixed")
-    return bool(sample) and parsed.notna().sum() >= 0.8 * len(sample)
-
-
-def guess_record_type(df):
-    """For the column-matching form: a file with a date column is probably check-ins."""
-    return "checkins" if any(looks_like_dates(df[column].tolist()) for column in df.columns) else "members"
-
-
 def guess_mapping(record_type, df):
-    """Best guess for each field, to pre-fill the column-matching form."""
-    columns, guess = list(df.columns), {}
-    for field in FIELDS[record_type]:
-        column = find_column(columns, field) or next((c for c in WEAK_ALIASES.get(field, []) if c in columns), None)
-        if not column and field in ("checkin_time", "class_time", "purchase_date", "join_date"):
-            column = next((c for c in columns if c not in guess.values() and looks_like_dates(df[c].tolist())), None)
-        guess[field] = column
-    return guess
+    """Pre-fills the column-matching form."""
+    return {field: find_column(list(df.columns), field) for field in FIELDS[record_type]}
 
 
 def prepare_file(name, file):
-    """
-    Read one file and decide what's in it. Returns a dict with: name, df, signature,
-    types ({record_type: mapping}), how (a short status), error and messages.
-    """
+    """Returns {name, df, signature, types ({record_type: mapping}), how, error, messages}."""
     try:
         df, messages = read_file(file)
-    except Exception as error:  # anything unexpected becomes a message, never a crash
+    except Exception as error:
         df, messages = None, [message("error", f"Something unexpected went wrong ({error}).",
                                       "Check it's a CSV exported from your gym software and try again.")]
     item = {"name": name, "df": df, "signature": "", "types": {}, "how": "Could not read", "error": None,
@@ -251,7 +195,7 @@ def prepare_file(name, file):
         return item
 
     columns = list(df.columns)
-    item["signature"] = ",".join(sorted(columns))  # same headers in any order = same signature
+    item["signature"] = ",".join(sorted(columns))  # same headers in any order match
     saved = get_saved_mapping(item["signature"])
     if saved:
         item["types"], item["how"] = {saved[0]: saved[1]}, "Used saved mapping"
@@ -280,10 +224,8 @@ def prepare_file(name, file):
     return item
 
 
-# ---------- saved column mappings ----------
-
 def get_saved_mapping(signature):
-    """(record_type, mapping) saved for these headers, or None."""
+    """(record_type, mapping) or None."""
     rows = run_query("SELECT record_type, mapping_json FROM column_mappings WHERE header_signature = ? "
                      "ORDER BY id DESC LIMIT 1", (signature,))
     return None if rows.empty else (rows["record_type"][0], json.loads(rows["mapping_json"][0]))

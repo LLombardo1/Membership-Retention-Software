@@ -4,7 +4,7 @@ import streamlit as st
 
 from backend import auth, csv_reader, database, prices, queries
 from backend.csv_reader import TYPE_LABELS
-from page_helpers import empty_state, page_header, require_login, show_message
+from page_helpers import page_header, require_login, show_message
 
 require_login(owner_only=True)
 username = st.session_state["username"]
@@ -35,7 +35,7 @@ with plans_tab:
     with st.expander("Upload a plan price list instead"):
         price_file = st.file_uploader("CSV with Plan and Monthly Price columns", type=["csv"])
         if price_file and st.button("Import plan prices"):
-            result = prices.import_plan_price_file(io.BytesIO(price_file.getvalue()), username)
+            result = prices.save_price_table(io.BytesIO(price_file.getvalue()), username)
             st.write(f"Saved prices for {result['saved']} plan(s).")
             for problem in result["problems"]:
                 st.warning(problem)
@@ -74,7 +74,7 @@ with gym_tab:
 with mappings_tab:
     mappings = csv_reader.list_mappings()
     if mappings.empty:
-        empty_state("No saved mappings yet.")
+        st.info("No saved mappings yet.")
     else:
         mappings["record_type"] = mappings["record_type"].map(TYPE_LABELS)
         mappings.columns = ["ID", "Type", "File headers", "Saved by", "Saved at"]
@@ -87,7 +87,7 @@ with mappings_tab:
 with log_tab:
     log = queries.get_recent_activity(200)
     if log.empty:
-        empty_state("No activity yet.")
+        st.info("No activity yet.")
     else:
         log.columns = ["Date", "User", "Action", "Details"]
         st.dataframe(log, hide_index=True, width="stretch", height=400)

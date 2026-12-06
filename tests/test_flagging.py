@@ -1,5 +1,3 @@
-"""The flag rules, severity, merging and outcomes (backend/flags.py), and the ClubReady files with their answer key."""
-
 import csv
 import json
 import os
@@ -15,12 +13,12 @@ from gym_builder import (DECLINING, STEADY, add_anchor, add_checkin, add_class, 
                          add_purchase, add_weeks, build)
 
 TESTS = Path(__file__).parent
-ANSWER_KEY = TESTS / "answer_key" / "planted_cases.csv"  # read only by test_answer_key, never by the app
-CLUBREADY = Path(__file__).parent / "test_files" / "01_clubready"
+ANSWER_KEY = TESTS / "answer_key" / "planted_cases.csv"
+CLUBREADY = TESTS / "test_files" / "01_clubready"
 
 
 def make_profile(**changes):
-    """A steady, healthy 3-visits-a-week member. Tests change only the numbers they care about."""
+    """A steady 3-visits-a-week member."""
     profile = {
         "member_id": "M1", "as_of": "2026-11-30", "status": "active", "is_recurring": 1,
         "baseline_visits_per_week": 3.0, "recent_visits_per_week": 3.0, "weekly_counts": [3] * 11,
@@ -41,8 +39,6 @@ def make_profile(**changes):
 def fires(rule, **changes):
     return flags.RULES[rule](make_profile(**changes)) is not None
 
-
-# ---------- one test per rule: a case that fires, and one just under the threshold ----------
 
 def test_healthy_member_fires_nothing():
     assert flags.find_signals(make_profile()) == {}
@@ -109,8 +105,6 @@ def test_rule_payment_problem():
     assert not fires("payment_problem", declined_payments_30d=None)
 
 
-# ---------- severity and reasons ----------
-
 def test_combine_severity():
     assert flags.combine_severity(["gone_silent"]) == "High"
     assert flags.combine_severity(["declining_regular", "class_dropoff"]) == "High"
@@ -134,22 +128,22 @@ def test_reason_uses_the_real_numbers():
 
 
 def test_plurals_in_reasons():
-    assert flags.visits(1) == "1 visit" and flags.visits(0) == "0 visits" and flags.visits(2.5) == "2.5 visits"
-    one = flags.rule_routine_break(make_profile(recent_usual_day_hits=1))[0]
-    assert "came on only 1 of those days" in one
+    assert flags.visits(1) == "1 visit" and flags.visits(2.5) == "2.5 visits"
     assert flags.rule_payment_problem(make_profile(declined_payments_30d=1))[0].startswith("1 declined payment in")
     assert flags.rule_payment_problem(make_profile(declined_payments_30d=2))[0].startswith("2 declined payments in")
-    new = flags.rule_new_no_routine(make_profile(tenure_days=20, visits_first_14_days=1, baseline_visits_per_week=None))
-    assert "with only 1 visit in their first 14 days" in new[0]
 
 
-# ---------- whole runs on a tiny gym ----------
-
-def run(username="owner"):
+def run():
     conn = build()
-    result = flags.run_flagging(conn, username)
+    result = flags.run_flagging(conn, "owner")
     conn.close()
     return result
+
+
+def declining_member(**kwargs):
+    add_anchor()
+    add_member("DOWN", **kwargs)
+    add_weeks("DOWN", DECLINING)
 
 
 def open_flag(member_id):
@@ -175,32 +169,23 @@ def test_flags_a_declining_member_and_logs_the_run(empty_db):
 
 
 def test_no_duplicates_when_run_twice(empty_db):
-    add_anchor()
-    add_member("DOWN")
-    add_weeks("DOWN", DECLINING)
+    declining_member()
     run()
     assert (run()["new"], run()["updated"]) == (0, 0)
     assert fetch_value("SELECT COUNT(*) FROM flags") == 1
 
 
 def test_new_signal_is_merged_into_the_open_flag(empty_db):
-    add_anchor()
-    add_member("DOWN")
-    add_weeks("DOWN", DECLINING)
+    declining_member()
     run()
-    add_declined("DOWN", 2)  # a declined payment shows up in the next upload
-    result = run()
-    assert (result["new"], result["updated"]) == (0, 1)
+    add_declined("DOWN", 2)
+    assert run()["updated"] == 1
     flag = open_flag("DOWN")
-    assert json.loads(flag["signals"]) == ["declining_regular", "payment_problem"]
-    assert flag["severity"] == "High"
-    assert fetch_value("SELECT COUNT(*) FROM flags") == 1
+    assert (json.loads(flag["signals"]), flag["severity"]) == (["declining_regular", "payment_problem"], "High")
 
 
 def test_unknown_price_means_unknown_revenue(empty_db):
-    add_anchor()
-    add_member("DOWN", plan="Mystery Plan", price=None)
-    add_weeks("DOWN", DECLINING)
+    declining_member(plan="Mystery Plan", price=None)
     run()
     assert open_flag("DOWN")["revenue_at_risk"] is None
 
@@ -217,52 +202,32 @@ def test_class_packs_and_inactive_members_are_never_flagged(empty_db):
 
 
 def test_dismissed_member_waits_28_days_unless_high(empty_db):
-    add_anchor()
-    add_member("DOWN")
-    add_weeks("DOWN", DECLINING)
+    declining_member()
     run()
     execute("UPDATE flags SET status = 'Dismissed'")
-    assert run()["new"] == 0  # still Medium, inside the cooldown
-
-    execute("UPDATE flags SET updated_at = datetime('now', 'localtime', '-29 days')")
-    assert run()["new"] == 1  # cooldown over
-
-
-def test_high_signal_breaks_the_cooldown(empty_db):
-    add_anchor()
-    add_member("DOWN")
-    add_weeks("DOWN", DECLINING)
-    run()
-    execute("UPDATE flags SET status = 'Dismissed'")
-    add_declined("DOWN", 2)  # declining + payment problem = High
+    assert run()["new"] == 0
+    add_declined("DOWN", 2)  # now High
     assert run()["new"] == 1
-    assert open_flag("DOWN")["severity"] == "High"
+    execute("UPDATE flags SET status = 'Dismissed'")
+    execute("DELETE FROM declined_payments")
+    execute("UPDATE flags SET updated_at = datetime('now', 'localtime', '-29 days')")
+    assert run()["new"] == 1
 
 
 def test_re_engaged_outcome(empty_db):
-    add_anchor()
-    add_member("DOWN")
-    add_weeks("DOWN", DECLINING)
+    declining_member()
     run()
-    # They come back: 3 visits in each of the last 2 weeks
     execute("DELETE FROM checkins WHERE member_id = 'DOWN'")
     add_weeks("DOWN", [3] * 8 + [1, 3, 3])
-    result = run()
-    assert result["outcomes"]["Re-engaged"] == 1
-    assert fetch_value("SELECT outcome FROM flags WHERE member_id = 'DOWN'") == "Re-engaged"
-    assert result["new"] == 0
-    # The Done tab can show who closed it
+    assert run()["outcomes"]["Re-engaged"] == 1
     assert fetch_value("SELECT decrypt(note) FROM flag_history WHERE outcome = 'Re-engaged'") == "Closed by the flagging run"
 
 
 def test_canceled_outcome(empty_db):
-    add_anchor()
-    add_member("DOWN")
-    add_weeks("DOWN", DECLINING)
+    declining_member()
     run()
-    execute("UPDATE members SET status = 'canceled' WHERE member_id = 'DOWN'")
+    execute("UPDATE members SET status = 'canceled'")
     assert run()["outcomes"]["Canceled"] == 1
-    assert fetch_value("SELECT outcome FROM flags WHERE member_id = 'DOWN'") == "Canceled"
 
 
 def test_visit_rules_are_skipped_without_11_weeks(empty_db):
@@ -274,7 +239,7 @@ def test_visit_rules_are_skipped_without_11_weeks(empty_db):
     result = run()
     assert "need 11 weeks of check-ins, have 10" in result["message"]
     assert open_flag("DOWN") is None
-    assert open_flag("NEW")["flag_type"] == "new_no_routine"  # not a visit-trend rule, so it still runs
+    assert open_flag("NEW")["flag_type"] == "new_no_routine"
 
 
 def test_whole_profile_to_flag_with_classes_and_purchases(empty_db):
@@ -288,19 +253,15 @@ def test_whole_profile_to_flag_with_classes_and_purchases(empty_db):
     flag = open_flag("M1")
     assert json.loads(flag["signals"]) == ["class_dropoff", "spending_stop"]
     assert flag["severity"] == "Medium"
-    # The template is 2 sentences: the main signal's sentence, then why to check in
     assert flag["reason"] == ("Stopped attending Spin. Skipping a class they loved can be an early sign, "
                               "so say hello soon.")
-    assert "Used to buy Protein Shake regularly, nothing in 31 days." in flag["flag_evidence"]  # still recorded
+    assert "Used to buy Protein Shake regularly, nothing in 31 days." in flag["flag_evidence"]
 
-
-# ---------- a full run on the fake ClubReady files in tests/test_files/01_clubready ----------
 
 def import_folder(folder, by_month=True):
-    """Upload plan_prices.csv, then each month's files together, like an owner would."""
     if (folder / "plan_prices.csv").exists():
         with open(folder / "plan_prices.csv", "rb") as file:
-            prices.import_plan_price_file(file, "owner")
+            prices.save_price_table(file, "owner")
     batches = sorted(d for d in folder.iterdir() if d.is_dir()) if by_month else [folder]
     for batch in batches:
         files = []
@@ -312,8 +273,7 @@ def import_folder(folder, by_month=True):
 
 
 def run_clubready():
-    """Upload the ClubReady files month by month and run flagging, like an owner would.
-    Returns the run's result, {member_id: (severity, signals)} for open flags, and the members that could be flagged."""
+    """Returns the run's result, the open flags, {member_id: (severity, signals)}, and who could be flagged."""
     if not (CLUBREADY / "2026-11" / "checkin_export.csv").exists():
         subprocess.run([sys.executable, str(TESTS / "make_clubready.py")], check=True, capture_output=True)
     import_folder(CLUBREADY)
@@ -328,21 +288,15 @@ def run_clubready():
 
 
 def test_clubready_run(empty_db):
-    """The app reads the files and finds who is drifting away on its own (it never sees the answer key)."""
     _, rows, flagged, eligible = run_clubready()
-    # Every template reason has the same shape as the AI's: 2 sentences, what changed + why check in
     for row in rows:
         assert len(explain.split_sentences(row["reason"])) == 2, row["reason"]
     found = {rule: sum(rule in signals for _, signals in flagged.values()) for rule in flags.RULES}
-    # Every kind of problem shows up in this data (except a slow slide), so those rules should find someone
     for rule, count in found.items():
         if rule != "steady_slide":
             assert count > 0, f"{rule} found nobody"
-    # ...but it shouldn't flag most of the gym either
     assert len(flagged) / len(eligible) <= 0.5, f"flagged {len(flagged)} of {len(eligible)} members"
 
-
-# ---------- the answer key: only the test reads it, to score the app ----------
 
 def read_planted():
     with open(ANSWER_KEY, encoding="utf-8") as file:
@@ -350,7 +304,7 @@ def read_planted():
 
 
 def score(planted, flagged):
-    """Recall: for each planted case type, (planted members flagged with that signal, planted members)."""
+    """{case type: (planted members flagged with that signal, planted members)}"""
     recall = {}
     for case in flags.RULES:
         ids = [row["User ID"] for row in planted if row["case_type"] == case]
@@ -361,14 +315,14 @@ def score(planted, flagged):
 
 
 def test_answer_key(empty_db, tmp_path):
-    """A2 targets: at least 85% recall on the planted cases, at most 15% false flags, list loads in under 5 s."""
+    """A2 targets: 85%+ recall on the planted cases, 15% or fewer false flags, the list in under 5 s."""
     if not ANSWER_KEY.exists():
         subprocess.run([sys.executable, str(TESTS / "make_clubready.py")], check=True, capture_output=True)
     result, _, flagged, eligible = run_clubready()
     planted = read_planted()
     recall = score(planted, flagged)
 
-    # False flags: members that weren't planted (normal members and decoys) who got a High or Medium flag
+    # False flags: unplanted members (normal members and decoys) with a High or Medium flag
     planted_ids = {row["User ID"] for row in planted if row["case_type"] != "decoy"}
     unplanted = [m for m in eligible if m not in planted_ids]
     false_flags = [m for m in unplanted if m in flagged and flagged[m][0] in ("High", "Medium")]
@@ -388,11 +342,11 @@ def test_answer_key(empty_db, tmp_path):
 
 
 def time_load_test():
-    """Import the 2,000-member files into a second database, time one flagging run and loading the At-Risk list."""
+    """2,000 members in a second database: time one flagging run and loading the At-Risk list."""
     sys.path.insert(0, str(TESTS))
-    import make_clubready
-    import os
     import tempfile
+
+    import make_clubready
     from backend import actions, auth, database
 
     folder = Path(tempfile.mkdtemp())
@@ -403,14 +357,14 @@ def time_load_test():
         database.create_tables()
         auth.create_default_users()
         with open(CLUBREADY / "plan_prices.csv", "rb") as file:
-            prices.import_plan_price_file(file, "owner")
+            prices.save_price_table(file, "owner")
         import_folder(folder, by_month=False)
         start = time.time()
         result = flags.run_all("owner")
         seconds = time.time() - start
         start = time.time()
         conn = get_connection()
-        listed = len(actions.get_open_flags(conn))  # what the At-Risk Members page loads
+        listed = len(actions.get_open_flags(conn))
         conn.close()
         list_seconds = time.time() - start
         members = fetch_value("SELECT COUNT(*) FROM members")

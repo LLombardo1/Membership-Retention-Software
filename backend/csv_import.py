@@ -1,14 +1,18 @@
-"""Checking the rows of uploaded files and saving the good ones. Members are always saved first."""
+"""Checking the rows of uploaded files and saving the good ones, the data coverage report, and the sample gyms.
+Members are always saved first."""
 
+import os
 import re
 from contextlib import closing
 from datetime import datetime
 
 import pandas as pd
 
-from backend import auth, queries
-from backend.csv_reader import TYPE_LABELS, find_column
-from backend.database import get_connection
+from backend import auth, patterns, prices, queries
+from backend.csv_reader import TYPE_LABELS, find_column, prepare_file
+from backend.database import PROJECT_DIR, delete_all_data, fetch_one, fetch_value, get_connection
+
+SAMPLE_DIR = os.path.join(PROJECT_DIR, "tests", "test_files")
 
 MAX_CELL_LENGTH = 1000
 NUMERIC_DATE = re.compile(r"^(\d{1,2})[/.\-](\d{1,2})[/.\-]\d{2,4}")
@@ -24,9 +28,7 @@ HOW_TO_FIX = {
     "Member ID not found in members": "Upload an up-to-date member list first, then upload this file again. "
                                       "If Excel dropped the leading zeros (004512 became 4512), export the "
                                       "file straight from your gym software instead.",
-    "Missing or unreadable check-in date": "Give these rows a real date (like 11/30/2026), then upload again.",
-    "Missing or unreadable class date": "Give these rows a real date (like 11/30/2026), then upload again.",
-    "Missing or unreadable purchase date": "Give these rows a real date (like 11/30/2026), then upload again.",
+    "Missing or unreadable date": "Give these rows a real date (like 11/30/2026), then upload again.",
     "Missing class name": "Fill in which class these rows were for, then upload again.",
     "Date is in the future": "Visits can't happen in the future. Check the dates in your gym software.",
     "Date is before 2000": "This is usually a placeholder date. Fix these rows in your gym software.",
@@ -47,11 +49,9 @@ HOW_TO_FIX = {
 DATE_FIELDS = {"members": ("join_date", None), "checkins": ("checkin_date", "checkin_time"),
                "class_bookings": ("class_date", "class_time"), "purchases": ("purchase_date", None)}
 KEPT = "(member kept, plan price used)"  # a note about a row that was still imported
-DATE_LABELS = {"checkins": "check-in", "class_bookings": "class", "purchases": "purchase"}
 
 SAVE_SQL = {
     # Later uploads fill in member details, but never wipe out ones we already have
-    # Names and barcodes are encrypted (encrypt/hash_id come from backend/auth.py, see database.get_connection)
     "members": """INSERT INTO members (member_id, barcode, barcode_hash, name, join_date, plan, monthly_price, status)
                   VALUES (:member_id, encrypt(:barcode), hash_id(:barcode), encrypt(COALESCE(:name, :member_id)),
                           :join_date, :plan, :monthly_price, :status)
@@ -72,8 +72,6 @@ SAVE_SQL = {
 }
 
 
-# ---------- reading single values ----------
-
 def clean(value):
     """Trimmed text, or None if it's empty."""
     value = str(value).strip() if value is not None else ""
@@ -87,7 +85,7 @@ def is_day_first(values):
 
 
 def parse_dates(values, with_time=True):
-    """Dates in any common format -> 'YYYY-MM-DD HH:MM:SS' (or 'YYYY-MM-DD'). Bad dates become None."""
+    """Any common format -> 'YYYY-MM-DD HH:MM:SS'. Bad dates become None."""
     dates = pd.to_datetime(pd.Series(values, dtype="object"), errors="coerce", format="mixed",
                            dayfirst=is_day_first(values), utc=True).dt.tz_localize(None)
     date_format = "%Y-%m-%d %H:%M:%S" if with_time else "%Y-%m-%d"
@@ -151,8 +149,6 @@ def full_name(name, first_name=None, last_name=None):
     return name or " ".join(p for p in [clean(first_name), clean(last_name)] if p) or None
 
 
-# ---------- reading the rows of one file ----------
-
 def read_rows(record_type, df, mapping):
     """Returns (good rows, problems). Each problem is (row index, reason, the field it's about)."""
     def column(field):
@@ -190,8 +186,7 @@ def read_rows(record_type, df, mapping):
         elif record_type == "class_bookings" and not clean(value.get("class_name")):
             problem = ("Missing class name", "class_name")
         elif not dates[i]:
-            problem = (f"Missing or unreadable {DATE_LABELS[record_type]} date",
-                       date_field if mapping.get(date_field) else time_field)
+            problem = ("Missing or unreadable date", date_field if mapping.get(date_field) else time_field)
         elif date_problem(dates[i]):
             problem = (date_problem(dates[i]), date_field if mapping.get(date_field) else time_field)
         elif record_type == "checkins":
@@ -219,8 +214,6 @@ def read_rows(record_type, df, mapping):
                 problems.append((i, *note))
     return good, problems
 
-
-# ---------- skipped rows and messages ----------
 
 def spreadsheet_safe(df):
     """A copy for downloading where cells that start like a formula get a ' in front (Excel shows them as text)."""
@@ -263,8 +256,6 @@ def make_messages(jobs, skipped):
     return messages
 
 
-# ---------- the import ----------
-
 def remove_duplicates(jobs, skipped):
     """Keep the first copy of a row seen in any file. Members are then merged into one row per ID."""
     for record_type in TYPE_LABELS:
@@ -291,18 +282,60 @@ def remove_duplicates(jobs, skipped):
             job["rows"][record_type] = unique
 
 
+def save_members(conn, jobs):
+    # Members are only created from check-ins until a member list has been uploaded
+    has_member_list = (any(job["rows"].get("members") for job in jobs) or
+                       conn.execute("SELECT 1 FROM imports WHERE record_type LIKE '%members%'").fetchone())
+    for job in jobs:
+        for row in job["rows"].get("members", []):
+            exists = conn.execute("SELECT 1 FROM members WHERE member_id = ?", (row["member_id"],)).fetchone()
+            conn.execute(SAVE_SQL["members"], row)
+            job["already" if exists else "added"] += 1
+            job["members"] += 0 if exists else 1
+        if not has_member_list and job["rows"].get("checkins"):
+            names = names_in_file(job["item"])
+            created = 0
+            for member_id in sorted({r["member_id"] for r in job["rows"]["checkins"] if r["member_id"]}):
+                created += conn.execute("INSERT OR IGNORE INTO members (member_id, name) VALUES (?, encrypt(?))",
+                                        (member_id, names.get(member_id, member_id))).rowcount
+            job["added"] += created
+            job["members"] += created
+            job["note"] = f"{created} member(s) created from check-ins (price unknown)" if created else ""
+
+
+def save_activity(conn, jobs, skipped):
+    known = {row[0] for row in conn.execute("SELECT member_id FROM members")}
+    by_barcode = dict(conn.execute("SELECT barcode_hash, member_id FROM members WHERE barcode_hash IS NOT NULL"))
+    for job in jobs:
+        for record_type in ["checkins", "class_bookings", "purchases"]:
+            for row in job["rows"].get(record_type, []):
+                row["member_id"] = row["member_id"] or by_barcode.get(auth.hash_id(row["barcode"]))
+                reason = None
+                if row["member_id"] not in known:
+                    reason = "Member ID not found in members"
+                elif row.get("declined"):
+                    conn.execute(SAVE_SQL["declined"], row)
+                    reason = "Declined payment"
+                elif conn.execute(SAVE_SQL[record_type], row).rowcount == 1:
+                    job["added"] += 1
+                    job[record_type] += 1
+                else:
+                    job["already"] += 1
+                if reason:
+                    field = "member_id" if reason.startswith("Member") else "payment_status"
+                    skipped.append(skipped_row(job["item"], record_type, row["row"], reason, field))
+        job["skipped"] = len({e["Row"] for e in skipped if e["File"] == job["item"]["name"] and KEPT not in e["Reason"]})
+
+
 def import_files(prepared_files, username, progress=None):
-    """
-    Import files from csv_reader.prepare_file(). Returns {"summary": DataFrame (one row per file),
-    "skipped": DataFrame (one row per skipped row), "messages": [...], "added": {record type: rows added}}.
-    progress(step, text) is called for steps 1-2 of the Upload page's progress screen, if given.
-    """
+    """Files from csv_reader.prepare_file(). Returns {"summary", "skipped", "messages", "added"}.
+    progress(step, text) is called for steps 1-2 of the Upload page's progress box."""
     skipped, jobs = [], []
-    added = {"members": 0, "checkins": 0, "class_bookings": 0, "purchases": 0}
     for number, item in enumerate(prepared_files, start=1):
         if progress:
             progress(1, f"Reading files (file {number} of {len(prepared_files)})")
-        job = {"item": item, "rows": {}, "added": 0, "already": 0, "note": ""}
+        job = {"item": item, "rows": {}, "added": 0, "already": 0, "note": "",
+               "members": 0, "checkins": 0, "class_bookings": 0, "purchases": 0}
         for record_type, mapping in item["types"].items():
             job["rows"][record_type], problems = read_rows(record_type, item["df"], mapping)
             skipped += [skipped_row(item, record_type, *problem) for problem in problems]
@@ -311,53 +344,15 @@ def import_files(prepared_files, username, progress=None):
     if progress:
         progress(2, "Importing rows")
 
-    # One transaction: if anything goes wrong nothing from these files is saved, and the connection is closed
+    # One transaction: if anything goes wrong nothing from these files is saved
     with closing(get_connection()) as conn, conn:
-        # Members are only created from check-ins until a member list has been uploaded
-        has_member_list = (any(job["rows"].get("members") for job in jobs) or
-                           conn.execute("SELECT 1 FROM imports WHERE record_type LIKE '%members%'").fetchone())
-        for job in jobs:
-            for row in job["rows"].get("members", []):
-                exists = conn.execute("SELECT 1 FROM members WHERE member_id = ?", (row["member_id"],)).fetchone()
-                conn.execute(SAVE_SQL["members"], row)
-                job["already" if exists else "added"] += 1
-                added["members"] += 0 if exists else 1
-            if not has_member_list and job["rows"].get("checkins"):
-                names = names_in_file(job["item"])
-                created = 0
-                for member_id in sorted({r["member_id"] for r in job["rows"]["checkins"] if r["member_id"]}):
-                    created += conn.execute("INSERT OR IGNORE INTO members (member_id, name) VALUES (?, encrypt(?))",
-                                            (member_id, names.get(member_id, member_id))).rowcount
-                job["added"] += created
-                added["members"] += created
-                job["note"] = f"{created} member(s) created from check-ins (price unknown)" if created else ""
-
-        known = {row[0] for row in conn.execute("SELECT member_id FROM members")}
-        by_barcode = dict(conn.execute("SELECT barcode_hash, member_id FROM members WHERE barcode_hash IS NOT NULL"))
-        for job in jobs:
-            for record_type in ["checkins", "class_bookings", "purchases"]:
-                for row in job["rows"].get(record_type, []):
-                    row["member_id"] = row["member_id"] or by_barcode.get(auth.hash_id(row["barcode"]))
-                    reason = None
-                    if row["member_id"] not in known:
-                        reason = "Member ID not found in members"
-                    elif row.get("declined"):
-                        conn.execute(SAVE_SQL["declined"], row)
-                        reason = "Declined payment"
-                    elif conn.execute(SAVE_SQL[record_type], row).rowcount == 1:
-                        job["added"] += 1
-                        added[record_type] += 1
-                    else:
-                        job["already"] += 1
-                    if reason:
-                        field = "member_id" if reason.startswith("Member") else "payment_status"
-                        skipped.append(skipped_row(job["item"], record_type, row["row"], reason, field))
-            job["skipped"] = len({e["Row"] for e in skipped if e["File"] == job["item"]["name"]
-                                  and KEPT not in e["Reason"]})
-            if job["item"]["types"]:
-                conn.execute("INSERT INTO imports (filename, record_type, rows_loaded, rows_rejected, imported_by) "
-                             "VALUES (?, ?, ?, ?, ?)", (job["item"]["name"], ", ".join(job["item"]["types"]),
-                                                        job["added"], job["skipped"], username))
+        save_members(conn, jobs)
+        save_activity(conn, jobs, skipped)
+        for job in [j for j in jobs if j["item"]["types"]]:
+            conn.execute("INSERT INTO imports (filename, record_type, rows_loaded, rows_rejected, imported_by) "
+                         "VALUES (?, ?, ?, ?, ?)", (job["item"]["name"], ", ".join(job["item"]["types"]),
+                                                    job["added"], job["skipped"], username))
+    added = {kind: sum(job[kind] for job in jobs) for kind in ["members", "checkins", "class_bookings", "purchases"]}
     if progress:
         progress(2, f"Importing rows ({added['members']:,} members / {added['checkins']:,} check-ins / "
                     f"{added['class_bookings']:,} classes / {added['purchases']:,} purchases)")
@@ -368,8 +363,7 @@ def import_files(prepared_files, username, progress=None):
         if item["types"]:
             queries.log_action(username, "imported CSV", f"{item['name']}: {job['added']} added, "
                                f"{job['already']} already imported, {job['skipped']} rows skipped")
-        summary.append({"File": item["name"],
-                        "Types detected": ", ".join(TYPE_LABELS[t] for t in item["types"]) or "-",
+        summary.append({"File": item["name"], "Types detected": ", ".join(TYPE_LABELS[t] for t in item["types"]) or "-",
                         "How": item["how"] + (f" - {job['note']}" if job["note"] else ""),
                         "Records added": job["added"], "Already imported": job["already"],
                         "Rows skipped": job["skipped"]})
@@ -389,3 +383,79 @@ def names_in_file(item):
     if not id_column or not name_column:
         return {}
     return {clean(i): full_name(n) for i, n in zip(df[id_column], df[name_column]) if clean(i)}
+
+
+# (label, table, date column, what it enables)
+DATA_TYPES = [
+    ("Members", "members", "join_date", "Member names, plans and revenue at risk"),
+    ("Check-ins", "checkins", "checkin_time", "Visit drop-off checks (required)"),
+    ("Class bookings", "class_bookings", "class_time", "Class drop-off checks"),
+    ("Purchases", "purchases", "purchase_date", "Purchase-pattern checks"),
+]
+
+
+def get_coverage():
+    """(a table with one row per kind of data, a list of warnings)"""
+    table, stats = [], {}
+    for label, table_name, date_column, enables in DATA_TYPES:
+        row = fetch_one(f"SELECT COUNT(*) AS total, MIN({date_column}) AS first, MAX({date_column}) AS last "
+                        f"FROM {table_name}")
+        stats[label] = row
+        table.append({"Data": label, "Found": "Yes" if row["total"] else "No", "Rows": row["total"],
+                      "Date range": f"{row['first'][:10]} to {row['last'][:10]}" if row["first"] else "-",
+                      "Enables": enables})
+    return pd.DataFrame(table), get_warnings(stats)
+
+
+def get_warnings(stats):
+    warnings = []
+    if stats["Members"]["total"] == 0:
+        warnings.append("No members found. How to fix: upload a member list or check-ins.")
+    else:
+        plans = prices.unpriced_plans()
+        if plans:
+            warnings.append(f"Plans with no price: {', '.join(plans)}. How to fix: add prices under Gym Setup > "
+                            "Plan prices.")
+        no_plan = fetch_value("SELECT COUNT(*) FROM members WHERE monthly_price IS NULL AND plan IS NULL")
+        if no_plan:
+            warnings.append(f"Revenue at risk can't be calculated for {no_plan} members with no price or plan. "
+                            "How to fix: upload a member list with a plan or price column.")
+    checkins = stats["Check-ins"]
+    if checkins["total"] == 0:
+        warnings.append("No check-ins found, so visit checks can't run. How to fix: upload a check-in export.")
+    else:
+        weeks = ((pd.Timestamp(checkins["last"]) - pd.Timestamp(checkins["first"])).days + 1) // 7
+        if weeks < patterns.WEEKS_NEEDED:
+            warnings.append(f"Check-ins cover only {weeks} weeks of the {patterns.WEEKS_NEEDED} needed. "
+                            f"How to fix: upload {patterns.WEEKS_NEEDED - weeks} more weeks of check-ins.")
+    if stats["Class bookings"]["total"] == 0:
+        warnings.append("No class bookings found, so class checks are off. How to fix: upload a class "
+                        "attendance report.")
+    if stats["Purchases"]["total"] == 0:
+        warnings.append("No purchases found, so purchase checks are off. How to fix: upload a sales report.")
+    return warnings
+
+
+def load_sample_gym(folder, username, progress=None):
+    """Clear the member data, then import plan prices and one month at a time, like an owner would."""
+    gym = os.path.join(SAMPLE_DIR, folder)
+    months = sorted(name for name in os.listdir(gym) if os.path.isdir(os.path.join(gym, name)))
+    delete_all_data()
+    with open(os.path.join(gym, "plan_prices.csv"), "rb") as file:
+        price_result = prices.save_price_table(file, username)
+    results, needs_matching = [], []
+    for number, month in enumerate(months, start=1):
+        if progress:
+            progress(number, f"Importing {month}")
+        files = []
+        for name in sorted(os.listdir(os.path.join(gym, month))):
+            if name.endswith(".csv"):
+                with open(os.path.join(gym, month, name), "rb") as file:
+                    files.append(prepare_file(f"{month}/{name}", file))
+        needs_matching += [file["name"] for file in files if not file["types"] and not file["error"]]
+        results.append(import_files(files, username))
+    queries.log_action(username, "loaded sample gym", folder)
+    return {"summary": pd.concat([r["summary"] for r in results], ignore_index=True),
+            "skipped": pd.concat([r["skipped"] for r in results], ignore_index=True),
+            "messages": [m for r in results for m in r["messages"]],
+            "prices": price_result, "needs_matching": needs_matching}

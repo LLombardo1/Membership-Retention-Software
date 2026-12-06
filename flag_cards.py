@@ -10,8 +10,7 @@ from page_helpers import money, open_member
 
 
 def show_card(item, key="", compact=False, open_button=True):
-    """Name and severity, why they were flagged, then the follow-up form.
-    compact: just the name line and an Open button (for the Dashboard)."""
+    """compact: just the name line and an Open button (for the Dashboard)."""
     role = st.session_state["role"]
     k = f"{key}{item['flag_id']}"
     with st.container(border=True):
@@ -43,7 +42,6 @@ def show_card(item, key="", compact=False, open_button=True):
 
 
 def show_reason(item):
-    """The 2 sentences (AI or template) and the suggested next step."""
     ai = item["explanation_source"] == "ai" and item["explanation"]
     st.write(item["explanation"] if ai else (item["reason"] or "No reason recorded."))
     step = (item["suggested_step"] if ai else None) or flags.template_step(item["flag_type"])
@@ -53,7 +51,6 @@ def show_reason(item):
 
 
 def follow_up_form(item, k):
-    """Pick what happened, write a note, Save."""
     steps = actions.steps_for(item["status"], item["outcome"], st.session_state["role"])
     if not steps:
         return
@@ -73,7 +70,6 @@ def follow_up_form(item, k):
 
 
 def save_assignment(flag_id, k):
-    """Runs when the owner picks someone in a card's Assigned to box."""
     with closing(get_connection()) as conn:
         message = actions.assign(conn, flag_id, st.session_state["username"], st.session_state[f"assign_{k}"])
     st.session_state["action_message"] = message or "Nothing changed"

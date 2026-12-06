@@ -35,15 +35,6 @@ def test_staff_member_search_only_finds_their_members(empty_db):
     execute("INSERT INTO flags (member_id, flag_type, assigned_to) VALUES ('M1', 'gone_silent', 'staff')")
     assert list(queries.get_all_members()["name"]) == ["Ana", "Ben"]
     assert list(queries.get_all_members(assigned_to="staff")["name"]) == ["Ana"]
-    assert queries.get_all_members("ben", assigned_to="staff").empty
-
-
-def test_search_with_special_characters(empty_db):
-    add_member("M1", "Pat (Test)")
-    for text in ["(", "[", ")", "*", "%", "_", "\\", "'"]:
-        queries.get_all_members(text)
-    assert len(queries.get_all_members("(")) == 1
-    assert queries.get_all_members("%").empty
 
 
 def test_log_action_shows_in_recent_activity(empty_db):

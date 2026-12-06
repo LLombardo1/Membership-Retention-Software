@@ -6,7 +6,7 @@ import streamlit as st
 from backend import actions, flags, patterns, queries
 from backend.database import get_connection
 from flag_cards import show_card
-from page_helpers import empty_state, money, open_member, page_header, require_login, show_message, stat_row
+from page_helpers import money, open_member, page_header, require_login, show_message, stat_row
 
 require_login()
 username, role = st.session_state["username"], st.session_state["role"]
@@ -17,8 +17,6 @@ def show(value, suffix="", empty="-"):
     return empty if value is None else f"{value}{suffix}"
 
 
-# ---------- no member picked yet: a search box ----------
-
 def member_search():
     page_header("Members")
     members = queries.get_all_members(assigned_to=None if role == "Owner" else username)
@@ -27,7 +25,7 @@ def member_search():
         members = members[members["name"].str.contains(search.strip(), case=False, regex=False)]
     members = members.reset_index(drop=True)
     if members.empty:
-        empty_state("No members match." if search else
+        st.info("No members match." if search else
                     "No members yet." if role == "Owner" else "No members are assigned to you yet.")
         return
     table = members.assign(last_visit=members["last_visit"].str[:10]).rename(columns={
@@ -59,8 +57,6 @@ with closing(get_connection()) as conn:
     history = actions.get_member_history(conn, member_id)
     notes = actions.get_notes(conn, member_id)
 
-# ---------- header ----------
-
 middle, right = page_header(member["name"])
 back_page, back_title = st.session_state.get("back_to", ("pages/dashboard.py", "Dashboard"))
 if middle.button(f"Back to {back_title}", width="stretch"):
@@ -91,8 +87,6 @@ if role == "Owner":
     cards.append(("Revenue at Risk", "-" if revenue is None else money(revenue)))
 stat_row(cards)
 
-# ---------- tabs on the left, notes on the right ----------
-
 left, side = st.columns([3, 1], gap="large")
 with left:
     overview, visits_tab, classes_tab, purchases_tab, history_tab = st.tabs(
@@ -100,7 +94,7 @@ with left:
 
 with overview:
     if item:
-        show_card(item, key="detail_", open_button=False)  # the same card and follow-up form as Follow-ups
+        show_card(item, key="detail_", open_button=False)
     else:
         st.write("Not flagged.")
 
@@ -111,14 +105,14 @@ with visits_tab:
         chart = pd.DataFrame({"Weeks ago": [i - len(counts) + 1 for i in range(len(counts))], "Visits": counts})
         st.line_chart(chart.set_index("Weeks ago"), y_label="Visits per week", height=250)
     if visits.empty:
-        empty_state("No visits yet.")
+        st.info("No visits yet.")
     else:
         st.dataframe(visits, hide_index=True, height=min(400, 38 + 35 * len(visits)))
 
 with classes_tab:
     classes = queries.get_classes(member_id)
     if classes.empty:
-        empty_state("No class bookings.")
+        st.info("No class bookings.")
     else:
         st.dataframe(classes, hide_index=True)
 
@@ -127,13 +121,13 @@ with purchases_tab:
     if role != "Owner":
         st.write("Only the owner can see purchases.")
     elif purchases.empty:
-        empty_state("No purchases.")
+        st.info("No purchases.")
     else:
         st.dataframe(purchases, hide_index=True, column_config={"Amount": st.column_config.NumberColumn(format="$%.2f")})
 
 with history_tab:
     if history.empty:
-        empty_state("Nothing recorded yet.")
+        st.info("Nothing recorded yet.")
     else:
         st.dataframe(history, hide_index=True, width="stretch")
 

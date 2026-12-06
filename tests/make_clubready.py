@@ -61,8 +61,6 @@ PLANTED = {"declining_regular": 45, "new_no_routine": 20, "gone_silent": 4, "rou
            "decoy_dip": 7, "decoy_low": 7, "decoy_new": 6}
 
 
-# ---------- formatting helpers ----------
-
 def us_date(day):
     return f"{day.month}/{day.day}/{day.year}"
 
@@ -88,8 +86,6 @@ def write_csv(path, columns, rows):
         writer.writerows(rows)
     return len(rows)
 
-
-# ---------- members and their routines ----------
 
 def make_members(count, planted):
     ids = random.sample(range(100_000, 10_000_000), count)
@@ -264,8 +260,6 @@ def visit_days(member):
 DAY_NAMES = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
 RECENT_START = START + timedelta(days=7 * BASELINE_WEEKS)
 
-
-# ---------- building each file ----------
 
 def member_row(member):
     first, last = member["first"], member["last"]
