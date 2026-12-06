@@ -145,3 +145,24 @@ def test_imports_and_audit_log_get_rows(empty_db):
     assert imports["rows_loaded"][1] == 3
     assert (imports["imported_by"] == "owner").all()
     assert fetch_value("SELECT COUNT(*) FROM audit_log WHERE action = 'imported CSV'") == 2
+
+
+def test_unknown_ids_rejected_once_a_member_list_exists(empty_db):
+    upload(("m.csv", MEMBERS))
+    result = upload(("c.csv", "member_id,checkin_time\nM1,2026-11-01 08:00\nM9,2026-11-01 08:00\n"))
+    assert count("members") == 2
+    assert reasons(result) == ["Member ID not found in members"]
+
+
+def test_clubready_style_names_and_dates(empty_db):
+    members = 'User ID,Name,Barcode,Active?,Package\n101,"Peña, José",0004821937,Yes,Basic Monthly\n'
+    checkins = ("Checkin Date,Checkin Time,ClubReady Member ID,Denied Checkin,Member Name,Barcode\n"
+                '11/30/2026,6:30 PM,101,No,"Peña, José",0004821937\n'
+                '11/29/2026,7:15 AM,,No,"Peña, José",0004821937\n'
+                '11/28/2026,7:15 AM,101,Yes,"Peña, José",0004821937\n')
+    result = upload(("m.csv", members), ("c.csv", checkins))
+    member = fetch_one("SELECT * FROM members")
+    assert (member["name"], member["barcode"], member["status"]) == ("José Peña", "0004821937", "active")
+    times = run_query("SELECT checkin_time FROM checkins ORDER BY checkin_time")["checkin_time"].tolist()
+    assert times == ["2026-11-29 07:15:00", "2026-11-30 18:30:00"]  # 2nd row found by barcode
+    assert reasons(result) == ["Denied check-in (not a visit)"]

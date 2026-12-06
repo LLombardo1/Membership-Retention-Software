@@ -27,11 +27,34 @@ def get_connection():
 
 
 def create_tables():
+    """Create missing tables, and add columns that an older retention.db doesn't have yet."""
     with open(SCHEMA_FILE) as file:
         schema = file.read()
     conn = get_connection()
+    add_missing_columns(conn, schema)
     conn.executescript(schema)
     conn.close()
+
+
+def table_columns(conn, table):
+    """{column name: column type} for one table."""
+    return {row[1]: row[2] for row in conn.execute(f"PRAGMA table_info({table})")}
+
+
+def add_missing_columns(conn, schema):
+    """Compare each existing table with schema.sql and ALTER TABLE ADD COLUMN for anything missing."""
+    expected = sqlite3.connect(":memory:")
+    expected.executescript(schema)
+    tables = [row[0] for row in expected.execute("SELECT name FROM sqlite_master WHERE type = 'table'")]
+    for table in tables:
+        existing = table_columns(conn, table)
+        if not existing:
+            continue  # brand-new table: the schema creates it
+        for column, column_type in table_columns(expected, table).items():
+            if column not in existing:
+                conn.execute(f"ALTER TABLE {table} ADD COLUMN {column} {column_type}")
+    conn.commit()
+    expected.close()
 
 
 def delete_all_data():

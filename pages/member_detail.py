@@ -19,7 +19,13 @@ flag = member["flag"]
 st.header(member["name"])
 col1, col2 = st.columns(2)
 col1.write(f"**Status:** {flag['status'] if flag else 'Not flagged'}")
-col1.write(f"**Plan:** {member['plan'] or '-'} ({money(member['monthly_price'])}/month)")
+if member["monthly_price"] is not None:
+    price = f"{money(member['monthly_price'])}/month"
+elif member["plan_price"] is not None:
+    price = f"{money(member['plan_price'])}/month, from plan prices"
+else:
+    price = "price unknown"
+col1.write(f"**Plan:** {member['plan'] or '-'} ({price})")
 col2.write(f"**Joined:** {member['join_date'] or '-'}")
 col2.write(f"**Last visit:** {member['last_visit'] or 'No visits yet'}")
 col2.metric("Revenue at risk", money(flag["revenue_at_risk"] if flag else 0))

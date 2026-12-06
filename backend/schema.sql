@@ -10,6 +10,7 @@ CREATE TABLE IF NOT EXISTS users (
 
 CREATE TABLE IF NOT EXISTS members (
     member_id TEXT PRIMARY KEY,
+    barcode TEXT,
     name TEXT NOT NULL,
     join_date TEXT,
     plan TEXT,
@@ -92,6 +93,15 @@ CREATE TABLE IF NOT EXISTS imports (
     rows_rejected INTEGER,
     imported_by TEXT,
     imported_at TEXT DEFAULT (datetime('now', 'localtime'))
+);
+
+-- Monthly price per plan, entered by the owner under Settings > Plan Prices.
+-- Members without their own price use their plan's price.
+CREATE TABLE IF NOT EXISTS plan_prices (
+    plan TEXT PRIMARY KEY COLLATE NOCASE,
+    monthly_price REAL NOT NULL CHECK (monthly_price >= 0),
+    updated_by TEXT,
+    updated_at TEXT DEFAULT (datetime('now', 'localtime'))
 );
 
 -- Column choices saved from the Upload page, reused for files with the same headers

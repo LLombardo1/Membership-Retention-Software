@@ -1,8 +1,10 @@
+import sqlite3
+
 from backend import auth, database
 from backend.database import execute, fetch_value
 
 ALL_TABLES = ["users", "members", "checkins", "class_bookings", "purchases", "member_profiles",
-              "profile_history", "flags", "flag_history", "imports", "column_mappings", "audit_log"]
+              "profile_history", "flags", "flag_history", "imports", "plan_prices", "column_mappings", "audit_log"]
 
 
 def count(table):
@@ -40,3 +42,22 @@ def test_delete_all_data_keeps_users(empty_db):
     assert count("members") == 0
     assert count("flags") == 0
     assert count("users") == 2
+
+
+def test_old_database_gets_new_columns_and_tables(tmp_path, monkeypatch):
+    path = tmp_path / "old.db"
+    old = sqlite3.connect(path)
+    old.execute("CREATE TABLE members (member_id TEXT PRIMARY KEY, name TEXT NOT NULL, plan TEXT)")
+    old.execute("INSERT INTO members VALUES ('M1', 'Old Member', 'Basic Monthly')")
+    old.commit()
+    old.close()
+
+    monkeypatch.setenv("RETENTION_DB", str(path))
+    database.create_tables()
+
+    conn = database.get_connection()
+    columns = database.table_columns(conn, "members")
+    conn.close()
+    assert "barcode" in columns and "monthly_price" in columns
+    assert fetch_value("SELECT name FROM members WHERE member_id = 'M1'") == "Old Member"
+    assert fetch_value("SELECT COUNT(*) FROM plan_prices") == 0

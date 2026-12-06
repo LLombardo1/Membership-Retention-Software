@@ -32,8 +32,10 @@ backend/            All the logic (no Streamlit code)
     csv_reader.py   Reading a CSV and detecting what's in it, saved column mappings
     csv_import.py   Checking rows and saving them
     coverage.py     The data coverage report shown after an import
+    prices.py       Plan prices (Settings > Plan Prices) and revenue at risk
 
-tests/              One test file per backend file, plus test_pages.py
+tests/              One test file per backend file, plus test_pages.py and test_folders.py
+    test_files/     5 folders of fake exports for testing (see its README)
 ```
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) for how to work on the code.
@@ -68,6 +70,13 @@ python -m pytest
 ```
 The tests use their own temporary database, so they never touch `retention.db`.
 
+## Testing with sample exports
+[tests/test_files/](tests/test_files/README.md) has 5 folders of made-up CSV exports: clean
+ClubReady-style files, files with problems the owner has to fix, a Mindbody-style layout, a
+European-style spreadsheet, and files built to break the importer. Each folder's README says what
+to upload and what the app should show. They're never loaded automatically: upload them by hand on
+the Upload CSVs page, or run `python -m pytest tests/test_folders.py` to check them all.
+
 ## Data
 - The database (`retention.db` in the project folder) starts **empty** and creates itself the
   first time the app runs. The only rows it starts with are the two login accounts.
@@ -86,37 +95,74 @@ works out what's in each file from its **column headers**.
 
 | Data | Required columns | Optional columns |
 |------|------------------|------------------|
-| **Check-ins** (required) | member_id, checkin_time | - |
-| Members | member_id, name (or first_name + last_name) | join_date, plan, monthly_price, status |
-| Class bookings | member_id, class_name, class_time | attended (yes/no/1/0/true/false) |
-| Purchases | member_id, item, amount, purchase_date | - |
+| **Check-ins** (required) | member_id, checkin_time (or checkin_date) | barcode, denied |
+| Members | member_id, name (or first_name + last_name) | barcode, join_date, plan, monthly_price, status |
+| Class bookings | member_id, class_name, class_time (or class_date) | barcode, attended |
+| Purchases | member_id, item, amount, purchase_date | barcode, payment_status |
+
+`barcode` can stand in for `member_id`: a row with no member ID but a known barcode is matched to its member.
 
 **Header matching.** Headers are lowercased, trimmed, and spaces/dashes become underscores, so
 `Visit-Date`, `visit date` and `VISIT_DATE` are all the same. These other names are accepted:
 
 | Field | Also accepted |
 |-------|---------------|
-| member_id | id, member, member_number, client_id |
-| name | full_name, member_name |
-| join_date | joined, start_date |
-| plan | membership, plan_name |
+| member_id | id, member, member_number, member_no, client_id, user_id, clubready_member_id |
+| name | full_name, member_name, client_name |
+| first_name / last_name | first, last, surname, member_first_name, member_last_name |
+| join_date | joined, start_date, member_since |
+| plan | membership, plan_name, plan_type, package, membership_type |
 | monthly_price | price, monthly_fee, fee, dues |
-| checkin_time | check_in_time, checkin, check_in, timestamp, visit_time, visit_date, date |
-| class_name | class |
-| class_time | class_date, date |
+| status | active (Yes/No and Active/Inactive become active/inactive) |
+| checkin_date | check_in_date, visit_date |
+| checkin_time | check_in_time, checkin, check_in, timestamp, visit_time, date |
+| denied | denied_checkin (rows with Yes are skipped: a denied check-in isn't a visit) |
+| class_time | date |
+| attended | status (Attended = 1; No Show, Late Cancel, Cancelled = 0) |
 | item | product, description |
 | amount | price, total |
-| purchase_date | date |
+| purchase_date | transaction_date, date |
+| payment_status | status (rows with Declined are skipped) |
+
+These cover the column names in ClubReady's exports. Other details:
+- When the date and time are in separate columns (like ClubReady's `Checkin Date` + `Checkin Time`),
+  they're joined together.
+- Names written "Last, First" (letters only on each side of one comma) are stored as "First Last".
+- Email, phone, date of birth and any other extra columns are ignored and never stored.
 
 Extra columns are ignored. Dates can be in common formats (2026-11-30, 11/30/2026, 11/30/26,
-with or without a time, AM/PM). Prices can include `$` and commas (`$1,234.50`).
+5-Nov-26, with or without a time, AM/PM). Prices can include `$`, currency names and commas
+(`$1,234.50`, `49,00 EUR`).
 
-**Partial data.** Only check-ins are required. If no members file is uploaded, a member is
-created for each new member ID in the check-ins, with its ID shown as the name and the price left
-unknown. A later members file fills in the real details.
+**Reading the file.** Columns can be separated by commas, semicolons or tabs (the app checks the
+header row). Files can be UTF-8 (with or without Excel's BOM); anything else is read as Latin-1,
+with a note. Dates like 05/03/2026 are read month-first (US style) unless some date in the column
+starts with a number over 12 (like 25/11/2026), in which case the whole column is read day-first and
+the page says so. A column that mixes date styles gets a warning.
+
+**Files that can't be read.** Empty files, header-only files, one-column files, binary files and
+Excel files renamed to .csv are rejected with "This file couldn't be read: <reason>. How to fix: <tip>."
+Files over 50 MB or 250,000 rows are rejected too. Nothing is stored from a rejected file.
+
+**Plan prices.** Many exports (like ClubReady's) have no prices. The owner sets a monthly price per
+plan under **Settings > Plan Prices**, by typing them in or uploading a CSV with `Plan` and
+`Monthly Price` columns. A member's own price wins; otherwise their plan's price is used. Revenue at
+risk = monthly price x 12. Every price change is written to the activity log.
+
+**Partial data.** Only check-ins are required. Until a members file has been uploaded, a member is
+created for each new member ID in the check-ins, using the name in the file if there is one (otherwise
+the ID) and leaving the price unknown. A later members file fills in the real details. Once a members
+file has been uploaded, check-ins for unknown member IDs are skipped instead ("Member ID not found in
+members"), so a typo in a member ID can never create a fake member.
+
+**Matching members.** Rows are matched to members by their member ID (e.g. ClubReady's User ID or
+ClubReady Member ID). If a row has no member ID but has a barcode the app already knows, it's
+matched by barcode instead.
 
 **Combined files.** One file can hold several kinds of data, e.g. `member_id, name, plan, price,
-checkin_time` on every row. Each kind found is saved to its own table, and members are
+checkin_time` on every row. A file only counts as a member list if it has a price, join date or status.
+So a check-in export that also shows names (like ClubReady's) is treated as check-ins only, and a
+members file with a plain `date` column isn't read as check-ins. Each kind found is saved to its own table, and members are
 de-duplicated by member_id. Several files of the same kind are merged and exact duplicates removed.
 Members are always imported first, whatever the upload order.
 
@@ -124,15 +170,18 @@ Members are always imported first, whatever the upload order.
 them, with a 5-row preview. The choice is saved, and the next file with the same headers uses it
 automatically ("Used saved mapping"). The owner can delete saved mappings on the **Settings** page.
 
-**Skipped rows.** Rows with a missing member ID, a missing or unreadable date, a negative or
-non-numeric price/amount, an exact duplicate, or a member ID that isn't in members are skipped.
-Each is listed with its row number and reason, and the list can be downloaded as a CSV.
+**Skipped rows.** Rows with a missing member ID, an ID in scientific notation (4.82E+09), a missing,
+unreadable, future or pre-2000 date, a negative or non-numeric price/amount, a value over 1,000
+characters, an exact duplicate, or a member ID that isn't in members are skipped. Each reason gets one
+message with the column, the row numbers and a "How to fix" line. The list can be downloaded as a CSV;
+cells that start like a spreadsheet formula (`=`, `+`, `-`, `@`) get a `'` in front so Excel shows them
+as text.
 Uploading the same data again never creates duplicates.
 
 **Data coverage advisory.** After every import the page shows which kinds of data the app has,
 how many rows, the date range, and what each one enables. It also warns about gaps, such as
-missing class bookings, missing prices, or fewer than 11 weeks of check-ins (an 8-week baseline
-+ the last 3 weeks). Gaps are never filled with made-up data.
+missing class bookings, plans with no price, or fewer than 11 weeks of check-ins (an 8-week baseline
++ the last 3 weeks), and says how to fix each one. Gaps are never filled with made-up data.
 
 ## Known limitations
 These parts show "Coming soon" for now:
@@ -140,13 +189,15 @@ These parts show "Coming soon" for now:
 - AI-written explanations for flags
 - Flag actions on Member Detail (Confirm, Dismiss, Mark Contacted, Escalate)
 - Approve / Decline on Owner Summary
-- Saving Settings
+- Saving the gym details form on Settings (plan prices and column mappings do save)
 - Add member
 - There is no way to add users or change passwords from the app yet
 
 Import limits:
-- CSV files must be comma-separated (not semicolons or tabs).
-- Dates like 05/03/2026 are read month-first (US style), as May 3.
+- A column where every date could be either way round (like 05/03/2026) is read month-first (US style).
+- When check-ins only have a barcode, the app tells the owner it matched by barcode; it doesn't ask
+  them to pick a column interactively.
 - The column-mapping form handles one kind of data per file. Files that combine several kinds
   need recognizable headers.
-- Members created from check-ins show their member ID as their name until a members file is uploaded.
+- Members created from a check-in file without names show their member ID as their name until a members file is uploaded.
+- Mindbody-style visit types aren't split into class bookings: every visit counts as a check-in.

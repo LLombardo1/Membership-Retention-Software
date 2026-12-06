@@ -1,0 +1,19 @@
+file,expected_result,expected_rows_loaded,expected_rows_skipped,expected_message_contains
+plan_prices.csv,plan_prices,6,0,list of plan prices
+members.csv,imported,300,0,No check-ins found
+empty.csv,rejected,0,0,This file is empty
+header_only.csv,rejected,0,0,column names but no data rows
+one_column.csv,rejected,0,0,only one column
+not_really_a_csv.csv,rejected,0,0,doesn't look like a CSV file
+spreadsheet_saved_as_csv.csv,rejected,0,0,Excel file (.xlsx) saved with a .csv name
+duplicate_headers.csv,imported,10,0,more than one column named 'User ID'
+latin1_encoded.csv,imported,5,0,read as Latin-1
+emoji_and_unicode.csv,imported,6,0,No check-ins found
+quotes_commas_newlines.csv,imported,5,0,"Plans with no price: Family Monthly, 2 adults"
+injection.csv,imported,8,1,Missing member ID
+huge_values.csv,imported,3,1,Value too long
+negative_and_zero_prices.csv,imported,4,3,Monthly price is negative
+future_dates.csv,imported,10,6,Date is in the future
+year_1900_dates.csv,imported,10,4,Date is before 2000
+wrong_ids.csv,imported,3,5,scientific notation
+giant_file.csv,imported,60000,0,Plans with no price

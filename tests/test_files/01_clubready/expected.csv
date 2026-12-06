@@ -1,0 +1,6 @@
+file,expected_result,expected_rows_loaded,expected_rows_skipped,expected_message_contains
+plan_prices.csv,plan_prices,6,0,list of plan prices
+members_by_package.csv,imported,350,3,Missing member ID
+checkin_export.csv,imported,14965,162,Denied check-in (not a visit)
+class_attendance.csv,imported,1868,0,No purchases found
+payment_transactions.csv,imported,1290,37,Declined payment

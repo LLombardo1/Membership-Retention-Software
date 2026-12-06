@@ -11,7 +11,7 @@ def prepare(name, text):
 def test_detects_aliases_and_messy_headers(empty_db):
     file = prepare("export.csv", " Member ID ,Visit-Date\nM1,2026-11-01\n")
     assert file["how"] == "Detected from headers"
-    assert file["types"] == {"checkins": {"member_id": "member_id", "checkin_time": "visit_date"}}
+    assert file["types"] == {"checkins": {"member_id": "member_id", "checkin_date": "visit_date"}}
 
     file = prepare("x.csv", "CLIENT_ID,First Name,Last Name,Membership,Monthly Fee,Start-Date\n"
                             "C1,A,B,Gold,50,2025-01-01\n")

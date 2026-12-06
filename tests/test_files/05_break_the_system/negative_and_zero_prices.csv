@@ -1,0 +1,8 @@
+Member ID,Name,Plan,Monthly Price
+P001,Paid Normal,Basic Monthly,29
+P002,Free Member,Staff Comp,0
+P003,Zero Dollars,Staff Comp,$0.00
+P004,Negative Price,Basic Monthly,-29
+P005,Negative Comma,Basic Monthly,"-5,00 EUR"
+P006,Says Free,Basic Monthly,free
+P007,No Price,Basic Monthly,

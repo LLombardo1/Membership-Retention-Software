@@ -28,17 +28,23 @@ def get_all_members(search=""):
     # Escape LIKE's wildcards so "%" and "_" are searched for as normal characters
     search = search.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
     return run_query("""
-        SELECT m.member_id, m.name, m.plan, m.monthly_price, m.join_date, m.status,
+        SELECT m.member_id, m.name, m.plan, COALESCE(m.monthly_price, p.monthly_price) AS monthly_price,
+               m.join_date, m.status,
                (SELECT MAX(checkin_time) FROM checkins c WHERE c.member_id = m.member_id) AS last_visit
         FROM members m
+        LEFT JOIN plan_prices p ON p.plan = m.plan
         WHERE m.name LIKE ? ESCAPE '\\'
         ORDER BY m.name
     """, ("%" + search + "%",))
 
 
 def get_member(member_id):
-    """One member with their last visit and latest flag, or None if not found."""
-    member = fetch_one("SELECT * FROM members WHERE member_id = ?", (member_id,))
+    """One member with their plan's price, last visit and latest flag, or None if not found."""
+    member = fetch_one("""
+        SELECT m.*, p.monthly_price AS plan_price
+        FROM members m LEFT JOIN plan_prices p ON p.plan = m.plan
+        WHERE m.member_id = ?
+    """, (member_id,))
     if member is None:
         return None
     member["last_visit"] = fetch_value(

@@ -1,0 +1,3 @@
+file,expected_result,expected_rows_loaded,expected_rows_skipped,expected_message_contains
+plan_prices.csv,plan_prices,6,0,list of plan prices
+gym_export.csv,imported,7882,0,read as day/month/year

@@ -17,9 +17,22 @@ def show_csv_format_help():
         st.write("- Headers are matched ignoring capitals, spaces and dashes (`Visit-Date` = `visit_date`).")
         st.write("- One file can hold several kinds of data, like member details "
                  "**and** a check-in time on each row.")
-        st.write("- Dates can look like 2026-11-30, 11/30/2026 or 11/30/26, with or without a time.")
+        st.write("- Dates can look like 2026-11-30, 11/30/2026 or 11/30/26, with or without a time. "
+                 "Separate date and time columns are joined.")
+        st.write("- Names written \"Last, First\" are stored as \"First Last\". "
+                 "Email, phone and date of birth columns are ignored.")
         st.write("- Prices can include $ and commas, like $1,234.50.")
         st.write("- If a file's columns aren't recognized, you match them once and the app remembers.")
+
+
+def show_message(entry, filename):
+    """An error, warning or info box that says what's wrong and how to fix it."""
+    text = f"**{filename}**: {entry['text']}"
+    if entry["level"] == "error":
+        text = f"**{filename}** couldn't be read: {entry['text']}"
+    if entry.get("fix"):
+        text += f"\n\nHow to fix: {entry['fix']}"
+    {"error": st.error, "warning": st.warning, "info": st.info}[entry["level"]](text)
 
 
 def show_found_files(files):
@@ -34,21 +47,22 @@ def show_found_files(files):
         })
     st.dataframe(rows, hide_index=True, width="stretch")
     for file in files:
-        if file["error"]:
-            st.error(f"{file['name']}: {file['error']}")
+        for entry in file["messages"]:
+            show_message(entry, file["name"])
 
 
 def show_mapping_form(number, file):
     """Let the user match the columns of a file we couldn't recognize."""
     st.subheader(f"Match the columns in {file['name']}")
-    st.write("We couldn't tell what's in this file. Here are the first 5 rows:")
+    st.write("Here are the first 5 rows. Our best guesses are filled in below.")
     st.dataframe(file["df"].head(5), hide_index=True)
 
-    record_type = st.selectbox("What is in this file?", list(TYPE_LABELS),
-                               format_func=TYPE_LABELS.get, key=f"type_{number}")
+    types = list(TYPE_LABELS)
+    record_type = st.selectbox("What is in this file?", types, format_func=TYPE_LABELS.get,
+                               index=types.index(csv_reader.guess_record_type(file["df"])), key=f"type_{number}")
     columns = list(file["df"].columns)
     options = [csv_reader.NOT_IN_FILE] + columns
-    guess = csv_reader.guess_mapping(record_type, columns)
+    guess = csv_reader.guess_mapping(record_type, file["df"])
 
     with st.form(f"mapping_{number}"):
         mapping = {}
@@ -71,6 +85,8 @@ def show_results(result):
     st.subheader("Import results")
     st.success("Import finished.")
     st.dataframe(result["summary"], hide_index=True, width="stretch")
+    for entry in result["messages"]:
+        show_message(entry, entry["File"])
 
     skipped = result["skipped"]
     if skipped.empty:
@@ -78,7 +94,7 @@ def show_results(result):
     else:
         with st.expander(f"Skipped rows ({len(skipped)})"):
             st.dataframe(skipped, hide_index=True, width="stretch")
-        st.download_button("Download skipped rows", skipped.to_csv(index=False),
+        st.download_button("Download skipped rows", csv_import.spreadsheet_safe(skipped).to_csv(index=False),
                            file_name="skipped_rows.csv", mime="text/csv")
 
     st.subheader("Data coverage")
@@ -114,8 +130,12 @@ if uploads:
         st.warning(f"{len(files) - len(ready)} file(s) can't be imported yet (see above). The others can.")
 
     if st.button(f"Import {len(ready)} file(s)", type="primary", disabled=not ready):
-        with st.spinner("Importing..."):
-            st.session_state["import_result"] = csv_import.import_files(files, st.session_state["username"])
+        try:
+            with st.spinner("Importing..."):
+                st.session_state["import_result"] = csv_import.import_files(files, st.session_state["username"])
+        except Exception as error:  # never show a traceback to the owner
+            st.error(f"The import stopped: {error}.\n\nHow to fix: check the files and upload them again. "
+                     "Rows that were already saved won't be added twice.")
 
 # Kept in session_state so the results stay on screen after reruns (like downloading)
 if "import_result" in st.session_state:

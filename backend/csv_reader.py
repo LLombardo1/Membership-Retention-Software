@@ -1,26 +1,38 @@
 """Reading an uploaded CSV and working out what kind of data is in it."""
 
+import io
 import json
 import re
 
 import pandas as pd
 
 from backend import queries
-from backend.csv_columns import ALIASES, FIELDS, REQUIRED, TYPE_LABELS
+from backend.csv_columns import (ALIASES, ALTERNATIVES, FIELDS, REQUIRED, SHARED_FIELDS, TYPE_LABELS,
+                                 WEAK_ALIASES)
 from backend.database import execute, run_query
 
 NOT_IN_FILE = "Not in this file"
+MAX_FILE_MB = 50
+MAX_ROWS = 250_000
 
 # Class bookings and purchases are checked first so they claim shared headers like
 # "date" and "price" before check-ins and members can use them.
 DETECT_ORDER = ["class_bookings", "purchases", "checkins", "members"]
+
+# Member details that only a real member list has (an activity file may also have names)
+MEMBER_DETAILS = ["monthly_price", "join_date", "status"]
+
+
+def message(level, text, fix=""):
+    """One message for the Upload page. level is "error", "warning" or "info"."""
+    return {"level": level, "text": text, "fix": fix}
 
 
 # ---------- reading ----------
 
 def normalize_header(header):
     """'  Visit-Date ' -> 'visit_date'"""
-    header = str(header).replace("\ufeff", "").strip().lower()
+    header = str(header).replace("﻿", "").strip().lower()
     header = re.sub(r"[\s\-]+", "_", header)
     header = re.sub(r"[^a-z0-9_]", "", header)
     header = re.sub(r"_+", "_", header)
@@ -46,16 +58,94 @@ def header_signature(columns):
     return ",".join(sorted(columns))
 
 
-def read_csv(file):
-    """Read a CSV as text, with clean headers and no empty rows."""
+def guess_delimiter(text):
+    """Comma, semicolon or tab: whichever shows up most in the header line."""
+    first_line = text.split("\n", 1)[0]
+    return max([",", ";", "\t"], key=first_line.count)
+
+
+def decode(data, messages):
+    """Bytes -> text. Returns None (with an error message) for files that aren't text."""
+    if data.startswith(b"PK\x03\x04"):
+        messages.append(message("error", "This is an Excel file (.xlsx) saved with a .csv name.",
+                                "Open it in Excel, choose File > Save As > CSV UTF-8, and upload the new file."))
+        return None
+    sample = data[:4096]
+    control_characters = sum(1 for byte in sample if byte < 9 or 13 < byte < 32)
+    if b"\x00" in sample or control_characters > len(sample) * 0.05:
+        messages.append(message("error", "This doesn't look like a CSV file (it contains binary data).",
+                                "Upload a CSV report exported from your gym software."))
+        return None
     try:
-        df = pd.read_csv(file, dtype=str, keep_default_na=False, encoding="utf-8-sig")
+        return data.decode("utf-8-sig")
     except UnicodeDecodeError:
-        file.seek(0)
-        df = pd.read_csv(file, dtype=str, keep_default_na=False, encoding="latin-1")
-    df.columns = clean_headers(df.columns)
+        messages.append(message("info", "This file isn't UTF-8, so it was read as Latin-1 (Western European).",
+                                "Check that accented names look right. Next time, export as CSV UTF-8."))
+        return data.decode("latin-1")
+
+
+def read_file(file):
+    """
+    Read an uploaded CSV. Returns (DataFrame of text or None, list of messages).
+    Never raises for a bad file: problems come back as messages.
+    """
+    messages = []
+    data = file.read()
+    if isinstance(data, bytes):
+        if len(data) > MAX_FILE_MB * 1024 * 1024:
+            messages.append(message("error", f"This file is bigger than {MAX_FILE_MB} MB.",
+                                    "Export a shorter date range and upload it in parts."))
+            return None, messages
+        text = decode(data, messages)
+        if text is None:
+            return None, messages
+    else:
+        text = data
+
+    if not text.strip():
+        messages.append(message("error", "This file is empty.",
+                                "Export the report again and check that it has data in it."))
+        return None, messages
+
+    delimiter = guess_delimiter(text)
+    try:
+        # header=None so repeated column names reach us as they are (pandas would rename them)
+        df = pd.read_csv(io.StringIO(text), sep=delimiter, dtype=str, keep_default_na=False, header=None)
+    except (pd.errors.ParserError, ValueError) as error:
+        messages.append(message("error", f"The rows don't line up with the columns ({error}).",
+                                "Open the file in a spreadsheet, check for broken rows, and save it as CSV again."))
+        return None, messages
+
+    df = df.fillna("")  # short rows get empty cells, not "nan"
+    original_headers = df.iloc[0].tolist()
+    df = df.iloc[1:].reset_index(drop=True)
+    if len(original_headers) < 2:
+        messages.append(message("error", f"This file has only one column ('{original_headers[0]}').",
+                                "Check it's the right report, and that its columns are separated by commas, "
+                                "semicolons or tabs."))
+        return None, messages
+
+    headers = clean_headers(original_headers)
+    repeated = sorted({str(original) for original, name in zip(original_headers, headers)
+                       if normalize_header(original) and normalize_header(original) != name})
+    for name in repeated:
+        messages.append(message("warning", f"This file has more than one column named '{name}'. "
+                                           "Only the first one is used.",
+                                "If the other column holds different data, rename it and upload again."))
+    df.columns = headers
     df = df.apply(lambda column: column.str.strip())
-    return df[(df != "").any(axis=1)]
+    df = df[(df != "").any(axis=1)]
+
+    if df.empty:
+        messages.append(message("error", "This file has column names but no data rows.",
+                                "Export the report again with a date range that includes some data."))
+        return None, messages
+    if len(df) > MAX_ROWS:
+        messages.append(message("error", f"This file has {len(df):,} rows. The limit is {MAX_ROWS:,}.",
+                                "Export a shorter date range and upload it in parts."))
+        return None, messages
+    df.attrs["original_headers"] = dict(zip(headers, original_headers))  # for messages to the owner
+    return df, messages
 
 
 # ---------- detecting ----------
@@ -69,11 +159,9 @@ def find_column(columns, field, taken=()):
 
 def has_required(record_type, mapping):
     for field in REQUIRED[record_type]:
-        if field == "name":
-            has_full_name = mapping.get("first_name") and mapping.get("last_name")
-            if not mapping.get("name") and not has_full_name:
-                return False
-        elif not mapping.get(field):
+        alternative = ALTERNATIVES.get(field, [])
+        has_alternative = alternative and all(mapping.get(other) for other in alternative)
+        if not mapping.get(field) and not has_alternative:
             return False
     return True
 
@@ -88,35 +176,75 @@ def detect_types(columns):
     for record_type in DETECT_ORDER:
         mapping = {}
         for field in FIELDS[record_type]:
-            # Every kind of data shares member_id, other columns can only be used once
-            column = find_column(columns, field, () if field == "member_id" else taken)
+            column = find_column(columns, field, () if field in SHARED_FIELDS else taken)
             if column:
                 mapping[field] = column
         if has_required(record_type, mapping):
             found[record_type] = mapping
-            taken.update(column for field, column in mapping.items() if field != "member_id")
+            taken.update(column for field, column in mapping.items() if field not in SHARED_FIELDS)
+
+    # A members file with a plain "date" column: that date isn't a check-in
+    if "members" in found and found.get("checkins", {}).get("checkin_time") == "date":
+        del found["checkins"]
+
+    # An activity file with member names (like ClubReady's check-in export) isn't a member list
+    activity_found = [record_type for record_type in found if record_type != "members"]
+    if "members" in found and activity_found:
+        if not any(field in found["members"] for field in MEMBER_DETAILS):
+            del found["members"]
+
     return {record_type: found[record_type] for record_type in TYPE_LABELS if record_type in found}
 
 
-def guess_mapping(record_type, columns):
-    """Best guess for each field, used to pre-fill the mapping form."""
-    return {field: find_column(columns, field) for field in FIELDS[record_type]}
+def looks_like_dates(values):
+    """True if most of the first 20 filled-in values look like dates."""
+    sample = [value for value in values if value][:20]
+    if not sample:
+        return False
+    dated = [value for value in sample if re.search(r"\d{1,4}[/\-.]\d{1,2}|[A-Za-z]{3}", value)]
+    parsed = pd.to_datetime(pd.Series(dated, dtype="object"), errors="coerce", format="mixed")
+    return parsed.notna().sum() >= 0.8 * len(sample)
+
+
+def guess_record_type(df):
+    """For the mapping form: a file with a date column is probably check-ins."""
+    if any(looks_like_dates(df[column].tolist()) for column in df.columns):
+        return "checkins"
+    return "members"
+
+
+def guess_mapping(record_type, df):
+    """Best guess for each field, used to pre-fill the column-matching form."""
+    columns = list(df.columns)
+    guess = {}
+    for field in FIELDS[record_type]:
+        column = find_column(columns, field)
+        if not column:
+            column = next((c for c in WEAK_ALIASES.get(field, []) if c in columns), None)
+        if not column and field in ("checkin_time", "class_time", "purchase_date", "join_date"):
+            used = guess.values()
+            column = next((c for c in columns if c not in used and looks_like_dates(df[c].tolist())), None)
+        guess[field] = column
+    return guess
 
 
 def prepare_file(name, file):
     """
     Read one file and decide what's in it. Returns a dict:
-    name, df, signature, types ({record_type: mapping}), how (a short status), error.
+    name, df, signature, types ({record_type: mapping}), how (a short status), error, messages.
     """
-    item = {"name": name, "df": None, "signature": "", "types": {}, "how": "", "error": None}
     try:
-        df = read_csv(file)
-    except (pd.errors.EmptyDataError, pd.errors.ParserError, UnicodeDecodeError, ValueError) as error:
-        item["error"] = f"Could not read this file ({error})"
+        df, messages = read_file(file)
+    except Exception as error:  # anything unexpected becomes a message, never a crash
+        df, messages = None, [message("error", f"Something unexpected went wrong ({error}).",
+                                      "Check it's a CSV exported from your gym software and try again.")]
+    item = {"name": name, "df": df, "signature": "", "types": {}, "how": "", "error": None,
+            "messages": messages}
+    if df is None:
         item["how"] = "Could not read"
+        item["error"] = messages[-1]["text"]
         return item
 
-    item["df"] = df
     item["signature"] = header_signature(df.columns)
     saved = get_saved_mapping(item["signature"])
     if saved:
@@ -125,7 +253,30 @@ def prepare_file(name, file):
         item["how"] = "Used saved mapping"
     else:
         item["types"] = detect_types(list(df.columns))
-        item["how"] = "Detected from headers" if item["types"] else "Needs column mapping"
+        item["how"] = "Detected from headers"
+
+    columns = list(df.columns)
+    is_price_list = (find_column(columns, "plan") and find_column(columns, "monthly_price")
+                     and not find_column(columns, "member_id"))
+    if is_price_list and not item["types"]:
+        item["how"] = "Plan price list"
+        messages.append(message("info", "This looks like a list of plan prices, not member data.",
+                                "Upload it on the Settings page under Plan Prices instead."))
+    elif not item["types"]:
+        item["how"] = "Needs column mapping"
+        messages.append(message("warning", "We couldn't tell what's in this file from its column names.",
+                                "Check the guesses in the form below, fix any that are wrong, and click "
+                                "Save mapping. The app remembers your choice for next time."))
+
+    for record_type, mapping in item["types"].items():
+        if record_type != "members" and mapping.get("barcode") and not mapping.get("member_id"):
+            barcode_header = df.attrs["original_headers"].get(mapping["barcode"], mapping["barcode"])
+            messages.append(message(
+                "info",
+                f"Which column identifies the member? This file has no member ID column, so its "
+                f"{TYPE_LABELS[record_type].lower()} are matched to members by the '{barcode_header}' column.",
+                "Nothing to do if that's right. Upload your member list (with barcodes) first so they can "
+                "be matched. If another column holds the member ID, match the columns yourself."))
     return item
 
 
