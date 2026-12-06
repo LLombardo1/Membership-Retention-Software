@@ -128,12 +128,11 @@ To refresh `docs/validation_results.md` after changing a rule, run `WRITE_VALIDA
 tests/test_flagging.py`. A normal test run writes it to a temporary folder instead.
 
 ## Testing with sample exports
-**Quick demo:** on **Upload CSVs** the owner has 4 buttons above the uploader: **ClubReady (Main build)**,
-**Test gym: Mindbody**, **Test gym: Spreadsheet** and **Bad files**. Each one clears the member data and
-imports that sample gym month by month; then click **Run report**. (Bad files' old-system visit files need
-their columns matched, so the app lists them to upload by hand.)
+**Quick demo:** on **Upload CSVs** the owner has 3 buttons above the uploader: **ClubReady (Main build)**,
+**Test gym: Mindbody** and **Test gym: Spreadsheet**. Each one clears the member data and imports that
+sample gym month by month; then click **Run report**.
 
-`tests/test_files/` has 4 folders of made-up exports, one per gym. Each has a `plan_prices.csv` and one
+`tests/test_files/` has 3 folders of made-up exports, one per gym. Each has a `plan_prices.csv` and one
 subfolder per month (`2026-09`, `2026-10`, ...) holding that month's exports. To test one, start with an
 empty database, upload `plan_prices.csv`, then upload each month's folder in order (every file in the month
 at once). They're never loaded automatically.
@@ -143,7 +142,6 @@ at once). They're never loaded automatically.
 | `01_clubready` | Aug (from the 25th) - Nov | Clean ClubReady exports: members, check-ins, class attendance and payments |
 | `02_mindbody_style` | Aug (from the 25th) - Nov | A Mindbody-style client list and visits |
 | `03_spreadsheet_export` | Sep - Nov | One semicolon-separated spreadsheet a month, with day/month/year dates and euro prices |
-| `04_messy_gym` | Sep - Nov | A gym full of problems. Sep and Oct visits come from an old system whose columns the owner matches once (October reuses it). November has the new system's check-ins, classes and payments, with injection and emoji names, bad prices, Excel-damaged IDs, mixed and impossible dates, barcode-only check-ins, unknown members, declined payments and a Latin-1 file |
 
 ## Data
 - The database (`retention.db` in the project folder) starts **empty** and creates itself the

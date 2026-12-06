@@ -20,7 +20,7 @@ CSV_FORMAT = """
 
 # (button label, folder in tests/test_files)
 SAMPLES = [("ClubReady (Main build)", "01_clubready"), ("Test gym: Mindbody", "02_mindbody_style"),
-           ("Test gym: Spreadsheet", "03_spreadsheet_export"), ("Bad files", "04_messy_gym")]
+           ("Test gym: Spreadsheet", "03_spreadsheet_export")]
 
 
 def bullet(entry, filename):
