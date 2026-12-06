@@ -1,127 +1,130 @@
 Transaction Date,User ID,Client Name,Description,Amount,Payment Type,Status
-8/25/2026,2441057,"Salinas, Owen",Annual Paid In Full,$540.00,Credit Card,Approved
 8/25/2026,1819583,"Tran, Carlos",PT Package - 20 Sessions,"$1,400.00",Credit Card,Approved
+8/25/2026,9516129,"Nash, Dana",Family Monthly,$99.00,ACH,Approved
+8/25/2026,9516129,"Nash, Dana",PT Package - 20 Sessions,"$1,400.00",Credit Card,Approved
+8/25/2026,7138374,"Tate, Noel",PT Package - 20 Sessions,"$1,400.00",Credit Card,Approved
 8/25/2026,7190293,"Barnes, Zoe",10 Class Pack,$150.00,Credit Card,Approved
-8/25/2026,2708513,"Mendez, Zane",10 Class Pack,$150.00,Credit Card,Approved
-8/25/2026,1814803,"Gentry, Noel",Pre-Workout,$39.99,Cash,Approved
-8/25/2026,1722631,"Tate, Maya",10 Class Pack,$150.00,Credit Card,Approved
-8/25/2026,6167228,"Foster, Seth",10 Class Pack,$150.00,Credit Card,Approved
+8/25/2026,4537923,"Park, Vera",Basic Monthly,$29.00,ACH,Approved
+8/25/2026,2194235,"Jensen, Hector",Annual Paid In Full,$540.00,Credit Card,Approved
+8/25/2026,4763623,"Zamora, Ivy",Student Monthly,$24.00,ACH,Approved
 8/25/2026,7706962,"Easton, Lena",10 Class Pack,$150.00,Credit Card,Approved
 8/25/2026,6060453,"Lyons, Mila",10 Class Pack,$150.00,Credit Card,Approved
-8/25/2026,3779591,"Ortega, Sam",PT Package - 20 Sessions,"$1,400.00",Credit Card,Approved
+8/25/2026,6060453,"Lyons, Mila",PT Package - 20 Sessions,"$1,400.00",Credit Card,Declined
 8/25/2026,1939607,"Tran, Vera",10 Class Pack,$150.00,Credit Card,Approved
-8/25/2026,7952574,"Ramos, Ivy",Pre-Workout,$39.99,Cash,Approved
 8/25/2026,4318028,"Valdez, Tara",10 Class Pack,$150.00,Credit Card,Approved
-8/25/2026,8498441,"Nolan, Daria",PT Package - 20 Sessions,"$1,400.00",Credit Card,Approved
-8/25/2026,8617485,"Wolfe, Ximena",PT Package - 20 Sessions,"$1,400.00",Credit Card,Approved
-8/25/2026,6373233,"Tate, Pablo",PT Package - 20 Sessions,"$1,400.00",Credit Card,Declined
 8/25/2026,5538436,"Easton, Umar",10 Class Pack,$150.00,Credit Card,Approved
 8/25/2026,5538436,"Easton, Umar",PT Package - 20 Sessions,"$1,400.00",Credit Card,Approved
+8/25/2026,1976828,"Castillo, Zane",PT Package - 20 Sessions,"$1,400.00",Credit Card,Approved
+8/25/2026,1071823,"Underwood, Jada",PT Package - 20 Sessions,"$1,400.00",Credit Card,Approved
+8/25/2026,2254051,"Valdez, Olivia",PT Package - 20 Sessions,"$1,400.00",Credit Card,Approved
+8/25/2026,2870370,"Juarez, Elijah",Premium Monthly,$59.00,ACH,Approved
 8/25/2026,3653384,"Ibarra, Aiden",10 Class Pack,$150.00,Credit Card,Approved
-8/25/2026,9147886,"Ramos, Mila",Annual Paid In Full,$540.00,Credit Card,Approved
-8/25/2026,3474754,"Duran, Ximena",PT Package - 20 Sessions,"$1,400.00",Credit Card,Approved
+8/25/2026,3474754,"Duran, Ximena",Premium Monthly,$59.00,Credit Card,Approved
+8/25/2026,7674680,"Pruitt, Ivy",10 Class Pack,$150.00,Credit Card,Approved
 8/25/2026,1087737,"Jensen, Liam",10 Class Pack,$150.00,Credit Card,Approved
 8/25/2026,1116911,"Osborne, Quinn",10 Class Pack,$150.00,Credit Card,Approved
+8/25/2026,3314348,"Gentry, Gabe",PT Package - 20 Sessions,"$1,400.00",Credit Card,Approved
 8/25/2026,7626486,"Ibarra, Jada",10 Class Pack,$150.00,Credit Card,Approved
-8/25/2026,4773212,"Zamora, Gabe",Basic Monthly,$29.00,ACH,Approved
-8/25/2026,3686084,"Hayes, Umar",PT Package - 20 Sessions,"$1,400.00",Credit Card,Approved
+8/25/2026,7861611,"Vance, Isaac",PT Package - 20 Sessions,"$1,400.00",Credit Card,Approved
+8/25/2026,1364748,"Hayes, Victor",PT Package - 20 Sessions,"$1,400.00",Credit Card,Approved
+8/25/2026,136161,"Nash, Seth",PT Package - 20 Sessions,"$1,400.00",Credit Card,Approved
+8/25/2026,9424245,"Nolan, Sam",PT Package - 20 Sessions,"$1,400.00",Credit Card,Approved
+8/25/2026,3285957,"Kemp, Maya",PT Package - 20 Sessions,"$1,400.00",Credit Card,Approved
 8/25/2026,5361415,"Nolan, Gabe",10 Class Pack,$150.00,Credit Card,Approved
-8/25/2026,8099183,"Foster, Noel",PT Package - 20 Sessions,"$1,400.00",Credit Card,Approved
-8/25/2026,4046066,"Nash, Owen",Premium Monthly,$59.00,ACH,Approved
-8/25/2026,7133426,"Castillo, Hector",Basic Monthly,$29.00,ACH,Approved
-8/25/2026,3526900,"Gentry, Quinn",PT Package - 20 Sessions,"$1,400.00",Credit Card,Approved
-8/25/2026,5133115,"Juarez, Rhea",PT Package - 20 Sessions,"$1,400.00",Credit Card,Approved
-8/25/2026,5404573,"Abbott, Rhea",PT Package - 20 Sessions,"$1,400.00",Credit Card,Approved
-8/25/2026,1317071,"Sutton, Kira",Premium Monthly,$59.00,Credit Card,Approved
-8/25/2026,1254126,"Ortega, Talia",PT Package - 20 Sessions,"$1,400.00",Credit Card,Approved
-8/25/2026,8579356,"Garza, Jonah",10 Class Pack,$150.00,Credit Card,Approved
+8/25/2026,1240194,"Nash, Zoe",Basic Monthly,$29.00,Credit Card,Approved
+8/25/2026,1329110,"Ramos, Liam",10 Class Pack,$150.00,Credit Card,Approved
+8/25/2026,7451517,"Easton, Mila",Basic Monthly,$29.00,Credit Card,Approved
+8/25/2026,7451517,"Easton, Mila",PT Package - 20 Sessions,"$1,400.00",Credit Card,Approved
+8/26/2026,1967825,"Park, Marco",Protein Shake,$6.50,Cash,Approved
 8/26/2026,4208603,"Valdez, Owen",10 Class Pack,$150.00,Credit Card,Approved
-8/26/2026,7636477,"Keller, Jada",Basic Monthly,$29.00,Credit Card,Approved
-8/26/2026,5808456,"Vance, Tara",Basic Monthly,$29.00,ACH,Approved
-8/26/2026,828977,"Yoder, Andre",Premium Monthly,$59.00,Credit Card,Approved
-8/26/2026,6466205,"Fuller, Hector",Premium Monthly,$59.00,ACH,Approved
-8/26/2026,9444066,"Lyons, Cody",Family Monthly,$99.00,ACH,Approved
-8/26/2026,6830428,"Whitaker, Jonah",Family Monthly,$99.00,ACH,Approved
-8/26/2026,1210460,"Jensen, Wes",Student Monthly,$24.00,ACH,Approved
-8/26/2026,8475710,"Juarez, Jonah",Annual Paid In Full,$540.00,Credit Card,Approved
-8/26/2026,6173292,"Duran, Willa",Premium Monthly,$59.00,Credit Card,Approved
-8/26/2026,4576583,"Zamora, Kira",Family Monthly,$99.00,ACH,Approved
-8/26/2026,4117343,"Ramos, Liam",Annual Paid In Full,$540.00,Credit Card,Approved
-8/26/2026,8073915,"Pruitt, Isaac",Premium Monthly,$59.00,Credit Card,Approved
-8/26/2026,2870370,"Juarez, Elijah",PT Package - 20 Sessions,"$1,400.00",Credit Card,Approved
-8/26/2026,6364956,"Ellis, Zoe",Student Monthly,$24.00,Credit Card,Approved
-8/26/2026,3314348,"Gentry, Gabe",Protein Shake,$6.50,Credit Card,Approved
-8/26/2026,4291056,"Salinas, Ximena",PT Package - 20 Sessions,"$1,400.00",Credit Card,Approved
+8/26/2026,633224,"Ibarra, Jada",Protein Shake,$6.50,Cash,Approved
+8/26/2026,2708513,"Mendez, Zane",10 Class Pack,$150.00,Credit Card,Approved
+8/26/2026,6477459,"Mendez, Elijah",Basic Monthly,$29.00,Credit Card,Approved
+8/26/2026,8783481,"Kemp, Owen",Annual Paid In Full,$540.00,Credit Card,Approved
+8/26/2026,1230789,"Underwood, Lena",Gym T-Shirt,$25.00,Cash,Approved
 8/26/2026,1742635,"Lyons, Carlos",10 Class Pack,$150.00,Credit Card,Approved
 8/26/2026,1083738,"Tate, Gabe",Annual Paid In Full,$540.00,Credit Card,Approved
-8/26/2026,136161,"Nash, Seth",Pre-Workout,$39.99,Credit Card,Approved
-8/26/2026,8264991,"Wolfe, Hector",10 Class Pack,$150.00,Credit Card,Approved
-8/26/2026,6874229,"Ibarra, Hector",10 Class Pack,$150.00,Credit Card,Approved
+8/26/2026,4885687,"Whitaker, Zane",10 Class Pack,$150.00,Credit Card,Approved
+8/26/2026,8619948,"Tate, Isaac",Family Monthly,$99.00,ACH,Approved
+8/26/2026,7133426,"Castillo, Hector",Basic Monthly,$29.00,ACH,Approved
+8/26/2026,9892396,"Gentry, Ethan",PT Package - 20 Sessions,"$1,400.00",Credit Card,Approved
 8/26/2026,5407805,"Castillo, Noel",Student Monthly,$24.00,Credit Card,Approved
-8/26/2026,2746552,"Osborne, Talia",Family Monthly,$99.00,ACH,Approved
-8/26/2026,1895765,"Lowe, Elijah",Premium Monthly,$59.00,Credit Card,Approved
-8/27/2026,9249732,"Holt, Gabe",Gym T-Shirt,$25.00,Credit Card,Approved
-8/27/2026,3435942,"Irwin, Liam",Basic Monthly,$29.00,ACH,Approved
-8/27/2026,6474122,"Ellis, Vera",Premium Monthly,$59.00,ACH,Approved
-8/27/2026,6220868,"Irwin, Ximena",Student Monthly,$24.00,ACH,Approved
-8/27/2026,2971230,"Barnes, Pablo",Basic Monthly,$29.00,ACH,Approved
-8/27/2026,4207245,"Bishop, Wes",Premium Monthly,$59.00,ACH,Approved
-8/27/2026,7855439,"Underwood, Xavier",10 Class Pack,$150.00,Credit Card,Approved
-8/27/2026,9142538,"Duran, Cody",Premium Monthly,$59.00,ACH,Approved
-8/27/2026,8253566,"Rowe, Zoe",Basic Monthly,$29.00,ACH,Approved
-8/27/2026,7674680,"Pruitt, Ivy",10 Class Pack,$150.00,Credit Card,Approved
-8/27/2026,1291066,"Lowe, Lena",Student Monthly,$24.00,ACH,Approved
-8/27/2026,7206470,"Ramos, Umar",Basic Monthly,$29.00,Credit Card,Approved
-8/27/2026,5792553,"Ramos, Vera",Basic Monthly,$29.00,Credit Card,Approved
-8/27/2026,4885687,"Whitaker, Zane",10 Class Pack,$150.00,Credit Card,Approved
-8/27/2026,3217625,"Vance, Xavier",Premium Monthly,$59.00,ACH,Approved
-8/27/2026,2111363,"Holt, Zane",Basic Monthly,$29.00,ACH,Approved
-8/27/2026,9582934,"Quintero, Hector",10 Class Pack,$150.00,Credit Card,Approved
-8/27/2026,8587336,"Irwin, Zane",PT Package - 20 Sessions,"$1,400.00",Credit Card,Approved
-8/27/2026,4881295,"Vance, Cody",Premium Monthly,$59.00,Credit Card,Approved
-8/27/2026,7451517,"Easton, Mila",Basic Monthly,$29.00,ACH,Approved
+8/26/2026,4104485,"Park, Ximena",Student Monthly,$24.00,Credit Card,Approved
+8/26/2026,2295773,"Foster, Aiden",PT Package - 20 Sessions,"$1,400.00",Credit Card,Approved
+8/26/2026,5175395,"Nash, Ximena",Bottled Water,$2.00,Cash,Approved
+8/26/2026,8579356,"Garza, Jonah",10 Class Pack,$150.00,Credit Card,Approved
+8/27/2026,1819583,"Tran, Carlos",Basic Monthly,$29.00,Credit Card,Approved
+8/27/2026,9249732,"Holt, Gabe",Basic Monthly,$29.00,Credit Card,Approved
+8/27/2026,1558591,"Kemp, Ximena",Basic Monthly,$29.00,Credit Card,Approved
+8/27/2026,3768136,"Delgado, Zoe",Pre-Workout,$39.99,Cash,Approved
+8/27/2026,4761907,"Salinas, Xavier",Basic Monthly,$29.00,Credit Card,Approved
+8/27/2026,3712365,"Rowe, Cody",PT Package - 20 Sessions,"$1,400.00",Credit Card,Approved
+8/27/2026,6167228,"Foster, Seth",10 Class Pack,$150.00,Credit Card,Approved
+8/27/2026,4955124,"Foster, Brooke",Basic Monthly,$29.00,ACH,Approved
+8/27/2026,2828882,"Lyons, Daria",Basic Monthly,$29.00,ACH,Approved
+8/27/2026,2828882,"Lyons, Daria",Pre-Workout,$39.99,Credit Card,Approved
+8/27/2026,4543951,"Bishop, Kai",PT Package - 20 Sessions,"$1,400.00",Credit Card,Approved
+8/27/2026,6502509,"Irwin, Nina",PT Package - 20 Sessions,"$1,400.00",Credit Card,Approved
+8/27/2026,7712220,"Bishop, Aiden",Student Monthly,$24.00,ACH,Approved
+8/27/2026,2664217,"Juarez, Priya",Protein Shake,$6.50,Credit Card,Approved
+8/27/2026,4141154,"Ramos, Hector",Premium Monthly,$59.00,Credit Card,Approved
+8/27/2026,9324173,"Osborne, Ivy",Basic Monthly,$29.00,ACH,Approved
+8/27/2026,5643670,"Lyons, Willa",Student Monthly,$24.00,ACH,Approved
+8/27/2026,9680513,"Barnes, Gabe",10 Class Pack,$150.00,Credit Card,Approved
+8/27/2026,6874229,"Ibarra, Hector",10 Class Pack,$150.00,Credit Card,Approved
+8/27/2026,2111363,"Holt, Zane",Pre-Workout,$39.99,Credit Card,Approved
+8/27/2026,6740184,"Easton, Owen",Basic Monthly,$29.00,ACH,Declined
 8/27/2026,4669244,"Castillo, Victor",10 Class Pack,$150.00,Credit Card,Approved
-8/27/2026,4827085,"Quintero, Marco",Protein Shake,$6.50,Cash,Approved
+8/27/2026,4669244,"Castillo, Victor",PT Package - 20 Sessions,"$1,400.00",Credit Card,Approved
+8/28/2026,1967825,"Park, Marco",Protein Shake,$6.50,Cash,Approved
 8/28/2026,1819583,"Tran, Carlos",Personal Training - Single Session,$75.00,Credit Card,Approved
-8/28/2026,8578454,"Ortega, Cody",PT Package - 20 Sessions,"$1,400.00",Credit Card,Approved
-8/28/2026,3712365,"Rowe, Cody",Basic Monthly,$29.00,Credit Card,Declined
-8/28/2026,9518194,"Jensen, Jonah",PT Package - 20 Sessions,"$1,400.00",Credit Card,Approved
-8/28/2026,7287926,"Hayes, Wes",Premium Monthly,$59.00,ACH,Approved
-8/28/2026,3779591,"Ortega, Sam",Personal Training - Single Session,$75.00,Credit Card,Approved
-8/28/2026,6555324,"Tate, Elijah",Basic Monthly,$29.00,Credit Card,Approved
+8/28/2026,9516129,"Nash, Dana",Personal Training - Single Session,$75.00,Credit Card,Approved
+8/28/2026,7138374,"Tate, Noel",Personal Training - Single Session,$75.00,Credit Card,Approved
+8/28/2026,1722631,"Tate, Maya",10 Class Pack,$150.00,Credit Card,Approved
+8/28/2026,6122674,"Zamora, Kira",Basic Monthly,$29.00,Credit Card,Approved
+8/28/2026,6060453,"Lyons, Mila",Personal Training - Single Session,$75.00,Credit Card,Approved
+8/28/2026,2496987,"Vance, Rosa",Protein Shake,$6.50,Cash,Approved
+8/28/2026,7952574,"Ramos, Ivy",Premium Monthly,$59.00,Credit Card,Approved
 8/28/2026,9381590,"Delgado, Gia",10 Class Pack,$150.00,Credit Card,Approved
-8/28/2026,8498441,"Nolan, Daria",Personal Training - Single Session,$75.00,Credit Card,Approved
-8/28/2026,8617485,"Wolfe, Ximena",Personal Training - Single Session,$75.00,Credit Card,Approved
-8/28/2026,6373233,"Tate, Pablo",Personal Training - Single Session,$75.00,Credit Card,Approved
 8/28/2026,5538436,"Easton, Umar",Personal Training - Single Session,$75.00,Credit Card,Approved
-8/28/2026,3474754,"Duran, Ximena",Personal Training - Single Session,$75.00,Credit Card,Approved
-8/28/2026,5329731,"Castillo, Aiden",PT Package - 20 Sessions,"$1,400.00",Credit Card,Approved
-8/28/2026,3686084,"Hayes, Umar",Basic Monthly,$29.00,ACH,Approved
-8/28/2026,3686084,"Hayes, Umar",Personal Training - Single Session,$75.00,Credit Card,Approved
-8/28/2026,7196887,"Barnes, Gabe",Basic Monthly,$29.00,ACH,Approved
-8/28/2026,3752414,"Osborne, Umar",PT Package - 20 Sessions,"$1,400.00",Credit Card,Approved
-8/28/2026,8099183,"Foster, Noel",Personal Training - Single Session,$75.00,Credit Card,Approved
-8/28/2026,3526900,"Gentry, Quinn",Personal Training - Single Session,$75.00,Credit Card,Approved
-8/28/2026,5133115,"Juarez, Rhea",Personal Training - Single Session,$75.00,Credit Card,Approved
-8/28/2026,5404573,"Abbott, Rhea",Personal Training - Single Session,$75.00,Credit Card,Declined
-8/28/2026,1254126,"Ortega, Talia",Personal Training - Single Session,$75.00,Credit Card,Approved
-8/28/2026,3633779,"Garza, Mila",Premium Monthly,$59.00,ACH,Approved
-8/29/2026,4543951,"Bishop, Kai",Pre-Workout,$39.99,Cash,Approved
-8/29/2026,2209911,"Mendez, Ivy",PT Package - 20 Sessions,"$1,400.00",Credit Card,Declined
-8/29/2026,2870370,"Juarez, Elijah",Personal Training - Single Session,$75.00,Credit Card,Approved
-8/29/2026,4291056,"Salinas, Ximena",Personal Training - Single Session,$75.00,Credit Card,Approved
-8/29/2026,9120008,"Nolan, Quinn",PT Package - 20 Sessions,"$1,400.00",Credit Card,Approved
-8/29/2026,9381552,"Jensen, Bella",PT Package - 20 Sessions,"$1,400.00",Credit Card,Approved
-8/30/2026,1537026,"Salinas, Isaac",Pre-Workout,$39.99,Credit Card,Approved
-8/30/2026,9037326,"Ortega, Elijah",PT Package - 20 Sessions,"$1,400.00",Credit Card,Approved
-8/30/2026,7199076,"Delgado, Victor",Pre-Workout,$39.99,Credit Card,Approved
-8/30/2026,9680513,"Barnes, Gabe",10 Class Pack,$150.00,Credit Card,Declined
-8/30/2026,136161,"Nash, Seth",Bottled Water,$2.00,Cash,Approved
-8/30/2026,8587336,"Irwin, Zane",Personal Training - Single Session,$75.00,Credit Card,Approved
-8/31/2026,8578454,"Ortega, Cody",Personal Training - Single Session,$75.00,Credit Card,Approved
-8/31/2026,7706962,"Easton, Lena",Bottled Water,$2.00,Cash,Approved
-8/31/2026,9518194,"Jensen, Jonah",Personal Training - Single Session,$75.00,Credit Card,Approved
-8/31/2026,5329731,"Castillo, Aiden",Personal Training - Single Session,$75.00,Credit Card,Approved
-8/31/2026,9767227,"Quintero, Seth",PT Package - 20 Sessions,"$1,400.00",Credit Card,Approved
-8/31/2026,3752414,"Osborne, Umar",Personal Training - Single Session,$75.00,Credit Card,Approved
-8/31/2026,7206422,"Hayes, Umar",PT Package - 20 Sessions,"$1,400.00",Credit Card,Approved
+8/28/2026,1976828,"Castillo, Zane",Personal Training - Single Session,$75.00,Credit Card,Approved
+8/28/2026,1071823,"Underwood, Jada",Personal Training - Single Session,$75.00,Credit Card,Approved
+8/28/2026,2254051,"Valdez, Olivia",Personal Training - Single Session,$75.00,Credit Card,Approved
+8/28/2026,8073915,"Pruitt, Isaac",Premium Monthly,$59.00,ACH,Approved
+8/28/2026,1682524,"Park, Victor",PT Package - 20 Sessions,"$1,400.00",Credit Card,Approved
+8/28/2026,7331838,"Park, Jada",Basic Monthly,$29.00,Credit Card,Approved
+8/28/2026,7206470,"Ramos, Umar",Basic Monthly,$29.00,Credit Card,Approved
+8/28/2026,3314348,"Gentry, Gabe",Personal Training - Single Session,$75.00,Credit Card,Approved
+8/28/2026,3178418,"Yoder, Xavier",Student Monthly,$24.00,ACH,Approved
+8/28/2026,7861611,"Vance, Isaac",Personal Training - Single Session,$75.00,Credit Card,Approved
+8/28/2026,1364748,"Hayes, Victor",Personal Training - Single Session,$75.00,Credit Card,Approved
+8/28/2026,2890237,"Crane, Hana",Family Monthly,$99.00,Credit Card,Approved
+8/28/2026,136161,"Nash, Seth",Personal Training - Single Session,$75.00,Credit Card,Approved
+8/28/2026,9424245,"Nolan, Sam",Personal Training - Single Session,$75.00,Credit Card,Approved
+8/28/2026,8264991,"Wolfe, Hector",10 Class Pack,$150.00,Credit Card,Approved
+8/28/2026,3285957,"Kemp, Maya",Personal Training - Single Session,$75.00,Credit Card,Approved
+8/28/2026,2295773,"Foster, Aiden",Family Monthly,$99.00,ACH,Approved
+8/28/2026,7451517,"Easton, Mila",Personal Training - Single Session,$75.00,Credit Card,Approved
+8/28/2026,8296204,"Zamora, Victor",Annual Paid In Full,$540.00,Credit Card,Approved
+8/28/2026,4313115,"Lowe, Liam",Protein Shake,$6.50,Credit Card,Approved
+8/29/2026,868805,"Gentry, Jonah",PT Package - 20 Sessions,"$1,400.00",Credit Card,Approved
+8/29/2026,7855439,"Underwood, Xavier",10 Class Pack,$150.00,Credit Card,Approved
+8/29/2026,9892396,"Gentry, Ethan",Personal Training - Single Session,$75.00,Credit Card,Approved
+8/29/2026,9582934,"Quintero, Hector",10 Class Pack,$150.00,Credit Card,Approved
+8/29/2026,9582934,"Quintero, Hector",PT Package - 20 Sessions,"$1,400.00",Credit Card,Approved
+8/29/2026,2295773,"Foster, Aiden",Personal Training - Single Session,$75.00,Credit Card,Approved
+8/29/2026,5175395,"Nash, Ximena",Gym T-Shirt,$25.00,Credit Card,Approved
+8/30/2026,1967825,"Park, Marco",Protein Shake,$6.50,Cash,Approved
+8/30/2026,633224,"Ibarra, Jada",Protein Shake,$6.50,Cash,Approved
+8/30/2026,3712365,"Rowe, Cody",Personal Training - Single Session,$75.00,Credit Card,Approved
+8/30/2026,4543951,"Bishop, Kai",Personal Training - Single Session,$75.00,Credit Card,Approved
+8/30/2026,6502509,"Irwin, Nina",Personal Training - Single Session,$75.00,Credit Card,Approved
+8/30/2026,1249597,"Rowe, Xavier",PT Package - 20 Sessions,"$1,400.00",Credit Card,Approved
+8/30/2026,4669244,"Castillo, Victor",Personal Training - Single Session,$75.00,Credit Card,Approved
+8/31/2026,633224,"Ibarra, Jada",Protein Shake,$6.50,Cash,Approved
+8/31/2026,2496987,"Vance, Rosa",Protein Shake,$6.50,Cash,Approved
+8/31/2026,2664251,"Zamora, Sam",PT Package - 20 Sessions,"$1,400.00",Credit Card,Approved
+8/31/2026,9108867,"Vance, Elijah",Gym T-Shirt,$25.00,Cash,Approved
+8/31/2026,1682524,"Park, Victor",Personal Training - Single Session,$75.00,Credit Card,Approved
+8/31/2026,5077931,"Delgado, Carlos",Bottled Water,$2.00,Credit Card,Approved
+8/31/2026,1475453,"Gentry, Talia",Gym T-Shirt,$25.00,Cash,Approved

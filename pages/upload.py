@@ -2,7 +2,7 @@ import io
 
 import streamlit as st
 
-from backend import coverage, csv_import, csv_reader, prices
+from backend import coverage, csv_import, csv_reader, flags, prices
 from backend.csv_columns import FIELDS, REQUIRED, TYPE_LABELS, format_help_table
 from page_helpers import require_login
 
@@ -100,6 +100,12 @@ def show_results(result):
                                    csv_import.spreadsheet_safe(skipped).to_csv(index=False),
                                    file_name="skipped_rows.csv", mime="text/csv")
 
+    flag_result = st.session_state.get("flag_result")
+    if flag_result:
+        counts = flag_result["counts"]
+        st.info(f"Found {sum(counts.values())} members at risk ({counts['High']} high, {counts['Medium']} medium, "
+                f"{counts['Low']} low). {flag_result['message']}")
+
     table, warnings = coverage.get_coverage()
     with st.expander("Data coverage" + (f" ({len(warnings)} gaps)" if warnings else "")):
         st.dataframe(table, hide_index=True, width="stretch")
@@ -141,6 +147,14 @@ if uploads:
         except Exception as error:  # never show a traceback to the owner
             st.error(f"The import stopped: {error}.\n\nHow to fix: check the files and upload them again. "
                      "Rows that were already saved won't be added twice.")
+        else:
+            try:
+                with st.spinner("Checking members..."):
+                    st.session_state["flag_result"] = flags.run_all(st.session_state["username"])
+            except Exception as error:
+                st.session_state.pop("flag_result", None)
+                st.error(f"The data was imported, but checking members stopped: {error}.\n\n"
+                         "How to fix: re-run flagging from the Settings page.")
 
 # Kept in session_state so the results stay on screen after reruns (like downloading)
 if "import_result" in st.session_state:

@@ -33,9 +33,14 @@ backend/            All the logic (no Streamlit code)
     csv_import.py   Checking rows and saving them
     coverage.py     The data coverage report shown after an import
     prices.py       Plan prices (Settings > Plan Prices) and revenue at risk
+    patterns.py     Member behavior profiles: what is normal for each member
+    flags.py        The flag rules, severity, and the ranked At-Risk list
 
 tests/              One test file per backend file, plus test_pages.py
     test_files/     4 folders of fake CSV exports to upload by hand
+    answer_key/     The ClubReady generator and planted_cases.csv (who should be flagged)
+docs/
+    validation_results.md   Recall, false flags and speed, written by the answer-key test
 ```
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) for how to work on the code.
@@ -128,7 +133,7 @@ works out what's in each file from its **column headers**.
 | item | product, description |
 | amount | price, total |
 | purchase_date | transaction_date, date |
-| payment_status | status (rows with Declined are skipped) |
+| payment_status | status (Declined payments aren't income; they're kept only for the payment-problem check) |
 
 These cover the column names in ClubReady's exports. Other details:
 - When the date and time are in separate columns (like ClubReady's `Checkin Date` + `Checkin Time`),
@@ -144,7 +149,7 @@ Extra columns are ignored. Dates can be in common formats (2026-11-30, 11/30/202
 header row). Files can be UTF-8 (with or without Excel's BOM); anything else is read as Latin-1,
 with a note. Dates like 05/03/2026 are read month-first (US style) unless some date in the column
 starts with a number over 12 (like 25/11/2026), in which case the whole column is read day-first and
-the page says so. A column that mixes date styles gets a warning.
+the page says so.
 
 **Files that can't be read.** Empty files, header-only files, one-column files, binary files and
 Excel files renamed to .csv are rejected with "This file couldn't be read: <reason>. How to fix: <tip>."
@@ -191,10 +196,85 @@ how many rows, the date range, and what each one enables. It also warns about ga
 missing class bookings, plans with no price, or fewer than 11 weeks of check-ins (an 8-week baseline
 + the last 3 weeks), and says how to fix each one. Gaps are never filled with made-up data.
 
+## How flagging works
+After every upload (and from **Settings > Re-run flagging**) the app does two things.
+
+**1. Builds a profile of each member: what is normal for them.** "Today" is the date of the newest
+check-in, so older uploads work any day. The **baseline** is the 8 weeks before the **last 3 weeks**.
+If a kind of data wasn't uploaded, its measures stay empty. They're never guessed.
+
+| Measure | What it means |
+|---------|---------------|
+| Baseline / recent visits per week | Average visits a week in the baseline, and in the last 3 weeks |
+| Visits last week, weekly counts | The last 11 weeks, week by week (the chart on Member Detail) |
+| Days since last visit, longest gap | How long since they came, and the longest gap in the baseline |
+| Usual days | Weekdays with at least 25% of their visits, like "Mon, Wed, Fri" |
+| Usual time | The median check-in hour, shown as a window like "6-8 AM" |
+| Time consistency | Share of visits within 90 minutes of their usual time |
+| Usual-day visits | How often they came on their usual days in the last 3 weeks, vs a normal 3 weeks |
+| Trend | Whether the last 6 weeks are rising, steady or falling |
+| Tenure, visits in first 14 days | How long they've been a member (from the members file, or their first check-in) |
+| Classes | Classes attended before and recently, favorite class, regular class (3+ times in the baseline), no-shows, late cancels, attendance rate |
+| Purchases (not dues) | Purchases and spend a month before and recently, top category (PT, food/drink, retail, other), something they buy regularly, last purchase |
+| Membership | Plan, monthly price (theirs or the plan's), whether it renews, status, declined payments in 30 days |
+
+Members without 4 weeks of history before the last 3 weeks have no baseline yet.
+
+**2. Checks 8 rules.** Each rule that fires adds a signal with the numbers behind it.
+
+| Rule | Flags a member when |
+|------|---------------------|
+| Gone silent | They came at least once a week and haven't visited for 14 days (21 if they came under twice a week) |
+| Declining regular | They came at least once a week, and the last 3 weeks are at or below half of that, at least 1 visit a week fewer |
+| New, no routine | They joined 14 days to 6 weeks ago with fewer than 2 visits in their first 14 days |
+| Steady slide | Weekly visits fell 3 weeks in a row and last week was at or below 70% of their baseline |
+| Routine break | They usually come at the same time (60%+ of visits), but came on at most 1 of their usual days in 3 weeks, or most recent visits were 3+ hours off |
+| Payment problem | A declined payment in the last 30 days |
+| Class drop-off | They skipped their regular class for 3 weeks, or had 2+ no-shows or late cancels |
+| Spending stop | Something they bought 3+ times in the baseline hasn't been bought for 4 weeks, or monthly spend halved |
+
+Rules about visit trends (gone silent, declining, steady slide, routine break) need 11 weeks of check-ins. With
+less, they're skipped and the page says "need 11 weeks of check-ins, have N".
+
+**Severity.** Each member gets one flag that combines all their signals:
+
+| Severity | When |
+|----------|------|
+| High | Gone silent; or declining regular plus any other signal; or a payment problem plus a visit signal |
+| Medium | Declining regular alone; new with no routine; or 2 or more of the other signals |
+| Low | Any one of the other signals alone |
+
+The reason is one sentence per signal, using only real numbers, for example *"Went from about 3.5 to 1
+visits a week. Usually comes Mon/Wed/Fri 6-8 AM but came on only 1 of those days in the last 3 weeks."*
+Revenue at risk is the monthly price x 12 (blank when the price is unknown). The At-Risk list is sorted by
+severity, then revenue at risk, then the biggest drop in visits.
+
+**Keeping the noise down.**
+- Only active members on a plan that renews are flagged (not class packs or $0 plans).
+- A member never gets two open flags: new signals are added to the open one, and its severity only goes up.
+- After a flag is dismissed, the member isn't flagged again for 28 days, unless a High signal appears.
+- An open flag closes as **Re-engaged** when the member is back to 75% of their baseline in each of the last
+  2 weeks and no rule fires any more, or as **Canceled** when their status becomes canceled or inactive.
+- A member whose first check-in is in the first 2 weeks of the data isn't treated as new (they may be older).
+- Every run is written to the activity log ("Flagging run: N new, M updated").
+
+The rule thresholds are shown read-only under **Settings**. Changing one means re-running the tests and the
+answer-key check (`tests/test_flagging.py`) first. The latest results are in
+[docs/validation_results.md](docs/validation_results.md).
+
+## Demo
+1. Run the app and log in as **owner** / owner123.
+2. Open **Upload CSVs** and upload `tests/test_files/01_clubready/plan_prices.csv` with the files in
+   `2026-08/`, click Import, then do the same for `2026-09/`, `2026-10/` and `2026-11/`.
+3. After the November upload the page says **"Found N members at risk (H high, M medium, L low)"**.
+4. Click **Go to At-Risk Members**: High flags are at the top, biggest revenue first.
+5. Open a High member: read the reason, their profile (usual days and time, visits before vs now,
+   regular class) and the weekly visits chart with the baseline line.
+6. Open **Owner Summary** and scroll to the activity log to see the uploads and "Flagging run" entries.
+
 ## Known limitations
 These parts show "Coming soon" for now:
-- Flagging rules and the pattern builder (data imports, but no members get flagged yet)
-- AI-written explanations for flags
+- AI-written explanations for flags (reasons are written from templates)
 - Flag actions on Member Detail (Confirm, Dismiss, Mark Contacted, Escalate)
 - Approve / Decline on Owner Summary
 - Saving the gym details form on Settings (plan prices and column mappings do save)
@@ -209,3 +289,4 @@ Import limits:
   need recognizable headers.
 - Members created from a check-in file without names show their member ID as their name until a members file is uploaded.
 - Mindbody-style visit types aren't split into class bookings: every visit counts as a check-in.
+- A column that mixes date styles (11/04/2026 and 2026-11-05) is read without a warning.

@@ -1,8 +1,9 @@
 import io
 
+import pandas as pd
 import streamlit as st
 
-from backend import csv_reader, prices
+from backend import csv_reader, flags, prices
 from backend.csv_columns import TYPE_LABELS
 from page_helpers import require_login
 
@@ -14,10 +15,23 @@ st.title("Settings")
 
 with st.form("settings_form"):
     st.text_input("Gym name", value="Iron Oak Fitness")
-    st.slider("Flag a member after this many weeks with fewer visits", 1, 8, 3)
-    st.slider("Flag when visits drop by at least (%)", 10, 90, 50)
     if st.form_submit_button("Save settings"):
         st.info("Coming soon")
+
+st.subheader("Flagging rules")
+st.write("Each member is compared with their own normal: the 8 weeks before the last 3 weeks. "
+         "Only active members on a plan that renews are flagged.")
+st.dataframe(pd.DataFrame(flags.RULE_TABLE, columns=["Rule", "Flags a member when"]),
+             hide_index=True, width="stretch")
+st.dataframe(pd.DataFrame(flags.SEVERITY_TABLE, columns=["Severity", "When"]), hide_index=True, width="stretch")
+st.caption("These thresholds are read-only. Changing a rule means re-running the flagging tests and the "
+           "answer-key check first (NFR-07).")
+if is_owner and st.button("Re-run flagging"):
+    with st.spinner("Checking members..."):
+        result = flags.run_all(username)
+    counts = result["counts"]
+    st.success(f"{result['message']} Open flags: {counts['High']} high, {counts['Medium']} medium, "
+               f"{counts['Low']} low.")
 
 st.subheader("Plan Prices")
 st.write("The monthly price of each plan. Members without a price of their own use their plan's price. "

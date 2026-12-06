@@ -4,7 +4,8 @@ from backend import auth, database
 from backend.database import execute, fetch_value
 
 ALL_TABLES = ["users", "members", "checkins", "class_bookings", "purchases", "member_profiles",
-              "profile_history", "flags", "flag_history", "imports", "plan_prices", "column_mappings", "audit_log"]
+              "profile_history", "flags", "flag_history", "imports", "plan_prices", "column_mappings", "audit_log",
+              "declined_payments"]
 
 
 def count(table):
@@ -61,3 +62,28 @@ def test_old_database_gets_new_columns_and_tables(tmp_path, monkeypatch):
     assert "barcode" in columns and "monthly_price" in columns
     assert fetch_value("SELECT name FROM members WHERE member_id = 'M1'") == "Old Member"
     assert fetch_value("SELECT COUNT(*) FROM plan_prices") == 0
+
+
+def test_old_flags_table_accepts_new_flag_types(tmp_path, monkeypatch):
+    path = tmp_path / "old.db"
+    old = sqlite3.connect(path)
+    old.execute("CREATE TABLE members (member_id TEXT PRIMARY KEY, name TEXT NOT NULL)")
+    old.execute("""CREATE TABLE flags (id INTEGER PRIMARY KEY, member_id TEXT NOT NULL REFERENCES members(member_id),
+                   flag_type TEXT NOT NULL CHECK (flag_type IN ('declining_regular', 'new_no_routine')),
+                   reason TEXT, status TEXT NOT NULL DEFAULT 'New')""")
+    old.execute("CREATE TABLE flag_history (id INTEGER PRIMARY KEY, flag_id INTEGER NOT NULL REFERENCES flags(id))")
+    old.execute("INSERT INTO members VALUES ('M1', 'Old Member')")
+    old.execute("INSERT INTO flags (member_id, flag_type, reason) VALUES ('M1', 'declining_regular', 'Old reason')")
+    old.execute("INSERT INTO flag_history (flag_id) VALUES (1)")
+    old.commit()
+    old.close()
+
+    monkeypatch.setenv("RETENTION_DB", str(path))
+    database.create_tables()
+    database.create_tables()  # running it twice is safe
+
+    assert fetch_value("SELECT reason FROM flags WHERE id = 1") == "Old reason"
+    execute("INSERT INTO flags (member_id, flag_type, severity) VALUES ('M1', 'gone_silent', 'High')")
+    execute("INSERT INTO flag_history (flag_id) VALUES (2)")  # flag_history still points at flags
+    assert fetch_value("SELECT COUNT(*) FROM flags") == 2
+    assert fetch_value("SELECT COUNT(*) FROM sqlite_master WHERE name = 'old_flags'") == 0

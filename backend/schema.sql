@@ -29,7 +29,8 @@ CREATE TABLE IF NOT EXISTS class_bookings (
     member_id TEXT NOT NULL REFERENCES members(member_id),
     class_name TEXT,
     class_time TEXT,
-    attended INTEGER
+    attended INTEGER,
+    booking_status TEXT  -- the status as written in the file, like "No Show" or "Late Cancel"
 );
 
 CREATE TABLE IF NOT EXISTS purchases (
@@ -40,32 +41,93 @@ CREATE TABLE IF NOT EXISTS purchases (
     purchase_date TEXT
 );
 
--- Each member's usual behavior, filled in later by the pattern builder
+-- Declined payments are not income, but they feed the payment_problem rule
+CREATE TABLE IF NOT EXISTS declined_payments (
+    id INTEGER PRIMARY KEY,
+    member_id TEXT NOT NULL REFERENCES members(member_id),
+    item TEXT,
+    amount REAL,
+    payment_date TEXT
+);
+
+-- Each member's usual behavior, filled in by the pattern builder (backend/patterns.py).
+-- NULL means the data needed wasn't uploaded, or the member is too new.
 CREATE TABLE IF NOT EXISTS member_profiles (
     member_id TEXT PRIMARY KEY REFERENCES members(member_id),
-    avg_weekly_visits REAL,
-    usual_checkin_times TEXT,
-    regular_classes TEXT,
-    typical_purchases TEXT,
-    is_new_member INTEGER,
-    updated_at TEXT
+    updated_at TEXT,
+    as_of TEXT,
+    -- visits
+    total_checkins INTEGER,
+    first_checkin TEXT,
+    last_visit TEXT,
+    days_since_last_visit INTEGER,
+    tenure_days INTEGER,
+    baseline_weeks INTEGER,
+    baseline_visits_per_week REAL,
+    recent_visits_per_week REAL,
+    visits_last_week INTEGER,
+    weekly_counts TEXT,
+    visits_first_14_days INTEGER,
+    usual_days TEXT,
+    days_per_week_pattern REAL,
+    usual_hour REAL,
+    usual_time_window TEXT,
+    time_consistency REAL,
+    recent_usual_day_hits INTEGER,
+    usual_day_hits_before REAL,
+    recent_off_hours_share REAL,
+    longest_gap_days INTEGER,
+    current_gap_days INTEGER,
+    trend TEXT,
+    -- classes
+    classes_attended_baseline INTEGER,
+    classes_attended_recent INTEGER,
+    favorite_class TEXT,
+    regular_class TEXT,
+    attended_regular_class_recent INTEGER,
+    no_shows_recent INTEGER,
+    late_cancels_recent INTEGER,
+    attendance_rate REAL,
+    -- purchases (not membership dues)
+    purchases_baseline INTEGER,
+    purchases_recent INTEGER,
+    spend_baseline_per_month REAL,
+    spend_recent_per_month REAL,
+    top_purchase_category TEXT,
+    recurring_purchase TEXT,
+    last_purchase_date TEXT,
+    -- membership
+    plan TEXT,
+    monthly_price REAL,
+    is_recurring INTEGER,
+    join_date TEXT,
+    join_date_source TEXT,
+    status TEXT,
+    declined_payments_30d INTEGER
 );
 
 CREATE TABLE IF NOT EXISTS profile_history (
     id INTEGER PRIMARY KEY,
     member_id TEXT NOT NULL REFERENCES members(member_id),
-    avg_weekly_visits REAL,
-    regular_classes TEXT,
-    recorded_at TEXT DEFAULT (datetime('now', 'localtime'))
+    recorded_at TEXT DEFAULT (datetime('now', 'localtime')),
+    as_of TEXT,
+    baseline_visits_per_week REAL,
+    recent_visits_per_week REAL,
+    days_since_last_visit INTEGER
 );
 
+-- One open flag per member. flag_type is the main signal; signals lists all of them.
 CREATE TABLE IF NOT EXISTS flags (
     id INTEGER PRIMARY KEY,
     member_id TEXT NOT NULL REFERENCES members(member_id),
-    flag_type TEXT NOT NULL CHECK (flag_type IN ('declining_regular', 'new_no_routine')),
+    flag_type TEXT NOT NULL,
+    signals TEXT,
+    severity TEXT CHECK (severity IN ('High', 'Medium', 'Low')),
+    flag_evidence TEXT,
+    visit_drop REAL,
     reason TEXT,
     explanation_source TEXT CHECK (explanation_source IN ('ai', 'template')),
-    revenue_at_risk REAL DEFAULT 0,
+    revenue_at_risk REAL,  -- NULL = price unknown
     status TEXT NOT NULL DEFAULT 'New'
         CHECK (status IN ('New', 'Confirmed', 'Contacted', 'Escalated', 'Dismissed')),
     outcome TEXT NOT NULL DEFAULT 'Open'
@@ -126,3 +188,4 @@ CREATE TABLE IF NOT EXISTS audit_log (
 CREATE UNIQUE INDEX IF NOT EXISTS unique_checkin ON checkins (member_id, checkin_time);
 CREATE UNIQUE INDEX IF NOT EXISTS unique_booking ON class_bookings (member_id, class_name, class_time);
 CREATE UNIQUE INDEX IF NOT EXISTS unique_purchase ON purchases (member_id, purchase_date, item, amount);
+CREATE UNIQUE INDEX IF NOT EXISTS unique_declined ON declined_payments (member_id, payment_date, item, amount);

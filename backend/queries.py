@@ -1,7 +1,5 @@
 """Everything the pages read from the database, plus the activity log."""
 
-import pandas as pd
-
 from backend.database import execute, fetch_one, fetch_value, run_query
 
 
@@ -54,45 +52,7 @@ def get_member(member_id):
     return member
 
 
-def get_weekly_visits(member_id, weeks=8):
-    """
-    Visits per week for the last few weeks, oldest week first.
-    The newest check-in in the database counts as "today", so older uploads still chart.
-    """
-    latest = fetch_value("SELECT MAX(checkin_time) FROM checkins")
-    if latest is None:
-        return pd.DataFrame(columns=["Week", "Visits"])
-
-    counts = run_query("""
-        SELECT CAST((julianday(:latest) - julianday(checkin_time)) / 7 AS INTEGER) AS weeks_ago,
-               COUNT(*) AS visits
-        FROM checkins
-        WHERE member_id = :member_id
-          AND julianday(checkin_time) > julianday(:latest) - :weeks * 7
-        GROUP BY weeks_ago
-    """, {"latest": latest, "member_id": member_id, "weeks": weeks})
-    visits_by_week = dict(zip(counts["weeks_ago"], counts["visits"]))
-
-    rows = []
-    for week in range(1, weeks + 1):
-        weeks_ago = weeks - week
-        rows.append({"Week": f"Week {week}", "Visits": visits_by_week.get(weeks_ago, 0)})
-    return pd.DataFrame(rows)
-
-
 # ---------- flags ----------
-
-def get_flagged_members(statuses):
-    """Flags with one of the given statuses, biggest revenue at risk first."""
-    placeholders = ", ".join("?" for _ in statuses) or "NULL"
-    return run_query(f"""
-        SELECT f.id AS flag_id, m.member_id, m.name, f.status, f.reason, f.revenue_at_risk
-        FROM flags f
-        JOIN members m ON m.member_id = f.member_id
-        WHERE f.status IN ({placeholders})
-        ORDER BY f.revenue_at_risk DESC
-    """, list(statuses))
-
 
 def get_dashboard_numbers():
     open_flags = fetch_one("""

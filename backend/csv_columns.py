@@ -67,37 +67,18 @@ WEAK_ALIASES = {
     "checkin_time": ["when", "time", "visited", "dt", "visit_dt", "datetime", "day"],
 }
 
-# Fields every kind of data can share. All other columns belong to one kind only.
-SHARED_FIELDS = ["member_id", "barcode"]
-
-ACTIVITY_TYPES = ["checkins", "class_bookings", "purchases"]
-
-
-def describe_required(field):
-    """'checkin_time' -> 'checkin_time (or checkin_date)'"""
-    if field in ALTERNATIVES:
-        return f"{field} (or {' + '.join(ALTERNATIVES[field])})"
-    return field
-
-
 def format_help_table():
-    """The table shown in the "CSV format" box on the Upload page."""
+    """The table in the "CSV format" box on the Upload page."""
     rows = []
     for record_type, label in TYPE_LABELS.items():
         required = REQUIRED[record_type]
-        alternatives = [alt for field in required for alt in ALTERNATIVES.get(field, [])]
-        optional = [f for f in FIELDS[record_type] if f not in required and f not in alternatives]
-
-        other_names = []
-        for field in FIELDS[record_type]:
-            others = [alias for alias in ALIASES[field] if alias != field]
-            if others:
-                other_names.append(f"{field}: {', '.join(others)}")
-
+        stand_ins = [other for field in required for other in ALTERNATIVES.get(field, [])]
         rows.append({
             "Data": label + (" (required)" if record_type == "checkins" else " (optional)"),
-            "Required columns": ", ".join(describe_required(field) for field in required),
-            "Optional columns": ", ".join(optional) or "-",
-            "Other accepted names": "; ".join(other_names),
+            "Required columns": ", ".join(f"{f} (or {' + '.join(ALTERNATIVES[f])})" if f in ALTERNATIVES else f
+                                          for f in required),
+            "Optional columns": ", ".join(f for f in FIELDS[record_type] if f not in required + stand_ins) or "-",
+            "Other accepted names": "; ".join(f"{f}: {', '.join(a for a in ALIASES[f] if a != f)}"
+                                              for f in FIELDS[record_type] if ALIASES[f] != [f]),
         })
     return pd.DataFrame(rows)

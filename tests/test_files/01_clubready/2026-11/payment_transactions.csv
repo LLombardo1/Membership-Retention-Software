@@ -1,411 +1,390 @@
 Transaction Date,User ID,Client Name,Description,Amount,Payment Type,Status
-11/1/2026,1814803,"Gentry, Noel",Bottled Water,$2.00,Credit Card,Approved
-11/1/2026,1625206,"Salinas, Vera",Premium Monthly,$59.00,Credit Card,Declined
-11/1/2026,8977065,"Marsh, Priya",Premium Monthly,$59.00,Credit Card,Declined
-11/1/2026,5024115,"Osborne, Noel",Basic Monthly,$29.00,Credit Card,Approved
-11/1/2026,2319824,"Duran, Gabe",Premium Monthly,$59.00,Credit Card,Approved
-11/1/2026,4176817,"Crane, Jonah",Premium Monthly,$59.00,ACH,Approved
-11/1/2026,1682524,"Park, Victor",Basic Monthly,$29.00,ACH,Approved
-11/1/2026,136161,"Nash, Seth",Premium Monthly,$59.00,Credit Card,Declined
-11/2/2026,599914,"Duran, Quinn",Basic Monthly,$29.00,Credit Card,Approved
-11/2/2026,1671945,"Easton, Gabe",Pre-Workout,$39.99,Credit Card,Approved
-11/2/2026,6122674,"Zamora, Kira",Basic Monthly,$29.00,Credit Card,Approved
-11/2/2026,7807870,"Yoder, Marco",Premium Monthly,$59.00,Credit Card,Approved
-11/2/2026,1266941,"Fuller, Mila",Student Monthly,$24.00,ACH,Approved
-11/2/2026,3923498,"Delgado, Ximena",Annual Paid In Full,$540.00,Credit Card,Approved
-11/2/2026,7855439,"Underwood, Xavier",10 Class Pack,$150.00,Credit Card,Approved
-11/2/2026,5540561,"Ibarra, Hector",Basic Monthly,$29.00,Credit Card,Approved
-11/2/2026,1038483,"Tran, Liam",Basic Monthly,$29.00,ACH,Approved
-11/2/2026,1261193,"Nash, Isaac",Basic Monthly,$29.00,Credit Card,Approved
-11/2/2026,9324173,"Osborne, Ivy",Basic Monthly,$29.00,Credit Card,Approved
-11/2/2026,1008841,"Lowe, Cody",Personal Training - Single Session,$75.00,Credit Card,Approved
-11/2/2026,9582934,"Quintero, Hector",10 Class Pack,$150.00,Credit Card,Approved
-11/2/2026,7788755,"Mendez, Yusuf",Basic Monthly,$29.00,ACH,Approved
-11/2/2026,8587336,"Irwin, Zane",Premium Monthly,$59.00,ACH,Approved
-11/2/2026,1837893,"Ortega, Jonah",Premium Monthly,$59.00,ACH,Approved
-11/3/2026,4714226,"Irwin, Ivy",Basic Monthly,$29.00,ACH,Approved
-11/3/2026,5018715,"Barnes, Jonah",Student Monthly,$24.00,ACH,Approved
-11/3/2026,638552,"Mendez, Carlos",Basic Monthly,$29.00,Credit Card,Approved
-11/3/2026,7952574,"Ramos, Ivy",Premium Monthly,$59.00,Credit Card,Approved
-11/3/2026,7394150,"Keller, Yusuf",Premium Monthly,$59.00,Credit Card,Approved
-11/3/2026,2753446,"Yoder, Elijah",Family Monthly,$99.00,Credit Card,Approved
-11/3/2026,8498441,"Nolan, Daria",Family Monthly,$99.00,Credit Card,Approved
-11/3/2026,8617485,"Wolfe, Ximena",Family Monthly,$99.00,ACH,Approved
-11/3/2026,5538436,"Easton, Umar",10 Class Pack,$150.00,Credit Card,Approved
-11/3/2026,3869795,"Easton, Kai",Premium Monthly,$59.00,ACH,Approved
-11/3/2026,3178418,"Yoder, Xavier",Protein Shake,$6.50,Cash,Approved
-11/3/2026,1081186,"Ellis, Wes",Basic Monthly,$29.00,ACH,Approved
-11/3/2026,4104485,"Park, Ximena",Student Monthly,$24.00,ACH,Approved
-11/3/2026,4556272,"Gentry, Kira",Pre-Workout,$39.99,Credit Card,Declined
-11/3/2026,4549324,"Bishop, Wes",PT Package - 20 Sessions,"$1,400.00",Credit Card,Declined
-11/3/2026,4549324,"Bishop, Wes",Protein Shake,$6.50,Cash,Approved
+11/1/2026,1967825,"Park, Marco",Protein Shake,$6.50,Cash,Approved
+11/1/2026,9096414,"Ibarra, Noel",Premium Monthly,$59.00,Credit Card,Declined
+11/1/2026,9061380,"Duran, Victor",Premium Monthly,$59.00,ACH,Approved
+11/1/2026,9907725,"Ibarra, Mila",Protein Shake,$6.50,Credit Card,Approved
+11/1/2026,2664251,"Zamora, Sam",Basic Monthly,$29.00,Credit Card,Approved
+11/1/2026,8253566,"Rowe, Zoe",Basic Monthly,$29.00,ACH,Approved
+11/1/2026,8035169,"Castillo, Willa",Bottled Water,$2.00,Cash,Approved
+11/1/2026,1116911,"Osborne, Quinn",10 Class Pack,$150.00,Credit Card,Approved
+11/1/2026,1742635,"Lyons, Carlos",10 Class Pack,$150.00,Credit Card,Approved
+11/1/2026,9817032,"Ortega, Wes",Basic Monthly,$29.00,ACH,Approved
+11/1/2026,6874229,"Ibarra, Hector",10 Class Pack,$150.00,Credit Card,Approved
+11/1/2026,4198412,"Holt, Andre",Pre-Workout,$39.99,Credit Card,Approved
+11/1/2026,2746552,"Osborne, Talia",Family Monthly,$99.00,Credit Card,Approved
+11/1/2026,1837893,"Ortega, Jonah",Premium Monthly,$59.00,ACH,Approved
+11/1/2026,4827085,"Quintero, Marco",Basic Monthly,$29.00,Credit Card,Approved
+11/1/2026,7206422,"Hayes, Umar",Basic Monthly,$29.00,Credit Card,Approved
+11/2/2026,633224,"Ibarra, Jada",Basic Monthly,$29.00,Credit Card,Approved
+11/2/2026,2971230,"Barnes, Pablo",Basic Monthly,$29.00,ACH,Approved
+11/2/2026,4318028,"Valdez, Tara",10 Class Pack,$150.00,Credit Card,Approved
+11/2/2026,4576583,"Zamora, Kira",Family Monthly,$99.00,ACH,Approved
+11/2/2026,8952897,"Foster, Zoe",Basic Monthly,$29.00,Credit Card,Approved
+11/2/2026,3653384,"Ibarra, Aiden",10 Class Pack,$150.00,Credit Card,Approved
+11/2/2026,7674680,"Pruitt, Ivy",10 Class Pack,$150.00,Credit Card,Approved
+11/2/2026,2130113,"Fuller, Ximena",Basic Monthly,$29.00,ACH,Approved
+11/2/2026,9972386,"Marsh, Andre",Basic Monthly,$29.00,ACH,Approved
+11/2/2026,9767227,"Quintero, Seth",Bottled Water,$2.00,Cash,Declined
+11/2/2026,4271761,"Mendez, Willa",Student Monthly,$24.00,ACH,Approved
+11/2/2026,7861611,"Vance, Isaac",Student Monthly,$24.00,Credit Card,Approved
+11/2/2026,1664689,"Wolfe, Yusuf",Family Monthly,$99.00,Credit Card,Approved
+11/2/2026,8264991,"Wolfe, Hector",10 Class Pack,$150.00,Credit Card,Approved
+11/2/2026,1059074,"Castillo, Vera",Student Monthly,$24.00,Credit Card,Approved
+11/3/2026,2708513,"Mendez, Zane",10 Class Pack,$150.00,Credit Card,Approved
+11/3/2026,9096414,"Ibarra, Noel",Premium Monthly,$59.00,Credit Card,Declined
+11/3/2026,4579144,"Park, Tara",Basic Monthly,$29.00,ACH,Approved
+11/3/2026,4207245,"Bishop, Wes",Premium Monthly,$59.00,Credit Card,Approved
+11/3/2026,9108867,"Vance, Elijah",Premium Monthly,$59.00,Credit Card,Approved
+11/3/2026,9900873,"Nash, Yara",Personal Training - Single Session,$75.00,Credit Card,Declined
+11/3/2026,1475453,"Gentry, Talia",Pre-Workout,$39.99,Credit Card,Approved
+11/3/2026,9582934,"Quintero, Hector",10 Class Pack,$150.00,Credit Card,Declined
+11/3/2026,1329110,"Ramos, Liam",10 Class Pack,$150.00,Credit Card,Approved
+11/4/2026,7636477,"Keller, Jada",Basic Monthly,$29.00,Credit Card,Approved
 11/4/2026,1794522,"Pruitt, Elijah",Premium Monthly,$59.00,ACH,Approved
-11/4/2026,7394150,"Keller, Yusuf",Pre-Workout,$39.99,Cash,Approved
-11/4/2026,3437174,"Easton, Victor",Student Monthly,$24.00,Credit Card,Approved
-11/4/2026,5772134,"Barnes, Lena",Premium Monthly,$59.00,Credit Card,Declined
-11/4/2026,452896,"Bishop, Marco",Family Monthly,$99.00,Credit Card,Approved
-11/4/2026,9972386,"Marsh, Andre",Basic Monthly,$29.00,ACH,Approved
-11/4/2026,4093055,"Quintero, Aiden",Premium Monthly,$59.00,Credit Card,Approved
-11/4/2026,7935373,"Duran, Daria",Basic Monthly,$29.00,ACH,Approved
-11/4/2026,1933230,"Valdez, Umar",Premium Monthly,$59.00,Credit Card,Approved
-11/4/2026,4549324,"Bishop, Wes",Protein Shake,$6.50,Credit Card,Approved
-11/4/2026,4528914,"Pruitt, Fiona",Family Monthly,$99.00,ACH,Approved
-11/5/2026,3844854,"Valdez, Ximena",Premium Monthly,$59.00,ACH,Approved
-11/5/2026,9242600,"Mendez, Rosa",Premium Monthly,$59.00,ACH,Approved
-11/5/2026,868805,"Gentry, Jonah",Basic Monthly,$29.00,Credit Card,Approved
-11/5/2026,3784531,"Marsh, Jada",Pre-Workout,$39.99,Credit Card,Approved
-11/5/2026,9615702,"Vance, Andre",Student Monthly,$24.00,ACH,Approved
-11/5/2026,890481,"Valdez, Yusuf",Basic Monthly,$29.00,ACH,Approved
-11/5/2026,9149278,"Osborne, Umar",Basic Monthly,$29.00,Credit Card,Approved
-11/5/2026,9037326,"Ortega, Elijah",Basic Monthly,$29.00,Credit Card,Approved
-11/5/2026,1230789,"Underwood, Lena",Student Monthly,$24.00,ACH,Approved
+11/4/2026,4508072,"Nolan, Aiden",Basic Monthly,$29.00,ACH,Approved
+11/4/2026,9907725,"Ibarra, Mila",Protein Shake,$6.50,Cash,Approved
+11/4/2026,6502509,"Irwin, Nina",Family Monthly,$99.00,ACH,Approved
+11/4/2026,2753446,"Yoder, Elijah",Family Monthly,$99.00,Credit Card,Approved
+11/4/2026,1885277,"Delgado, Vera",Basic Monthly,$29.00,Credit Card,Approved
+11/4/2026,2810343,"Ellis, Rosa",Premium Monthly,$59.00,ACH,Approved
+11/4/2026,2810343,"Ellis, Rosa",Gym T-Shirt,$25.00,Cash,Approved
+11/4/2026,3869795,"Easton, Kai",Premium Monthly,$59.00,Credit Card,Approved
+11/4/2026,9970182,"Easton, Rhea",Basic Monthly,$29.00,Credit Card,Declined
+11/4/2026,6828339,"Fuller, Seth",Basic Monthly,$29.00,ACH,Approved
+11/4/2026,8536429,"Bishop, Yara",Basic Monthly,$29.00,Credit Card,Approved
+11/4/2026,766754,"Lowe, Jada",Student Monthly,$24.00,ACH,Approved
+11/5/2026,1967825,"Park, Marco",Student Monthly,$24.00,Credit Card,Approved
+11/5/2026,6830428,"Whitaker, Jonah",Family Monthly,$99.00,Credit Card,Approved
+11/5/2026,6737601,"Quintero, Rhea",Basic Monthly,$29.00,Credit Card,Approved
+11/5/2026,2442608,"Gentry, Isaac",Bottled Water,$2.00,Cash,Approved
+11/5/2026,1939607,"Tran, Vera",10 Class Pack,$150.00,Credit Card,Approved
+11/5/2026,8997858,"Underwood, Isaac",PT Package - 20 Sessions,"$1,400.00",Credit Card,Approved
+11/5/2026,8297443,"Crane, Gia",Basic Monthly,$29.00,ACH,Approved
 11/5/2026,9097381,"Nash, Pablo",Premium Monthly,$59.00,Credit Card,Approved
-11/5/2026,3178418,"Yoder, Xavier",Student Monthly,$24.00,Credit Card,Approved
-11/5/2026,9657567,"Castillo, Daria",Basic Monthly,$29.00,Credit Card,Approved
-11/5/2026,8870838,"Barnes, Gabe",Premium Monthly,$59.00,Credit Card,Approved
-11/5/2026,2353031,"Abbott, Jonah",Student Monthly,$24.00,ACH,Approved
-11/5/2026,9381552,"Jensen, Bella",Basic Monthly,$29.00,Credit Card,Approved
-11/5/2026,1648511,"Ellis, Xavier",Premium Monthly,$59.00,ACH,Approved
+11/5/2026,2111363,"Holt, Zane",Basic Monthly,$29.00,ACH,Approved
+11/5/2026,3526900,"Gentry, Quinn",Basic Monthly,$29.00,ACH,Approved
+11/6/2026,4714226,"Irwin, Ivy",Basic Monthly,$29.00,Credit Card,Approved
 11/6/2026,1819583,"Tran, Carlos",Personal Training - Single Session,$75.00,Credit Card,Approved
-11/6/2026,3798379,"Rowe, Yara",Premium Monthly,$59.00,ACH,Approved
-11/6/2026,209031,"Delgado, Gia",Student Monthly,$24.00,Credit Card,Approved
-11/6/2026,1438687,"Delgado, Noel",Premium Monthly,$59.00,Credit Card,Approved
-11/6/2026,3779591,"Ortega, Sam",Personal Training - Single Session,$75.00,Credit Card,Approved
-11/6/2026,2664251,"Zamora, Sam",Basic Monthly,$29.00,ACH,Approved
-11/6/2026,9381590,"Delgado, Gia",10 Class Pack,$150.00,Credit Card,Approved
-11/6/2026,8498441,"Nolan, Daria",Personal Training - Single Session,$75.00,Credit Card,Approved
-11/6/2026,8617485,"Wolfe, Ximena",Personal Training - Single Session,$75.00,Credit Card,Approved
-11/6/2026,6373233,"Tate, Pablo",Personal Training - Single Session,$75.00,Credit Card,Approved
+11/6/2026,9516129,"Nash, Dana",Personal Training - Single Session,$75.00,Credit Card,Approved
+11/6/2026,7138374,"Tate, Noel",Personal Training - Single Session,$75.00,Credit Card,Approved
+11/6/2026,9986237,"Hayes, Hector",Family Monthly,$99.00,ACH,Approved
+11/6/2026,5870619,"Nolan, Lena",Basic Monthly,$29.00,ACH,Approved
+11/6/2026,7807870,"Yoder, Marco",Premium Monthly,$59.00,Credit Card,Approved
+11/6/2026,6060453,"Lyons, Mila",Personal Training - Single Session,$75.00,Credit Card,Declined
+11/6/2026,638552,"Mendez, Carlos",Basic Monthly,$29.00,ACH,Approved
+11/6/2026,3639704,"Ramos, Jonah",Basic Monthly,$29.00,ACH,Approved
+11/6/2026,9890057,"Kemp, Talia",Basic Monthly,$29.00,Credit Card,Approved
+11/6/2026,7394150,"Keller, Yusuf",Premium Monthly,$59.00,ACH,Approved
+11/6/2026,9149278,"Osborne, Umar",Basic Monthly,$29.00,ACH,Approved
 11/6/2026,5538436,"Easton, Umar",Personal Training - Single Session,$75.00,Credit Card,Approved
-11/6/2026,1071823,"Underwood, Jada",Family Monthly,$99.00,Credit Card,Approved
-11/6/2026,3474754,"Duran, Ximena",Personal Training - Single Session,$75.00,Credit Card,Approved
-11/6/2026,3686084,"Hayes, Umar",Personal Training - Single Session,$75.00,Credit Card,Approved
-11/6/2026,8264991,"Wolfe, Hector",10 Class Pack,$150.00,Credit Card,Approved
-11/6/2026,9900873,"Nash, Yara",Premium Monthly,$59.00,ACH,Approved
-11/6/2026,8099183,"Foster, Noel",Personal Training - Single Session,$75.00,Credit Card,Approved
-11/6/2026,3526900,"Gentry, Quinn",Personal Training - Single Session,$75.00,Credit Card,Approved
-11/6/2026,5133115,"Juarez, Rhea",Personal Training - Single Session,$75.00,Credit Card,Approved
-11/6/2026,5404573,"Abbott, Rhea",Personal Training - Single Session,$75.00,Credit Card,Approved
-11/6/2026,4549324,"Bishop, Wes",Personal Training - Single Session,$75.00,Credit Card,Declined
-11/6/2026,1254126,"Ortega, Talia",Personal Training - Single Session,$75.00,Credit Card,Approved
-11/6/2026,4537001,"Lyons, Andre",Student Monthly,$24.00,ACH,Approved
-11/6/2026,4313115,"Lowe, Liam",Premium Monthly,$59.00,ACH,Approved
-11/7/2026,4208603,"Valdez, Owen",Protein Shake,$6.50,Credit Card,Approved
-11/7/2026,6060453,"Lyons, Mila",10 Class Pack,$150.00,Credit Card,Approved
-11/7/2026,8379821,"Tran, Owen",Premium Monthly,$59.00,Credit Card,Approved
-11/7/2026,2021859,"Valdez, Yusuf",Student Monthly,$24.00,Credit Card,Approved
-11/7/2026,7712220,"Bishop, Aiden",Student Monthly,$24.00,ACH,Approved
-11/7/2026,1885277,"Delgado, Vera",Gym T-Shirt,$25.00,Cash,Approved
-11/7/2026,2810343,"Ellis, Rosa",Premium Monthly,$59.00,Credit Card,Approved
-11/7/2026,109594,"Zamora, Liam",Premium Monthly,$59.00,ACH,Approved
-11/7/2026,1976828,"Castillo, Zane",Basic Monthly,$29.00,Credit Card,Approved
-11/7/2026,2870370,"Juarez, Elijah",Personal Training - Single Session,$75.00,Credit Card,Approved
-11/7/2026,7199076,"Delgado, Victor",Basic Monthly,$29.00,Credit Card,Approved
-11/7/2026,9393261,"Bishop, Xavier",PT Package - 20 Sessions,"$1,400.00",Credit Card,Approved
-11/7/2026,1087737,"Jensen, Liam",10 Class Pack,$150.00,Credit Card,Approved
-11/7/2026,4772073,"Crane, Xavier",Premium Monthly,$59.00,Credit Card,Approved
-11/7/2026,3694297,"Foster, Kira",Protein Shake,$6.50,Cash,Approved
-11/7/2026,9680513,"Barnes, Gabe",10 Class Pack,$150.00,Credit Card,Approved
-11/7/2026,4291056,"Salinas, Ximena",Personal Training - Single Session,$75.00,Credit Card,Approved
-11/7/2026,7534500,"Garza, Seth",Protein Shake,$6.50,Cash,Approved
-11/7/2026,347595,"Park, Cody",Premium Monthly,$59.00,ACH,Approved
-11/7/2026,1664689,"Wolfe, Yusuf",Family Monthly,$99.00,ACH,Approved
-11/7/2026,9817032,"Ortega, Wes",Basic Monthly,$29.00,ACH,Approved
-11/8/2026,7182668,"Sutton, Andre",Gym T-Shirt,$25.00,Credit Card,Approved
-11/8/2026,1174176,"Tran, Talia",Basic Monthly,$29.00,ACH,Approved
-11/8/2026,6854864,"Juarez, Talia",Basic Monthly,$29.00,Credit Card,Approved
-11/8/2026,2451868,"Duran, Pablo",Student Monthly,$24.00,Credit Card,Approved
-11/8/2026,8175854,"Ortega, Hector",Student Monthly,$24.00,ACH,Approved
-11/8/2026,4885687,"Whitaker, Zane",10 Class Pack,$150.00,Credit Card,Approved
-11/8/2026,8619948,"Tate, Isaac",Family Monthly,$99.00,ACH,Approved
-11/8/2026,1249597,"Rowe, Xavier",Basic Monthly,$29.00,ACH,Approved
-11/8/2026,3526900,"Gentry, Quinn",Basic Monthly,$29.00,Credit Card,Approved
-11/8/2026,8587336,"Irwin, Zane",Personal Training - Single Session,$75.00,Credit Card,Approved
-11/8/2026,4549324,"Bishop, Wes",Bottled Water,$2.00,Credit Card,Approved
-11/8/2026,8579356,"Garza, Jonah",10 Class Pack,$150.00,Credit Card,Approved
-11/9/2026,8578454,"Ortega, Cody",Personal Training - Single Session,$75.00,Credit Card,Approved
-11/9/2026,2778638,"Castillo, Yara",Basic Monthly,$29.00,ACH,Approved
-11/9/2026,5870619,"Nolan, Lena",Basic Monthly,$29.00,ACH,Approved
-11/9/2026,6167228,"Foster, Seth",10 Class Pack,$150.00,Credit Card,Approved
-11/9/2026,4005582,"Rowe, Seth",Pre-Workout,$39.99,Credit Card,Approved
-11/9/2026,3942788,"Nash, Mila",Premium Monthly,$59.00,Credit Card,Approved
-11/9/2026,9518194,"Jensen, Jonah",Personal Training - Single Session,$75.00,Credit Card,Approved
-11/9/2026,9890057,"Kemp, Talia",Basic Monthly,$29.00,Credit Card,Approved
-11/9/2026,4318028,"Valdez, Tara",10 Class Pack,$150.00,Credit Card,Approved
-11/9/2026,9108867,"Vance, Elijah",Premium Monthly,$59.00,ACH,Approved
-11/9/2026,5329731,"Castillo, Aiden",Personal Training - Single Session,$75.00,Credit Card,Approved
-11/9/2026,7674680,"Pruitt, Ivy",10 Class Pack,$150.00,Credit Card,Approved
-11/9/2026,1364748,"Hayes, Victor",Premium Monthly,$59.00,Credit Card,Approved
-11/9/2026,2890237,"Crane, Hana",Family Monthly,$99.00,Credit Card,Approved
-11/9/2026,136161,"Nash, Seth",Protein Shake,$6.50,Credit Card,Approved
-11/9/2026,7733773,"Lyons, Yara",Family Monthly,$99.00,Credit Card,Approved
-11/9/2026,3752414,"Osborne, Umar",Personal Training - Single Session,$75.00,Credit Card,Approved
-11/9/2026,1122698,"Sutton, Carlos",Premium Monthly,$59.00,Credit Card,Declined
-11/9/2026,7770955,"Juarez, Seth",Premium Monthly,$59.00,ACH,Approved
-11/9/2026,3676135,"Holt, Seth",Premium Monthly,$59.00,ACH,Approved
+11/6/2026,1976828,"Castillo, Zane",Personal Training - Single Session,$75.00,Credit Card,Approved
+11/6/2026,5259230,"Ibarra, Olivia",Student Monthly,$24.00,Credit Card,Approved
+11/6/2026,1071823,"Underwood, Jada",Personal Training - Single Session,$75.00,Credit Card,Approved
+11/6/2026,2254051,"Valdez, Olivia",Personal Training - Single Session,$75.00,Credit Card,Approved
+11/6/2026,9970182,"Easton, Rhea",Basic Monthly,$29.00,Credit Card,Declined
+11/6/2026,8243903,"Sutton, Carlos",Basic Monthly,$29.00,Credit Card,Approved
+11/6/2026,6997151,"Irwin, Tara",Premium Monthly,$59.00,Credit Card,Approved
+11/6/2026,3314348,"Gentry, Gabe",Personal Training - Single Session,$75.00,Credit Card,Approved
+11/6/2026,7861611,"Vance, Isaac",Personal Training - Single Session,$75.00,Credit Card,Approved
+11/6/2026,1364748,"Hayes, Victor",Personal Training - Single Session,$75.00,Credit Card,Declined
+11/6/2026,9169560,"Castillo, Lena",Family Monthly,$99.00,ACH,Approved
+11/6/2026,136161,"Nash, Seth",Personal Training - Single Session,$75.00,Credit Card,Approved
+11/6/2026,9424245,"Nolan, Sam",Personal Training - Single Session,$75.00,Credit Card,Approved
+11/6/2026,3285957,"Kemp, Maya",Personal Training - Single Session,$75.00,Credit Card,Approved
+11/6/2026,9657567,"Castillo, Daria",Basic Monthly,$29.00,Credit Card,Approved
+11/6/2026,4556272,"Gentry, Kira",Basic Monthly,$29.00,ACH,Approved
+11/6/2026,1317071,"Sutton, Kira",Premium Monthly,$59.00,Credit Card,Approved
+11/6/2026,1777407,"Pruitt, Quinn",Student Monthly,$24.00,ACH,Approved
+11/6/2026,5955396,"Delgado, Gia",Premium Monthly,$59.00,Credit Card,Approved
+11/6/2026,7451517,"Easton, Mila",Personal Training - Single Session,$75.00,Credit Card,Approved
+11/6/2026,2707983,"Abbott, Xavier",Premium Monthly,$59.00,Credit Card,Approved
+11/6/2026,4741923,"Garza, Marco",Premium Monthly,$59.00,ACH,Approved
+11/7/2026,3798379,"Rowe, Yara",Premium Monthly,$59.00,Credit Card,Approved
+11/7/2026,1422047,"Gentry, Sam",Student Monthly,$24.00,Credit Card,Approved
+11/7/2026,6167228,"Foster, Seth",10 Class Pack,$150.00,Credit Card,Approved
+11/7/2026,2209911,"Mendez, Ivy",Gym T-Shirt,$25.00,Credit Card,Approved
+11/7/2026,4546912,"Barnes, Elijah",Basic Monthly,$29.00,ACH,Approved
+11/7/2026,1291066,"Lowe, Lena",Student Monthly,$24.00,ACH,Approved
+11/7/2026,3178418,"Yoder, Xavier",Gym T-Shirt,$25.00,Cash,Approved
+11/7/2026,3285957,"Kemp, Maya",Student Monthly,$24.00,ACH,Approved
+11/7/2026,9196526,"Park, Rhea",Basic Monthly,$29.00,Credit Card,Approved
+11/7/2026,1475453,"Gentry, Talia",Family Monthly,$99.00,Credit Card,Approved
+11/7/2026,9892396,"Gentry, Ethan",Personal Training - Single Session,$75.00,Credit Card,Approved
+11/7/2026,2295773,"Foster, Aiden",Personal Training - Single Session,$75.00,Credit Card,Approved
+11/7/2026,1254126,"Ortega, Talia",Student Monthly,$24.00,Credit Card,Approved
+11/7/2026,2036571,"Pruitt, Pablo",Family Monthly,$99.00,ACH,Approved
+11/8/2026,3712365,"Rowe, Cody",Personal Training - Single Session,$75.00,Credit Card,Approved
+11/8/2026,4543951,"Bishop, Kai",Personal Training - Single Session,$75.00,Credit Card,Approved
+11/8/2026,6502509,"Irwin, Nina",Personal Training - Single Session,$75.00,Credit Card,Approved
+11/8/2026,5024115,"Osborne, Noel",Basic Monthly,$29.00,ACH,Approved
+11/8/2026,154447,"Osborne, Umar",Basic Monthly,$29.00,ACH,Approved
+11/8/2026,4518934,"Yoder, Zoe",Premium Monthly,$59.00,Credit Card,Approved
+11/8/2026,5107072,"Yoder, Cody",Premium Monthly,$59.00,ACH,Approved
+11/8/2026,8997858,"Underwood, Isaac",Personal Training - Single Session,$75.00,Credit Card,Approved
+11/8/2026,6364956,"Ellis, Zoe",Student Monthly,$24.00,Credit Card,Approved
+11/8/2026,9767227,"Quintero, Seth",Basic Monthly,$29.00,ACH,Approved
+11/8/2026,948731,"Jensen, Gia",Basic Monthly,$29.00,ACH,Approved
+11/8/2026,5077931,"Delgado, Carlos",Basic Monthly,$29.00,Credit Card,Approved
+11/8/2026,4046066,"Nash, Owen",Premium Monthly,$59.00,Credit Card,Approved
+11/8/2026,4230808,"Kemp, Maya",Premium Monthly,$59.00,ACH,Approved
+11/8/2026,2322252,"Underwood, Gabe",Basic Monthly,$29.00,Credit Card,Approved
+11/8/2026,4669244,"Castillo, Victor",Personal Training - Single Session,$75.00,Credit Card,Approved
+11/9/2026,519610,"Castillo, Cody",Basic Monthly,$29.00,Credit Card,Approved
+11/9/2026,599914,"Duran, Quinn",Basic Monthly,$29.00,ACH,Approved
+11/9/2026,9242600,"Mendez, Rosa",Premium Monthly,$59.00,ACH,Approved
+11/9/2026,9786361,"Zamora, Pablo",Basic Monthly,$29.00,Credit Card,Approved
+11/9/2026,9615702,"Vance, Andre",Student Monthly,$24.00,Credit Card,Approved
+11/9/2026,3779591,"Ortega, Sam",Basic Monthly,$29.00,Credit Card,Approved
+11/9/2026,2664217,"Juarez, Priya",Premium Monthly,$59.00,Credit Card,Approved
+11/9/2026,9680513,"Barnes, Gabe",10 Class Pack,$150.00,Credit Card,Approved
+11/9/2026,8030103,"Quintero, Daria",Basic Monthly,$29.00,Credit Card,Declined
+11/9/2026,8035169,"Castillo, Willa",Student Monthly,$24.00,ACH,Approved
+11/9/2026,1682524,"Park, Victor",Basic Monthly,$29.00,Credit Card,Approved
+11/9/2026,1682524,"Park, Victor",Personal Training - Single Session,$75.00,Credit Card,Approved
+11/9/2026,8264991,"Wolfe, Hector",Protein Shake,$6.50,Cash,Approved
+11/9/2026,7788755,"Mendez, Yusuf",Basic Monthly,$29.00,ACH,Approved
+11/9/2026,4881295,"Vance, Cody",Gym T-Shirt,$25.00,Credit Card,Approved
 11/9/2026,4669244,"Castillo, Victor",10 Class Pack,$150.00,Credit Card,Approved
-11/10/2026,4208603,"Valdez, Owen",10 Class Pack,$150.00,Credit Card,Approved
-11/10/2026,9516129,"Nash, Dana",Family Monthly,$99.00,Credit Card,Approved
-11/10/2026,1722631,"Tate, Maya",10 Class Pack,$150.00,Credit Card,Approved
-11/10/2026,4579144,"Park, Tara",Basic Monthly,$29.00,Credit Card,Approved
-11/10/2026,5379418,"Underwood, Sam",Bottled Water,$2.00,Cash,Approved
-11/10/2026,292619,"Ramos, Talia",Basic Monthly,$29.00,ACH,Approved
-11/10/2026,2209911,"Mendez, Ivy",Personal Training - Single Session,$75.00,Credit Card,Approved
-11/10/2026,9393261,"Bishop, Xavier",Personal Training - Single Session,$75.00,Credit Card,Approved
-11/10/2026,8243903,"Sutton, Carlos",Pre-Workout,$39.99,Credit Card,Approved
-11/10/2026,6828339,"Fuller, Seth",Basic Monthly,$29.00,Credit Card,Approved
-11/10/2026,1475453,"Gentry, Talia",PT Package - 20 Sessions,"$1,400.00",Credit Card,Approved
-11/10/2026,9120008,"Nolan, Quinn",Personal Training - Single Session,$75.00,Credit Card,Approved
-11/10/2026,5122741,"Wolfe, Isaac",Premium Monthly,$59.00,ACH,Approved
-11/10/2026,9381552,"Jensen, Bella",Personal Training - Single Session,$75.00,Credit Card,Approved
-11/10/2026,2707983,"Abbott, Xavier",Premium Monthly,$59.00,Credit Card,Approved
-11/10/2026,4741923,"Garza, Marco",Premium Monthly,$59.00,ACH,Approved
-11/11/2026,3784531,"Marsh, Jada",Pre-Workout,$39.99,Credit Card,Approved
-11/11/2026,2496987,"Vance, Rosa",Protein Shake,$6.50,Credit Card,Approved
-11/11/2026,4141154,"Ramos, Hector",Premium Monthly,$59.00,ACH,Approved
-11/11/2026,9037326,"Ortega, Elijah",Personal Training - Single Session,$75.00,Credit Card,Approved
-11/11/2026,8243903,"Sutton, Carlos",Basic Monthly,$29.00,Credit Card,Approved
-11/11/2026,3294548,"Ellis, Umar",Premium Monthly,$59.00,Credit Card,Approved
-11/11/2026,6997151,"Irwin, Tara",Premium Monthly,$59.00,ACH,Approved
-11/11/2026,6458113,"Nolan, Zoe",Student Monthly,$24.00,ACH,Approved
-11/11/2026,5361415,"Nolan, Gabe",10 Class Pack,$150.00,Credit Card,Approved
-11/11/2026,1240194,"Nash, Zoe",Basic Monthly,$29.00,ACH,Approved
-11/11/2026,766754,"Lowe, Jada",Student Monthly,$24.00,ACH,Approved
-11/12/2026,9361704,"Sutton, Mila",Basic Monthly,$29.00,Credit Card,Approved
-11/12/2026,4628972,"Quintero, Isaac",Premium Monthly,$59.00,Credit Card,Approved
-11/12/2026,7182668,"Sutton, Andre",Premium Monthly,$59.00,ACH,Approved
-11/12/2026,5807197,"Zamora, Jada",Student Monthly,$24.00,Credit Card,Approved
-11/12/2026,5107072,"Yoder, Cody",Premium Monthly,$59.00,Credit Card,Approved
-11/12/2026,8783481,"Kemp, Owen",Bottled Water,$2.00,Credit Card,Declined
-11/12/2026,2130113,"Fuller, Ximena",Basic Monthly,$29.00,Credit Card,Approved
-11/12/2026,9767227,"Quintero, Seth",Personal Training - Single Session,$75.00,Credit Card,Approved
-11/12/2026,8030103,"Quintero, Daria",Protein Shake,$6.50,Cash,Approved
-11/12/2026,948731,"Jensen, Gia",Basic Monthly,$29.00,ACH,Approved
-11/12/2026,6918496,"Juarez, Vera",Bottled Water,$2.00,Credit Card,Approved
-11/12/2026,1059074,"Castillo, Vera",Student Monthly,$24.00,Credit Card,Approved
-11/12/2026,5371130,"Zamora, Aiden",Basic Monthly,$29.00,ACH,Approved
-11/12/2026,4827085,"Quintero, Marco",Pre-Workout,$39.99,Cash,Approved
-11/12/2026,7206422,"Hayes, Umar",Personal Training - Single Session,$75.00,Credit Card,Approved
-11/13/2026,4763623,"Zamora, Ivy",Student Monthly,$24.00,ACH,Approved
-11/13/2026,3667281,"Castillo, Lena",Premium Monthly,$59.00,Credit Card,Approved
-11/13/2026,2496987,"Vance, Rosa",Basic Monthly,$29.00,Credit Card,Approved
-11/13/2026,1174176,"Tran, Talia",Personal Training - Single Session,$75.00,Credit Card,Approved
-11/13/2026,7331838,"Park, Jada",Basic Monthly,$29.00,ACH,Approved
-11/13/2026,1475453,"Gentry, Talia",Personal Training - Single Session,$75.00,Credit Card,Approved
-11/13/2026,5175395,"Nash, Ximena",Basic Monthly,$29.00,Credit Card,Approved
-11/13/2026,2036571,"Pruitt, Pablo",Family Monthly,$99.00,ACH,Approved
-11/14/2026,1819583,"Tran, Carlos",Basic Monthly,$29.00,ACH,Approved
-11/14/2026,209031,"Delgado, Gia",Gym T-Shirt,$25.00,Cash,Approved
-11/14/2026,6220868,"Irwin, Ximena",Protein Shake,$6.50,Credit Card,Approved
-11/14/2026,6737601,"Quintero, Rhea",Basic Monthly,$29.00,ACH,Approved
-11/14/2026,4237722,"Valdez, Priya",Basic Monthly,$29.00,ACH,Approved
-11/14/2026,7182668,"Sutton, Andre",Protein Shake,$6.50,Cash,Approved
-11/14/2026,1971534,"Foster, Isaac",Premium Monthly,$59.00,ACH,Approved
-11/14/2026,5329731,"Castillo, Aiden",Basic Monthly,$29.00,Credit Card,Approved
-11/14/2026,4271761,"Mendez, Willa",Student Monthly,$24.00,ACH,Approved
-11/14/2026,3314348,"Gentry, Gabe",Gym T-Shirt,$25.00,Credit Card,Approved
-11/14/2026,4291056,"Salinas, Ximena",Family Monthly,$99.00,Credit Card,Approved
-11/14/2026,7534500,"Garza, Seth",Family Monthly,$99.00,ACH,Approved
-11/14/2026,9169560,"Castillo, Lena",Family Monthly,$99.00,Credit Card,Approved
-11/14/2026,4549368,"Sutton, Vera",Premium Monthly,$59.00,ACH,Approved
-11/14/2026,9010817,"Abbott, Carlos",Premium Monthly,$59.00,Credit Card,Approved
-11/14/2026,4556272,"Gentry, Kira",Pre-Workout,$39.99,Credit Card,Approved
-11/14/2026,1777407,"Pruitt, Quinn",Student Monthly,$24.00,Credit Card,Approved
-11/15/2026,1967825,"Park, Marco",Student Monthly,$24.00,ACH,Approved
-11/15/2026,1558591,"Kemp, Ximena",Basic Monthly,$29.00,ACH,Approved
-11/15/2026,4591946,"Sutton, Tara",Premium Monthly,$59.00,ACH,Approved
-11/15/2026,2209911,"Mendez, Ivy",Premium Monthly,$59.00,Credit Card,Approved
-11/15/2026,627021,"Tate, Ximena",Basic Monthly,$29.00,ACH,Approved
-11/15/2026,4230808,"Kemp, Maya",Premium Monthly,$59.00,ACH,Approved
-11/15/2026,4198412,"Holt, Andre",Family Monthly,$99.00,Credit Card,Approved
-11/15/2026,9404682,"Ibarra, Isaac",Basic Monthly,$29.00,ACH,Approved
-11/15/2026,4827085,"Quintero, Marco",Basic Monthly,$29.00,Credit Card,Approved
-11/15/2026,3515796,"Ramos, Kai",Basic Monthly,$29.00,Credit Card,Approved
-11/16/2026,519610,"Castillo, Cody",Basic Monthly,$29.00,ACH,Approved
-11/16/2026,6450753,"Yoder, Fiona",Basic Monthly,$29.00,Credit Card,Approved
-11/16/2026,5379418,"Underwood, Sam",Student Monthly,$24.00,ACH,Approved
-11/16/2026,3779591,"Ortega, Sam",Basic Monthly,$29.00,Credit Card,Approved
-11/16/2026,1165818,"Holt, Zane",Premium Monthly,$59.00,ACH,Approved
-11/16/2026,5259230,"Ibarra, Olivia",Student Monthly,$24.00,ACH,Approved
-11/16/2026,1008841,"Lowe, Cody",Personal Training - Single Session,$75.00,Credit Card,Approved
-11/16/2026,1751177,"Nolan, Liam",Family Monthly,$99.00,Credit Card,Approved
-11/16/2026,5077931,"Delgado, Carlos",Basic Monthly,$29.00,Credit Card,Approved
-11/16/2026,4549324,"Bishop, Wes",Premium Monthly,$59.00,Credit Card,Approved
-11/16/2026,9213685,"Vance, Kai",Basic Monthly,$29.00,ACH,Approved
-11/17/2026,7178673,"Pruitt, Vera",Basic Monthly,$29.00,ACH,Approved
-11/17/2026,4761907,"Salinas, Xavier",Basic Monthly,$29.00,ACH,Approved
-11/17/2026,9096414,"Ibarra, Noel",Premium Monthly,$59.00,Credit Card,Approved
-11/17/2026,2442608,"Gentry, Isaac",Bottled Water,$2.00,Cash,Approved
-11/17/2026,2784052,"Crane, Umar",Student Monthly,$24.00,Credit Card,Approved
-11/17/2026,6373233,"Tate, Pablo",Family Monthly,$99.00,Credit Card,Approved
-11/17/2026,4546912,"Barnes, Elijah",Basic Monthly,$29.00,ACH,Approved
-11/17/2026,8952897,"Foster, Zoe",Basic Monthly,$29.00,ACH,Approved
-11/17/2026,7450099,"Pruitt, Olivia",Premium Monthly,$59.00,Credit Card,Approved
-11/17/2026,8243903,"Sutton, Carlos",Protein Shake,$6.50,Credit Card,Approved
-11/17/2026,9424245,"Nolan, Sam",Student Monthly,$24.00,Credit Card,Approved
-11/17/2026,6874229,"Ibarra, Hector",10 Class Pack,$150.00,Credit Card,Approved
-11/17/2026,9812650,"Whitaker, Zoe",Student Monthly,$24.00,Credit Card,Approved
-11/17/2026,5404573,"Abbott, Rhea",Basic Monthly,$29.00,ACH,Approved
-11/17/2026,256287,"Crane, Lena",Premium Monthly,$59.00,ACH,Approved
-11/17/2026,9381552,"Jensen, Bella",Protein Shake,$6.50,Credit Card,Approved
-11/18/2026,8578454,"Ortega, Cody",Premium Monthly,$59.00,Credit Card,Approved
-11/18/2026,3326067,"Salinas, Vera",Premium Monthly,$59.00,Credit Card,Approved
-11/18/2026,6502509,"Irwin, Nina",Family Monthly,$99.00,Credit Card,Approved
-11/18/2026,8297443,"Crane, Gia",Basic Monthly,$29.00,ACH,Approved
-11/18/2026,2870370,"Juarez, Elijah",Premium Monthly,$59.00,ACH,Approved
-11/18/2026,3941005,"Ortega, Noel",Basic Monthly,$29.00,ACH,Approved
-11/18/2026,3314348,"Gentry, Gabe",Student Monthly,$24.00,Credit Card,Approved
-11/18/2026,4065789,"Valdez, Liam",Student Monthly,$24.00,ACH,Approved
-11/18/2026,9196526,"Park, Rhea",Basic Monthly,$29.00,Credit Card,Approved
-11/18/2026,9892396,"Gentry, Ethan",Family Monthly,$99.00,ACH,Approved
-11/18/2026,4474922,"Wolfe, Carlos",Student Monthly,$24.00,ACH,Approved
-11/18/2026,4556272,"Gentry, Kira",Basic Monthly,$29.00,ACH,Approved
-11/19/2026,1671945,"Easton, Gabe",Pre-Workout,$39.99,Credit Card,Approved
-11/19/2026,4003402,"Juarez, Noel",Premium Monthly,$59.00,ACH,Approved
-11/19/2026,6477459,"Mendez, Elijah",Basic Monthly,$29.00,ACH,Approved
-11/19/2026,2828882,"Lyons, Daria",Basic Monthly,$29.00,ACH,Approved
+11/10/2026,3844854,"Valdez, Ximena",Premium Monthly,$59.00,Credit Card,Approved
+11/10/2026,828977,"Yoder, Andre",Premium Monthly,$59.00,ACH,Approved
+11/10/2026,3326067,"Salinas, Vera",Premium Monthly,$59.00,ACH,Approved
+11/10/2026,868805,"Gentry, Jonah",Personal Training - Single Session,$75.00,Credit Card,Approved
+11/10/2026,3942788,"Nash, Mila",Premium Monthly,$59.00,ACH,Approved
+11/10/2026,3794634,"Irwin, Liam",Basic Monthly,$29.00,Credit Card,Approved
+11/10/2026,1122698,"Sutton, Carlos",Premium Monthly,$59.00,ACH,Approved
+11/10/2026,9582934,"Quintero, Hector",Personal Training - Single Session,$75.00,Credit Card,Approved
+11/11/2026,4003402,"Juarez, Noel",Premium Monthly,$59.00,Credit Card,Approved
+11/11/2026,3435942,"Irwin, Liam",Basic Monthly,$29.00,Credit Card,Approved
+11/11/2026,3784531,"Marsh, Jada",Basic Monthly,$29.00,ACH,Approved
+11/11/2026,1210460,"Jensen, Wes",Student Monthly,$24.00,ACH,Approved
+11/11/2026,109594,"Zamora, Liam",Premium Monthly,$59.00,Credit Card,Approved
+11/11/2026,4772073,"Crane, Xavier",Premium Monthly,$59.00,Credit Card,Approved
+11/11/2026,1751177,"Nolan, Liam",Family Monthly,$99.00,Credit Card,Approved
+11/11/2026,4549368,"Sutton, Vera",Premium Monthly,$59.00,ACH,Approved
+11/11/2026,1081186,"Ellis, Wes",Basic Monthly,$29.00,ACH,Approved
+11/11/2026,1249597,"Rowe, Xavier",Personal Training - Single Session,$75.00,Credit Card,Approved
+11/11/2026,8587336,"Irwin, Zane",Premium Monthly,$59.00,ACH,Approved
+11/11/2026,4549324,"Bishop, Wes",Premium Monthly,$59.00,Credit Card,Approved
+11/11/2026,4198412,"Holt, Andre",Family Monthly,$99.00,Credit Card,Approved
+11/11/2026,5122741,"Wolfe, Isaac",Premium Monthly,$59.00,Credit Card,Approved
+11/12/2026,5808456,"Vance, Tara",PT Package - 20 Sessions,"$1,400.00",Credit Card,Approved
+11/12/2026,1656017,"Easton, Cody",Premium Monthly,$59.00,Credit Card,Approved
+11/12/2026,7706962,"Easton, Lena",10 Class Pack,$150.00,Credit Card,Approved
+11/12/2026,2828882,"Lyons, Daria",Pre-Workout,$39.99,Credit Card,Approved
+11/12/2026,5540561,"Ibarra, Hector",Basic Monthly,$29.00,Credit Card,Approved
+11/12/2026,2496987,"Vance, Rosa",Basic Monthly,$29.00,ACH,Approved
+11/12/2026,8648432,"Whitaker, Dana",Student Monthly,$24.00,Credit Card,Approved
+11/12/2026,2664251,"Zamora, Sam",Personal Training - Single Session,$75.00,Credit Card,Approved
+11/12/2026,6555324,"Tate, Elijah",Basic Monthly,$29.00,Credit Card,Approved
+11/12/2026,9108867,"Vance, Elijah",Protein Shake,$6.50,Credit Card,Approved
+11/12/2026,2319824,"Duran, Gabe",Premium Monthly,$59.00,Credit Card,Approved
+11/12/2026,7935373,"Duran, Daria",Basic Monthly,$29.00,ACH,Approved
+11/12/2026,8175854,"Ortega, Hector",Student Monthly,$24.00,ACH,Approved
+11/12/2026,7733773,"Lyons, Yara",Family Monthly,$99.00,Credit Card,Approved
+11/12/2026,5361415,"Nolan, Gabe",10 Class Pack,$150.00,Credit Card,Declined
+11/12/2026,941248,"Zamora, Andre",Basic Monthly,$29.00,ACH,Approved
+11/12/2026,2111363,"Holt, Zane",Gym T-Shirt,$25.00,Credit Card,Approved
+11/13/2026,1722631,"Tate, Maya",10 Class Pack,$150.00,Credit Card,Approved
+11/13/2026,7287926,"Hayes, Wes",Premium Monthly,$59.00,Credit Card,Approved
+11/13/2026,3097281,"Jensen, Seth",Basic Monthly,$29.00,Credit Card,Approved
+11/13/2026,3960684,"Park, Olivia",Premium Monthly,$59.00,ACH,Approved
+11/13/2026,1364748,"Hayes, Victor",Premium Monthly,$59.00,ACH,Approved
+11/13/2026,7770955,"Juarez, Seth",Premium Monthly,$59.00,Credit Card,Approved
+11/13/2026,4537001,"Lyons, Andre",Student Monthly,$24.00,ACH,Approved
+11/14/2026,3712365,"Rowe, Cody",Basic Monthly,$29.00,ACH,Approved
+11/14/2026,1438687,"Delgado, Noel",Premium Monthly,$59.00,Credit Card,Approved
+11/14/2026,4591946,"Sutton, Tara",Premium Monthly,$59.00,Credit Card,Approved
+11/14/2026,292619,"Ramos, Talia",Basic Monthly,$29.00,ACH,Approved
+11/14/2026,9149278,"Osborne, Umar",Bottled Water,$2.00,Cash,Approved
+11/14/2026,7450099,"Pruitt, Olivia",Premium Monthly,$59.00,Credit Card,Approved
+11/14/2026,452896,"Bishop, Marco",Pre-Workout,$39.99,Credit Card,Approved
+11/14/2026,3294548,"Ellis, Umar",Premium Monthly,$59.00,Credit Card,Approved
+11/14/2026,4885687,"Whitaker, Zane",Gym T-Shirt,$25.00,Cash,Approved
+11/14/2026,9213685,"Vance, Kai",Basic Monthly,$29.00,ACH,Approved
+11/15/2026,4208603,"Valdez, Owen",10 Class Pack,$150.00,Credit Card,Approved
+11/15/2026,5808456,"Vance, Tara",Personal Training - Single Session,$75.00,Credit Card,Approved
+11/15/2026,4628972,"Quintero, Isaac",Premium Monthly,$59.00,Credit Card,Approved
+11/15/2026,6830428,"Whitaker, Jonah",Pre-Workout,$39.99,Cash,Approved
+11/15/2026,1071823,"Underwood, Jada",Family Monthly,$99.00,Credit Card,Approved
+11/15/2026,9037326,"Ortega, Elijah",Basic Monthly,$29.00,ACH,Approved
+11/16/2026,5018715,"Barnes, Jonah",Student Monthly,$24.00,Credit Card,Approved
+11/16/2026,7182668,"Sutton, Andre",Premium Monthly,$59.00,Credit Card,Approved
+11/16/2026,6373233,"Tate, Pablo",Family Monthly,$99.00,ACH,Approved
+11/16/2026,426765,"Keller, Sam",Student Monthly,$24.00,Credit Card,Approved
+11/16/2026,2209911,"Mendez, Ivy",Premium Monthly,$59.00,Credit Card,Approved
+11/16/2026,4176817,"Crane, Jonah",Premium Monthly,$59.00,ACH,Approved
+11/16/2026,9332926,"Holt, Gabe",Basic Monthly,$29.00,Credit Card,Approved
+11/16/2026,4065789,"Valdez, Liam",Student Monthly,$24.00,ACH,Approved
+11/16/2026,7196887,"Barnes, Gabe",Basic Monthly,$29.00,Credit Card,Approved
+11/16/2026,9900873,"Nash, Yara",Premium Monthly,$59.00,ACH,Approved
+11/16/2026,5371130,"Zamora, Aiden",Basic Monthly,$29.00,ACH,Approved
+11/17/2026,6450753,"Yoder, Fiona",Basic Monthly,$29.00,Credit Card,Approved
+11/17/2026,9361704,"Sutton, Mila",Basic Monthly,$29.00,ACH,Approved
+11/17/2026,7855439,"Underwood, Xavier",10 Class Pack,$150.00,Credit Card,Approved
+11/17/2026,9518194,"Jensen, Jonah",Premium Monthly,$59.00,Credit Card,Approved
+11/17/2026,1971534,"Foster, Isaac",Premium Monthly,$59.00,Credit Card,Declined
+11/17/2026,1421324,"Vance, Gia",Basic Monthly,$29.00,ACH,Approved
+11/17/2026,7199076,"Delgado, Victor",Basic Monthly,$29.00,Credit Card,Approved
+11/17/2026,6793979,"Underwood, Xavier",Premium Monthly,$59.00,Credit Card,Approved
+11/17/2026,5772134,"Barnes, Lena",Premium Monthly,$59.00,Credit Card,Approved
+11/17/2026,7534500,"Garza, Seth",Family Monthly,$99.00,Credit Card,Approved
+11/17/2026,2862152,"Holt, Kai",Student Monthly,$24.00,ACH,Approved
+11/17/2026,9900873,"Nash, Yara",Personal Training - Single Session,$75.00,Credit Card,Approved
+11/17/2026,9010817,"Abbott, Carlos",Premium Monthly,$59.00,Credit Card,Approved
+11/17/2026,4474922,"Wolfe, Carlos",Student Monthly,$24.00,Credit Card,Approved
+11/18/2026,545199,"Gentry, Talia",Basic Monthly,$29.00,ACH,Approved
+11/18/2026,4767265,"Duran, Noel",Basic Monthly,$29.00,ACH,Approved
+11/18/2026,1038483,"Peña, José",Basic Monthly,$29.00,Credit Card,Approved
+11/18/2026,5379418,"Underwood, Sam",Student Monthly,$24.00,Credit Card,Approved
+11/18/2026,3667281,"Castillo, Lena",Premium Monthly,$59.00,ACH,Approved
+11/18/2026,9381590,"Delgado, Gia",10 Class Pack,$150.00,Credit Card,Approved
+11/18/2026,5329731,"Castillo, Aiden",Basic Monthly,$29.00,Credit Card,Declined
+11/18/2026,1174176,"Tran, Talia",Basic Monthly,$29.00,Credit Card,Approved
+11/18/2026,9393261,"Bishop, Xavier",Premium Monthly,$59.00,Credit Card,Approved
+11/18/2026,7935373,"Duran, Daria",Protein Shake,$6.50,Cash,Approved
+11/18/2026,6918496,"Juarez, Vera",Basic Monthly,$29.00,Credit Card,Approved
+11/18/2026,1054280,"Lyons, Zane",Basic Monthly,$29.00,Credit Card,Approved
+11/18/2026,9381552,"Jensen, Bella",Basic Monthly,$29.00,Credit Card,Approved
 11/19/2026,2442608,"Gentry, Isaac",Family Monthly,$99.00,ACH,Approved
-11/19/2026,6793979,"Underwood, Xavier",Premium Monthly,$59.00,Credit Card,Approved
-11/19/2026,3960684,"Park, Olivia",Premium Monthly,$59.00,Credit Card,Approved
-11/19/2026,9169560,"Castillo, Lena",Protein Shake,$6.50,Cash,Approved
-11/19/2026,3285957,"Kemp, Maya",Student Monthly,$24.00,Credit Card,Approved
-11/19/2026,7206422,"Hayes, Umar",Basic Monthly,$29.00,ACH,Approved
+11/19/2026,4093055,"Quintero, Aiden",Premium Monthly,$59.00,Credit Card,Approved
+11/19/2026,5792553,"Ramos, Vera",Basic Monthly,$29.00,ACH,Approved
+11/19/2026,7177999,"Foster, Zane",Premium Monthly,$59.00,ACH,Approved
+11/19/2026,8619948,"Tate, Isaac",Bottled Water,$2.00,Cash,Approved
+11/19/2026,8870838,"Barnes, Gabe",Premium Monthly,$59.00,Credit Card,Approved
+11/19/2026,5404573,"Abbott, Rhea",Basic Monthly,$29.00,Credit Card,Approved
+11/19/2026,5175395,"Nash, Ximena",Basic Monthly,$29.00,Credit Card,Approved
 11/20/2026,1819583,"Tran, Carlos",Personal Training - Single Session,$75.00,Credit Card,Approved
-11/20/2026,545199,"Gentry, Talia",Basic Monthly,$29.00,ACH,Approved
-11/20/2026,7138374,"Tate, Noel",Basic Monthly,$29.00,ACH,Approved
-11/20/2026,9061380,"Duran, Victor",Premium Monthly,$59.00,Credit Card,Approved
-11/20/2026,4508072,"Nolan, Aiden",Basic Monthly,$29.00,Credit Card,Approved
-11/20/2026,3779591,"Ortega, Sam",Personal Training - Single Session,$75.00,Credit Card,Approved
-11/20/2026,8498441,"Nolan, Daria",Personal Training - Single Session,$75.00,Credit Card,Approved
-11/20/2026,8617485,"Wolfe, Ximena",Personal Training - Single Session,$75.00,Credit Card,Approved
-11/20/2026,6373233,"Tate, Pablo",Personal Training - Single Session,$75.00,Credit Card,Approved
-11/20/2026,8997858,"Underwood, Isaac",Basic Monthly,$29.00,ACH,Approved
-11/20/2026,5538436,"Easton, Umar",Personal Training - Single Session,$75.00,Credit Card,Approved
-11/20/2026,3474754,"Duran, Ximena",Personal Training - Single Session,$75.00,Credit Card,Approved
-11/20/2026,3694297,"Foster, Kira",Gym T-Shirt,$25.00,Cash,Approved
-11/20/2026,8035169,"Castillo, Willa",Student Monthly,$24.00,ACH,Declined
+11/20/2026,9516129,"Nash, Dana",Personal Training - Single Session,$75.00,Credit Card,Approved
+11/20/2026,7138374,"Tate, Noel",Personal Training - Single Session,$75.00,Credit Card,Approved
+11/20/2026,6474122,"Ellis, Vera",Premium Monthly,$59.00,Credit Card,Approved
+11/20/2026,4005582,"Rowe, Seth",Student Monthly,$24.00,Credit Card,Approved
+11/20/2026,6060453,"Lyons, Mila",Personal Training - Single Session,$75.00,Credit Card,Approved
+11/20/2026,9142538,"Duran, Cody",Premium Monthly,$59.00,Credit Card,Approved
+11/20/2026,5538436,"Easton, Umar",Personal Training - Single Session,$75.00,Credit Card,Declined
+11/20/2026,1976828,"Castillo, Zane",Personal Training - Single Session,$75.00,Credit Card,Approved
+11/20/2026,1071823,"Underwood, Jada",Personal Training - Single Session,$75.00,Credit Card,Approved
+11/20/2026,1261193,"Nash, Isaac",Basic Monthly,$29.00,Credit Card,Approved
+11/20/2026,2254051,"Valdez, Olivia",Personal Training - Single Session,$75.00,Credit Card,Approved
 11/20/2026,6929332,"Ibarra, Marco",Family Monthly,$99.00,Credit Card,Approved
-11/20/2026,7861611,"Vance, Isaac",Student Monthly,$24.00,ACH,Approved
-11/20/2026,3686084,"Hayes, Umar",Personal Training - Single Session,$75.00,Credit Card,Approved
-11/20/2026,8099183,"Foster, Noel",Personal Training - Single Session,$75.00,Credit Card,Approved
-11/20/2026,3526900,"Gentry, Quinn",Personal Training - Single Session,$75.00,Credit Card,Approved
-11/20/2026,5133115,"Juarez, Rhea",Personal Training - Single Session,$75.00,Credit Card,Approved
-11/20/2026,5404573,"Abbott, Rhea",Personal Training - Single Session,$75.00,Credit Card,Approved
-11/20/2026,4549324,"Bishop, Wes",Personal Training - Single Session,$75.00,Credit Card,Approved
-11/20/2026,1254126,"Ortega, Talia",Personal Training - Single Session,$75.00,Credit Card,Approved
-11/20/2026,952264,"Kemp, Quinn",Family Monthly,$99.00,ACH,Approved
-11/21/2026,4005582,"Rowe, Seth",Student Monthly,$24.00,ACH,Approved
-11/21/2026,5392423,"Juarez, Isaac",Family Monthly,$99.00,Credit Card,Approved
-11/21/2026,3639704,"Ramos, Jonah",Basic Monthly,$29.00,Credit Card,Approved
-11/21/2026,9518194,"Jensen, Jonah",Premium Monthly,$59.00,ACH,Approved
-11/21/2026,3097281,"Jensen, Seth",Basic Monthly,$29.00,Credit Card,Approved
-11/21/2026,2664217,"Juarez, Priya",Premium Monthly,$59.00,Credit Card,Approved
-11/21/2026,2870370,"Juarez, Elijah",Personal Training - Single Session,$75.00,Credit Card,Approved
-11/21/2026,3474754,"Duran, Ximena",Premium Monthly,$59.00,ACH,Approved
-11/21/2026,3794634,"Irwin, Liam",Basic Monthly,$29.00,Credit Card,Approved
-11/21/2026,8030103,"Quintero, Daria",Basic Monthly,$29.00,Credit Card,Approved
-11/21/2026,4291056,"Salinas, Ximena",Personal Training - Single Session,$75.00,Credit Card,Approved
-11/21/2026,941248,"Zamora, Andre",Basic Monthly,$29.00,Credit Card,Approved
-11/21/2026,2295773,"Foster, Aiden",Family Monthly,$99.00,Credit Card,Approved
-11/22/2026,633224,"Ibarra, Jada",Basic Monthly,$29.00,ACH,Approved
-11/22/2026,9986237,"Hayes, Hector",Family Monthly,$99.00,Credit Card,Approved
-11/22/2026,9786361,"Zamora, Pablo",Basic Monthly,$29.00,Credit Card,Approved
-11/22/2026,4543951,"Bishop, Kai",Bottled Water,$2.00,Credit Card,Approved
-11/22/2026,7182668,"Sutton, Andre",Pre-Workout,$39.99,Cash,Approved
-11/22/2026,7394150,"Keller, Yusuf",Pre-Workout,$39.99,Cash,Approved
-11/22/2026,154447,"Osborne, Umar",Basic Monthly,$29.00,ACH,Approved
-11/22/2026,627021,"Tate, Ximena",Pre-Workout,$39.99,Cash,Approved
-11/22/2026,9680513,"Barnes, Gabe",Pre-Workout,$39.99,Cash,Approved
-11/22/2026,1742635,"Lyons, Carlos",10 Class Pack,$150.00,Credit Card,Approved
-11/22/2026,8536429,"Bishop, Yara",Basic Monthly,$29.00,ACH,Approved
-11/22/2026,1054280,"Lyons, Zane",Basic Monthly,$29.00,Credit Card,Approved
-11/22/2026,8587336,"Irwin, Zane",Personal Training - Single Session,$75.00,Credit Card,Approved
-11/23/2026,8578454,"Ortega, Cody",Personal Training - Single Session,$75.00,Credit Card,Approved
-11/23/2026,209031,"Delgado, Gia",Gym T-Shirt,$25.00,Cash,Approved
-11/23/2026,1656017,"Easton, Cody",Premium Monthly,$59.00,ACH,Approved
-11/23/2026,9518194,"Jensen, Jonah",Personal Training - Single Session,$75.00,Credit Card,Approved
-11/23/2026,4518934,"Yoder, Zoe",Premium Monthly,$59.00,ACH,Approved
-11/23/2026,5329731,"Castillo, Aiden",Personal Training - Single Session,$75.00,Credit Card,Approved
-11/23/2026,3752414,"Osborne, Umar",Personal Training - Single Session,$75.00,Credit Card,Approved
-11/23/2026,4549324,"Bishop, Wes",Protein Shake,$6.50,Cash,Approved
-11/23/2026,5955396,"Delgado, Gia",Premium Monthly,$59.00,ACH,Approved
-11/24/2026,2708513,"Mendez, Zane",10 Class Pack,$150.00,Credit Card,Approved
-11/24/2026,3784531,"Marsh, Jada",Basic Monthly,$29.00,ACH,Approved
-11/24/2026,8648432,"Whitaker, Dana",Student Monthly,$24.00,ACH,Approved
-11/24/2026,8617169,"Hayes, Fiona",Basic Monthly,$29.00,ACH,Approved
-11/24/2026,426765,"Keller, Sam",Student Monthly,$24.00,Credit Card,Approved
-11/24/2026,1421324,"Vance, Gia",Basic Monthly,$29.00,ACH,Approved
-11/24/2026,2209911,"Mendez, Ivy",Personal Training - Single Session,$75.00,Credit Card,Approved
-11/24/2026,9393261,"Bishop, Xavier",Personal Training - Single Session,$75.00,Credit Card,Approved
-11/24/2026,3291175,"Ortega, Wes",Student Monthly,$24.00,ACH,Approved
-11/24/2026,9120008,"Nolan, Quinn",Personal Training - Single Session,$75.00,Credit Card,Approved
-11/24/2026,1254126,"Ortega, Talia",Student Monthly,$24.00,ACH,Approved
-11/24/2026,9381552,"Jensen, Bella",Personal Training - Single Session,$75.00,Credit Card,Approved
-11/24/2026,9381552,"Jensen, Bella",Pre-Workout,$39.99,Credit Card,Approved
-11/25/2026,4537923,"Park, Vera",Basic Monthly,$29.00,Credit Card,Approved
-11/25/2026,1422047,"Gentry, Sam",Student Monthly,$24.00,Credit Card,Approved
-11/25/2026,1297935,"Foster, Bella",Premium Monthly,$59.00,ACH,Approved
-11/25/2026,2442608,"Gentry, Isaac",Bottled Water,$2.00,Credit Card,Approved
-11/25/2026,7952574,"Ramos, Ivy",Pre-Workout,$39.99,Credit Card,Approved
-11/25/2026,9037326,"Ortega, Elijah",Personal Training - Single Session,$75.00,Credit Card,Approved
-11/25/2026,9767227,"Quintero, Seth",Basic Monthly,$29.00,ACH,Approved
-11/25/2026,4773212,"Zamora, Gabe",Basic Monthly,$29.00,ACH,Approved
-11/25/2026,6918496,"Juarez, Vera",Basic Monthly,$29.00,ACH,Approved
-11/25/2026,2862152,"Holt, Kai",Student Monthly,$24.00,ACH,Approved
-11/25/2026,4046066,"Nash, Owen",Premium Monthly,$59.00,ACH,Approved
-11/25/2026,7133426,"Castillo, Hector",Basic Monthly,$29.00,ACH,Approved
-11/25/2026,1317071,"Sutton, Kira",Premium Monthly,$59.00,Credit Card,Approved
-11/25/2026,6299635,"Mendez, Kira",Basic Monthly,$29.00,ACH,Approved
-11/26/2026,7636477,"Keller, Jada",Basic Monthly,$29.00,ACH,Approved
-11/26/2026,5808456,"Vance, Tara",Basic Monthly,$29.00,Credit Card,Approved
-11/26/2026,828977,"Yoder, Andre",Premium Monthly,$59.00,ACH,Approved
-11/26/2026,6466205,"Fuller, Hector",Premium Monthly,$59.00,Credit Card,Approved
-11/26/2026,6830428,"Whitaker, Jonah",Family Monthly,$99.00,ACH,Approved
-11/26/2026,1210460,"Jensen, Wes",Student Monthly,$24.00,ACH,Approved
-11/26/2026,6173292,"Duran, Willa",Premium Monthly,$59.00,ACH,Approved
-11/26/2026,4576583,"Zamora, Kira",Family Monthly,$99.00,ACH,Approved
-11/26/2026,7394150,"Keller, Yusuf",Pre-Workout,$39.99,Credit Card,Approved
-11/26/2026,1885277,"Delgado, Vera",Basic Monthly,$29.00,Credit Card,Approved
-11/26/2026,8073915,"Pruitt, Isaac",Premium Monthly,$59.00,Credit Card,Approved
-11/26/2026,6364956,"Ellis, Zoe",Student Monthly,$24.00,Credit Card,Approved
-11/26/2026,9680513,"Barnes, Gabe",Bottled Water,$2.00,Credit Card,Approved
-11/26/2026,9767227,"Quintero, Seth",Personal Training - Single Session,$75.00,Credit Card,Approved
-11/26/2026,1008841,"Lowe, Cody",Premium Monthly,$59.00,Credit Card,Approved
-11/26/2026,136161,"Nash, Seth",Gym T-Shirt,$25.00,Credit Card,Declined
-11/26/2026,5407805,"Castillo, Noel",Student Monthly,$24.00,ACH,Approved
-11/26/2026,2746552,"Osborne, Talia",Family Monthly,$99.00,Credit Card,Approved
-11/26/2026,1895765,"Lowe, Elijah",Premium Monthly,$59.00,Credit Card,Approved
-11/26/2026,7206422,"Hayes, Umar",Personal Training - Single Session,$75.00,Credit Card,Approved
-11/27/2026,3435942,"Irwin, Liam",Basic Monthly,$29.00,Credit Card,Approved
-11/27/2026,4767265,"Duran, Noel",Basic Monthly,$29.00,ACH,Approved
-11/27/2026,7190293,"Barnes, Zoe",10 Class Pack,$150.00,Credit Card,Approved
-11/27/2026,6474122,"Ellis, Vera",Premium Monthly,$59.00,ACH,Approved
-11/27/2026,7706962,"Easton, Lena",Protein Shake,$6.50,Credit Card,Approved
-11/27/2026,4579144,"Park, Tara",Bottled Water,$2.00,Credit Card,Approved
-11/27/2026,2971230,"Barnes, Pablo",Basic Monthly,$29.00,ACH,Approved
-11/27/2026,4207245,"Bishop, Wes",Premium Monthly,$59.00,Credit Card,Approved
-11/27/2026,9142538,"Duran, Cody",Premium Monthly,$59.00,ACH,Approved
-11/27/2026,8253566,"Rowe, Zoe",Basic Monthly,$29.00,Credit Card,Declined
-11/27/2026,1174176,"Tran, Talia",Personal Training - Single Session,$75.00,Credit Card,Approved
-11/27/2026,1291066,"Lowe, Lena",Student Monthly,$24.00,ACH,Approved
-11/27/2026,7206470,"Ramos, Umar",Basic Monthly,$29.00,Credit Card,Approved
-11/27/2026,5792553,"Ramos, Vera",Basic Monthly,$29.00,Credit Card,Approved
-11/27/2026,7177999,"Foster, Zane",Premium Monthly,$59.00,ACH,Approved
-11/27/2026,3217625,"Vance, Xavier",Premium Monthly,$59.00,Credit Card,Approved
-11/27/2026,2111363,"Holt, Zane",Basic Monthly,$29.00,Credit Card,Approved
-11/27/2026,1475453,"Gentry, Talia",Personal Training - Single Session,$75.00,Credit Card,Approved
-11/27/2026,2322252,"Underwood, Gabe",Basic Monthly,$29.00,ACH,Approved
-11/27/2026,4881295,"Vance, Cody",Premium Monthly,$59.00,Credit Card,Approved
-11/27/2026,7451517,"Easton, Mila",Basic Monthly,$29.00,ACH,Approved
-11/28/2026,3712365,"Rowe, Cody",Basic Monthly,$29.00,ACH,Approved
-11/28/2026,7287926,"Hayes, Wes",Premium Monthly,$59.00,Credit Card,Approved
-11/28/2026,6555324,"Tate, Elijah",Basic Monthly,$29.00,Credit Card,Approved
-11/28/2026,3686084,"Hayes, Umar",Basic Monthly,$29.00,ACH,Approved
-11/28/2026,7196887,"Barnes, Gabe",Basic Monthly,$29.00,ACH,Approved
-11/28/2026,4556272,"Gentry, Kira",Protein Shake,$6.50,Credit Card,Approved
-11/29/2026,1939607,"Tran, Vera",10 Class Pack,$150.00,Credit Card,Approved
-11/29/2026,9169560,"Castillo, Lena",Protein Shake,$6.50,Credit Card,Approved
-11/29/2026,8619948,"Tate, Isaac",Bottled Water,$2.00,Cash,Approved
-11/29/2026,4549324,"Bishop, Wes",Bottled Water,$2.00,Credit Card,Approved
-11/30/2026,7952574,"Ramos, Ivy",Protein Shake,$6.50,Credit Card,Approved
-11/30/2026,1008841,"Lowe, Cody",Personal Training - Single Session,$75.00,Credit Card,Approved
+11/20/2026,6854864,"Juarez, Talia",Basic Monthly,$29.00,ACH,Approved
+11/20/2026,3314348,"Gentry, Gabe",Personal Training - Single Session,$75.00,Credit Card,Approved
+11/20/2026,4773212,"Zamora, Gabe",Basic Monthly,$29.00,ACH,Approved
+11/20/2026,7861611,"Vance, Isaac",Personal Training - Single Session,$75.00,Credit Card,Approved
+11/20/2026,1364748,"Hayes, Victor",Personal Training - Single Session,$75.00,Credit Card,Approved
+11/20/2026,347595,"Park, Cody",Premium Monthly,$59.00,Credit Card,Approved
+11/20/2026,136161,"Nash, Seth",Personal Training - Single Session,$75.00,Credit Card,Approved
+11/20/2026,9424245,"Nolan, Sam",Personal Training - Single Session,$75.00,Credit Card,Approved
+11/20/2026,3285957,"Kemp, Maya",Personal Training - Single Session,$75.00,Credit Card,Approved
+11/20/2026,7451517,"Easton, Mila",Personal Training - Single Session,$75.00,Credit Card,Approved
+11/20/2026,3515796,"Ramos, Kai",Basic Monthly,$29.00,ACH,Approved
+11/20/2026,4313115,"Lowe, Liam",Premium Monthly,$59.00,Credit Card,Approved
+11/21/2026,2441057,"Salinas, Owen",Basic Monthly,$29.00,Credit Card,Declined
+11/21/2026,7138374,"Tate, Noel",Basic Monthly,$29.00,Credit Card,Approved
+11/21/2026,7190293,"Barnes, Zoe",10 Class Pack,$150.00,Credit Card,Approved
+11/21/2026,4237722,"Valdez, Priya",Basic Monthly,$29.00,Credit Card,Approved
+11/21/2026,2784052,"Crane, Umar",Student Monthly,$24.00,ACH,Approved
+11/21/2026,5807197,"Zamora, Jada",Student Monthly,$24.00,Credit Card,Approved
+11/21/2026,1976828,"Castillo, Zane",Basic Monthly,$29.00,ACH,Approved
+11/21/2026,2209911,"Mendez, Ivy",Bottled Water,$2.00,Cash,Approved
+11/21/2026,452896,"Bishop, Marco",Family Monthly,$99.00,ACH,Approved
+11/21/2026,1230789,"Underwood, Lena",Student Monthly,$24.00,Credit Card,Approved
+11/21/2026,7935373,"Duran, Daria",Bottled Water,$2.00,Credit Card,Approved
+11/21/2026,3314348,"Gentry, Gabe",Student Monthly,$24.00,ACH,Approved
+11/21/2026,2451868,"Duran, Pablo",Student Monthly,$24.00,ACH,Approved
+11/21/2026,9892396,"Gentry, Ethan",Personal Training - Single Session,$75.00,Credit Card,Approved
+11/21/2026,2295773,"Foster, Aiden",Personal Training - Single Session,$75.00,Credit Card,Approved
+11/21/2026,6299635,"Mendez, Kira",Basic Monthly,$29.00,ACH,Approved
+11/21/2026,4881295,"Vance, Cody",Premium Monthly,$59.00,Credit Card,Approved
+11/21/2026,2353031,"Abbott, Jonah",Student Monthly,$24.00,ACH,Approved
+11/22/2026,7178673,"Pruitt, Vera",Basic Monthly,$29.00,ACH,Approved
+11/22/2026,5808456,"Vance, Tara",Basic Monthly,$29.00,Credit Card,Approved
+11/22/2026,3712365,"Rowe, Cody",Personal Training - Single Session,$75.00,Credit Card,Approved
+11/22/2026,4543951,"Bishop, Kai",Personal Training - Single Session,$75.00,Credit Card,Approved
+11/22/2026,6502509,"Irwin, Nina",Personal Training - Single Session,$75.00,Credit Card,Approved
+11/22/2026,8617485,"Wolfe, Ximena",Family Monthly,$99.00,ACH,Approved
+11/22/2026,8617169,"Hayes, Fiona",Gym T-Shirt,$25.00,Credit Card,Approved
+11/22/2026,8997858,"Underwood, Isaac",Personal Training - Single Session,$75.00,Credit Card,Approved
+11/22/2026,1008841,"Lowe, Cody",Premium Monthly,$59.00,ACH,Approved
+11/22/2026,3686084,"Hayes, Umar",Basic Monthly,$29.00,ACH,Approved
+11/22/2026,9424245,"Nolan, Sam",Student Monthly,$24.00,Credit Card,Approved
+11/22/2026,2111363,"Holt, Zane",Gym T-Shirt,$25.00,Cash,Approved
+11/22/2026,256287,"Crane, Lena",Premium Monthly,$59.00,ACH,Approved
+11/22/2026,3676135,"Holt, Seth",Premium Monthly,$59.00,Credit Card,Approved
+11/22/2026,4669244,"Castillo, Victor",Personal Training - Single Session,$75.00,Credit Card,Approved
+11/22/2026,7206422,"Hayes, Umar",Protein Shake,$6.50,Credit Card,Approved
+11/23/2026,2441057,"Salinas, Owen",Basic Monthly,$29.00,Credit Card,Declined
+11/23/2026,8578454,"Ortega, Cody",Premium Monthly,$59.00,ACH,Approved
+11/23/2026,2778638,"Castillo, Yara",Basic Monthly,$29.00,Credit Card,Approved
+11/23/2026,1722631,"Tate, Maya",Pre-Workout,$39.99,Credit Card,Approved
+11/23/2026,1297935,"Foster, Bella",Premium Monthly,$59.00,ACH,Approved
+11/23/2026,5392423,"Juarez, Isaac",Family Monthly,$99.00,ACH,Approved
+11/23/2026,8977065,"Marsh, Priya",Premium Monthly,$59.00,ACH,Approved
+11/23/2026,9767227,"Quintero, Seth",Bottled Water,$2.00,Credit Card,Approved
+11/23/2026,1682524,"Park, Victor",Personal Training - Single Session,$75.00,Credit Card,Approved
+11/23/2026,1933230,"Valdez, Umar",Premium Monthly,$59.00,Credit Card,Approved
+11/23/2026,136161,"Nash, Seth",Premium Monthly,$59.00,ACH,Approved
+11/23/2026,9404682,"Ibarra, Isaac",Basic Monthly,$29.00,Credit Card,Approved
+11/24/2026,1266941,"Fuller, Mila",Student Monthly,$24.00,ACH,Approved
+11/24/2026,868805,"Gentry, Jonah",Personal Training - Single Session,$75.00,Credit Card,Approved
+11/24/2026,6173292,"Duran, Willa",Premium Monthly,$59.00,Credit Card,Approved
+11/24/2026,890481,"Valdez, Yusuf",Basic Monthly,$29.00,ACH,Approved
+11/24/2026,1165818,"Holt, Zane",Premium Monthly,$59.00,Credit Card,Approved
+11/24/2026,8498441,"Nolan, Daria",Family Monthly,$99.00,ACH,Approved
+11/24/2026,2254051,"Valdez, Olivia",Basic Monthly,$29.00,Credit Card,Declined
+11/24/2026,3941005,"Ortega, Noel",Basic Monthly,$29.00,ACH,Approved
+11/24/2026,4885687,"Whitaker, Zane",10 Class Pack,$150.00,Credit Card,Approved
+11/24/2026,9892396,"Gentry, Ethan",Family Monthly,$99.00,ACH,Approved
+11/24/2026,9582934,"Quintero, Hector",Personal Training - Single Session,$75.00,Credit Card,Approved
+11/24/2026,952264,"Kemp, Quinn",Family Monthly,$99.00,ACH,Approved
+11/25/2026,9516129,"Nash, Dana",Family Monthly,$99.00,Credit Card,Approved
+11/25/2026,4537923,"Park, Vera",Basic Monthly,$29.00,ACH,Approved
+11/25/2026,4763623,"Zamora, Ivy",Student Monthly,$24.00,ACH,Approved
+11/25/2026,6466205,"Fuller, Hector",Premium Monthly,$59.00,ACH,Approved
+11/25/2026,8617169,"Hayes, Fiona",Basic Monthly,$29.00,ACH,Approved
+11/25/2026,2870370,"Juarez, Elijah",Premium Monthly,$59.00,Credit Card,Approved
+11/25/2026,3474754,"Duran, Ximena",Premium Monthly,$59.00,ACH,Approved
+11/25/2026,1230789,"Underwood, Lena",Bottled Water,$2.00,Credit Card,Approved
+11/25/2026,627021,"Tate, Ximena",Basic Monthly,$29.00,ACH,Approved
+11/25/2026,4291056,"Salinas, Ximena",Family Monthly,$99.00,Credit Card,Approved
+11/25/2026,6458113,"Nolan, Zoe",Student Monthly,$24.00,Credit Card,Approved
+11/25/2026,1249597,"Rowe, Xavier",Personal Training - Single Session,$75.00,Credit Card,Approved
+11/25/2026,1240194,"Nash, Zoe",Basic Monthly,$29.00,Credit Card,Approved
+11/25/2026,2111363,"Holt, Zane",Gym T-Shirt,$25.00,Cash,Approved
+11/25/2026,9812650,"Whitaker, Zoe",Student Monthly,$24.00,Credit Card,Approved
+11/25/2026,7451517,"Easton, Mila",Basic Monthly,$29.00,ACH,Approved
+11/25/2026,1895765,"Lowe, Elijah",Premium Monthly,$59.00,ACH,Approved
+11/26/2026,868805,"Gentry, Jonah",Basic Monthly,$29.00,Credit Card,Approved
+11/26/2026,6477459,"Mendez, Elijah",Basic Monthly,$29.00,Credit Card,Approved
+11/26/2026,1625206,"Salinas, Vera",Premium Monthly,$59.00,Credit Card,Approved
+11/26/2026,2664251,"Zamora, Sam",Personal Training - Single Session,$75.00,Credit Card,Approved
+11/26/2026,2254051,"Valdez, Olivia",Basic Monthly,$29.00,Credit Card,Declined
+11/26/2026,8619948,"Tate, Isaac",Family Monthly,$99.00,Credit Card,Approved
+11/26/2026,7133426,"Castillo, Hector",Basic Monthly,$29.00,Credit Card,Approved
+11/26/2026,5407805,"Castillo, Noel",Student Monthly,$24.00,Credit Card,Approved
+11/26/2026,4104485,"Park, Ximena",Student Monthly,$24.00,Credit Card,Approved
+11/27/2026,1819583,"Tran, Carlos",Basic Monthly,$29.00,Credit Card,Approved
+11/27/2026,1558591,"Kemp, Ximena",Basic Monthly,$29.00,Credit Card,Approved
+11/27/2026,209031,"Delgado, Gia",Student Monthly,$24.00,Credit Card,Approved
+11/27/2026,4761907,"Salinas, Xavier",Basic Monthly,$29.00,Credit Card,Approved
+11/27/2026,2828882,"Lyons, Daria",Basic Monthly,$29.00,ACH,Approved
+11/27/2026,7712220,"Bishop, Aiden",Student Monthly,$24.00,ACH,Approved
+11/27/2026,4141154,"Ramos, Hector",Premium Monthly,$59.00,ACH,Approved
+11/27/2026,9324173,"Osborne, Ivy",Basic Monthly,$29.00,ACH,Approved
+11/27/2026,3291175,"Ortega, Wes",Student Monthly,$24.00,ACH,Approved
+11/27/2026,3217625,"Vance, Xavier",Premium Monthly,$59.00,ACH,Approved
+11/27/2026,1249597,"Rowe, Xavier",Basic Monthly,$29.00,Credit Card,Approved
+11/27/2026,8579356,"Garza, Jonah",10 Class Pack,$150.00,Credit Card,Approved
+11/27/2026,4313115,"Lowe, Liam",Gym T-Shirt,$25.00,Credit Card,Approved
+11/28/2026,6122674,"Zamora, Kira",Basic Monthly,$29.00,ACH,Approved
+11/28/2026,6830428,"Whitaker, Jonah",Bottled Water,$2.00,Cash,Approved
+11/28/2026,8379821,"Tran, Owen",Premium Monthly,$59.00,ACH,Approved
+11/28/2026,7952574,"Ramos, Ivy",Premium Monthly,$59.00,ACH,Approved
+11/28/2026,3437174,"Easton, Victor",Student Monthly,$24.00,ACH,Approved
+11/28/2026,8073915,"Pruitt, Isaac",Premium Monthly,$59.00,Credit Card,Approved
+11/28/2026,7331838,"Park, Jada",Basic Monthly,$29.00,Credit Card,Approved
+11/28/2026,7206470,"Ramos, Umar",Basic Monthly,$29.00,ACH,Approved
+11/28/2026,3178418,"Yoder, Xavier",Student Monthly,$24.00,ACH,Declined
+11/28/2026,2890237,"Crane, Hana",Family Monthly,$99.00,Credit Card,Approved
+11/28/2026,2295773,"Foster, Aiden",Family Monthly,$99.00,Credit Card,Approved
+11/29/2026,5808456,"Vance, Tara",Personal Training - Single Session,$75.00,Credit Card,Approved
+11/29/2026,5259230,"Ibarra, Olivia",Protein Shake,$6.50,Cash,Declined

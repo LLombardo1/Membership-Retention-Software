@@ -42,6 +42,7 @@ if st.button("Clear data", disabled=not confirmed):
     queries.log_action(st.session_state["username"], "cleared all data")
     st.session_state.pop("selected_member", None)
     st.session_state.pop("import_result", None)
+    st.session_state.pop("flag_result", None)
     st.success("All member data was deleted.")
 
 st.divider()

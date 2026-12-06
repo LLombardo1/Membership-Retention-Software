@@ -179,3 +179,20 @@ def test_clubready_style_names_and_dates(empty_db):
     times = run_query("SELECT checkin_time FROM checkins ORDER BY checkin_time")["checkin_time"].tolist()
     assert times == ["2026-11-29 07:15:00", "2026-11-30 18:30:00"]  # 2nd row found by barcode
     assert reasons(result) == ["Denied check-in (not a visit)"]
+
+
+def test_declined_payments_are_kept_apart_for_payment_checks(empty_db):
+    payments = ("member_id,item,amount,purchase_date,status\n"
+                "M1,Basic,40,2026-11-01,Approved\n"
+                "M1,Basic,40,2026-11-02,Declined\n")
+    result = upload(("m.csv", MEMBERS), ("payments.csv", payments))
+    assert count("purchases") == 1
+    assert count("declined_payments") == 1
+    assert reasons(result) == ["Declined payment"]
+
+
+def test_class_status_text_is_kept(empty_db):
+    classes = "member_id,class,class_date,status\nM1,Yoga,2026-11-01 09:00,Late Cancel\n"
+    upload(("m.csv", MEMBERS), ("classes.csv", classes))
+    assert fetch_value("SELECT booking_status FROM class_bookings") == "Late Cancel"
+    assert fetch_value("SELECT attended FROM class_bookings") == 0

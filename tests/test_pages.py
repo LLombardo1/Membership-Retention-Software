@@ -86,3 +86,37 @@ def test_logout_returns_to_login_screen(empty_db):
     app.sidebar.button[0].click().run()
     assert "username" not in app.session_state
     assert app.title[0].value == "Member Retention Advisor"
+
+
+def test_pages_after_a_flagging_run(empty_db):
+    from backend import flags
+    from gym_builder import DECLINING, STEADY, add_anchor, add_class, add_member, add_weeks
+
+    add_anchor()
+    add_member("OK")
+    add_weeks("OK", STEADY)
+    add_member("DOWN", price=59)
+    add_weeks("DOWN", DECLINING)
+    add_class("DOWN", "Spin", 30)
+    flags.run_all("owner")
+
+    app = load("pages/at_risk.py", "staff", "Staff")
+    assert not app.exception
+    assert list(app.dataframe[0].value["Severity"]) == ["Medium"]
+
+    app = load("pages/member_detail.py", "staff", "Staff", member="DOWN")
+    assert not app.exception
+    assert any("Went from about 3 to 0.7 visits a week." in text.value for text in app.markdown)
+
+    app = load("pages/member_detail.py", "staff", "Staff", member="OK")
+    assert not app.exception
+
+    app = load("pages/settings.py", "owner", "Owner")
+    assert not app.exception
+    rerun = [button for button in app.button if button.label == "Re-run flagging"]
+    assert rerun
+    rerun[0].click().run()
+    assert any("Flagging run: 0 new, 0 updated" in success.value for success in app.success)
+
+    app = load("pages/settings.py", "staff", "Staff")
+    assert not [button for button in app.button if button.label == "Re-run flagging"]
