@@ -25,30 +25,27 @@ def show_csv_format_help():
         st.write("- If a file's columns aren't recognized, you match them once and the app remembers.")
 
 
-def show_message(entry, filename):
-    """An error, warning or info box that says what's wrong and how to fix it."""
-    text = f"**{filename}**: {entry['text']}"
-    if entry["level"] == "error":
-        text = f"**{filename}** couldn't be read: {entry['text']}"
+def bullet(entry, filename):
+    """One note as a line of text, with its how-to-fix tip."""
+    text = f"- **{filename}**: {entry['text']}"
     if entry.get("fix"):
-        text += f"\n\nHow to fix: {entry['fix']}"
-    {"error": st.error, "warning": st.warning, "info": st.info}[entry["level"]](text)
+        text += f" *How to fix: {entry['fix']}*"
+    return text
 
 
 def show_found_files(files):
-    st.subheader("What we found")
-    rows = []
+    st.dataframe([{"File": file["name"],
+                   "Contains": ", ".join(TYPE_LABELS[t] for t in file["types"]) or file["how"],
+                   "Rows": 0 if file["df"] is None else len(file["df"])} for file in files],
+                 hide_index=True, width="stretch")
     for file in files:
-        rows.append({
-            "File": file["name"],
-            "Contains": ", ".join(TYPE_LABELS[t] for t in file["types"]) or "-",
-            "Rows": 0 if file["df"] is None else len(file["df"]),
-            "How": file["how"],
-        })
-    st.dataframe(rows, hide_index=True, width="stretch")
-    for file in files:
-        for entry in file["messages"]:
-            show_message(entry, file["name"])
+        if file["error"]:
+            st.error(f"**{file['name']}** couldn't be read: {file['error']}")
+    notes = [bullet(entry, file["name"]) for file in files for entry in file["messages"]
+             if entry["level"] != "error"]
+    if notes:
+        with st.expander(f"Notes about these files ({len(notes)})"):
+            st.markdown("\n".join(notes))
 
 
 def show_mapping_form(number, file):
@@ -82,30 +79,32 @@ def show_mapping_form(number, file):
 
 
 def show_results(result):
-    st.subheader("Import results")
-    st.success("Import finished.")
-    for name, outcome in st.session_state.get("price_results", []):
-        st.write(f"**{name}**: {outcome['saved']} plan price(s) saved.")
-        for problem in outcome["problems"]:
-            st.warning(f"**{name}**: {problem}")
-    st.dataframe(result["summary"], hide_index=True, width="stretch")
-    for entry in result["messages"]:
-        show_message(entry, entry["File"])
+    summary = result["summary"]
+    saved = sum(outcome["saved"] for _, outcome in st.session_state.get("price_results", []))
+    text = f"Import finished: {int(summary['Records added'].sum()):,} records added"
+    if saved:
+        text += f", {saved} plan prices saved"
+    st.success(text + ".")
+    st.dataframe(summary, hide_index=True, width="stretch")
 
     skipped = result["skipped"]
-    if skipped.empty:
-        st.write("No rows were skipped.")
-    else:
-        with st.expander(f"Skipped rows ({len(skipped)})"):
-            st.dataframe(skipped, hide_index=True, width="stretch")
-        st.download_button("Download skipped rows", csv_import.spreadsheet_safe(skipped).to_csv(index=False),
-                           file_name="skipped_rows.csv", mime="text/csv")
+    notes = [bullet(entry, entry["File"]) for entry in result["messages"]]
+    notes += [f"- **{name}**: {problem}" for name, outcome in st.session_state.get("price_results", [])
+              for problem in outcome["problems"]]
+    if notes:
+        with st.expander(f"Details ({len(skipped):,} rows skipped)"):
+            st.markdown("\n".join(notes))
+            if not skipped.empty:
+                st.dataframe(skipped, hide_index=True, width="stretch")
+                st.download_button("Download skipped rows",
+                                   csv_import.spreadsheet_safe(skipped).to_csv(index=False),
+                                   file_name="skipped_rows.csv", mime="text/csv")
 
-    st.subheader("Data coverage")
     table, warnings = coverage.get_coverage()
-    st.dataframe(table, hide_index=True, width="stretch")
-    for warning in warnings:
-        st.warning(warning)
+    with st.expander("Data coverage" + (f" ({len(warnings)} gaps)" if warnings else "")):
+        st.dataframe(table, hide_index=True, width="stretch")
+        for warning in warnings:
+            st.markdown(f"- {warning}")
 
     col1, col2 = st.columns(2)
     if col1.button("Go to Members page"):
@@ -131,8 +130,6 @@ if uploads:
 
     price_lists = [file for file in files if file["how"] == "Plan price list"]
     ready = [file for file in files if file["types"]] + price_lists
-    if len(ready) < len(files):
-        st.warning(f"{len(files) - len(ready)} file(s) can't be imported yet (see above). The others can.")
 
     if st.button(f"Import {len(ready)} file(s)", type="primary", disabled=not ready):
         try:
