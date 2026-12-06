@@ -1,5 +1,4 @@
-"""Makes the fake ClubReady exports in tests/test_files/01_clubready and the answer key of who was planted to
-drift away. Run with: python tests/make_clubready.py (the output is the same every time: random.seed(42))."""
+"""Build ClubReady sample exports and the planted-case answer key."""
 
 import csv
 import math

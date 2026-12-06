@@ -1,7 +1,5 @@
 from contextlib import closing
-
 import streamlit as st
-
 from backend import actions, auth
 from backend.database import get_connection
 from flag_cards import show_card
@@ -10,12 +8,11 @@ from page_helpers import page_header, require_login, show_message
 require_login()
 username, role = st.session_state["username"], st.session_state["role"]
 title = "Follow-ups" if role == "Owner" else "My Follow-ups"
-st.session_state["back_to"] = ("pages/follow_ups.py", title)  # the member page's Back button
+st.session_state["back_to"] = ("pages/follow_ups.py", title)
 
 page_header(title)
 show_message()
 
-# Staff only ever see their own follow-ups
 staff = username
 if role == "Owner":
     staff_names = auth.list_staff()

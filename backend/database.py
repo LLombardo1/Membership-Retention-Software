@@ -1,5 +1,4 @@
-"""Connecting to the SQLite database and running SQL.
-Each use opens a connection and closes it, so one page can't lock out another."""
+"""Connect to SQLite and run the app's queries."""
 
 import os
 import sqlite3
@@ -27,7 +26,7 @@ def get_connection():
     conn.execute("PRAGMA journal_mode=WAL")
     conn.execute("PRAGMA busy_timeout=30000")
     conn.execute("PRAGMA foreign_keys = ON")
-    # So SQL can say encrypt(:name), decrypt(m.name) and hash_id(:barcode)
+    # Register encryption helpers for SQL queries.
     conn.create_function("encrypt", 1, auth.encrypt)
     conn.create_function("decrypt", 1, auth.decrypt)
     conn.create_function("hash_id", 1, auth.hash_id)

@@ -6,7 +6,7 @@ from backend import csv_import, queries
 from backend.csv_reader import find_column, read_file
 from backend.database import execute, fetch_one, fetch_value, run_query
 
-MONTHS_AT_RISK = 12  # revenue at risk = monthly price x 12
+MONTHS_AT_RISK = 12
 
 
 def get_plan_prices():

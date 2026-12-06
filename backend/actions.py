@@ -1,17 +1,16 @@
-"""Following up on flagged members (C7) and the owner's answer to an escalation (C8).
-The app never contacts members (FR-08): staff talk to them, then record what happened here."""
+"""Record staff follow-ups and owner decisions."""
 
 import pandas as pd
 
 from backend.queries import log_action
 
 SEVERITIES = ["High", "Medium", "Low"]
-OUTCOMES = ["Re-engaged", "Canceled"]  # these close the follow-up
+OUTCOMES = ["Re-engaged", "Canceled"]
 
-# The choices in the follow-up form, and the status each one sets (None = no change)
+# Shared by the UI and backend checks.
 STEPS = {"Contacted": "Contacted", "Note only": None, "Escalate": "Escalated", "Dismiss": "Dismissed",
          "Re-engaged": None, "Canceled": None}
-DECISIONS = {"Approve": "Approved", "Decline": "Declined"}  # the owner's answer to an escalation
+DECISIONS = {"Approve": "Approved", "Decline": "Declined"}
 NOTE_NEEDED = ["Note only", "Contacted", "Escalate"]
 
 TABS = {
@@ -63,7 +62,7 @@ def record(conn, flag_id, username, step, note=""):
         raise ValueError("Please write a note.")
 
     old = flag["status"]
-    new = "Contacted" if step in DECISIONS else (STEPS.get(step) or old)  # after a decision staff tell the member
+    new = "Contacted" if step in DECISIONS else (STEPS.get(step) or old)  # Return decisions to staff for follow-up.
     outcome = step if step in OUTCOMES else None
     conn.execute("UPDATE flags SET status = ?, outcome = ?, updated_at = datetime('now', 'localtime') WHERE id = ?",
                  (new, outcome or "Open", flag_id))
@@ -91,7 +90,7 @@ def assign(conn, flag_id, username, staff):
         return None
     conn.execute("UPDATE flags SET assigned_to = ?, updated_at = datetime('now', 'localtime') WHERE id = ?",
                  (staff, flag_id))
-    # assigned_to is never NULL on an assignment row ("" = taken back), so the cards can skip these rows
+    # Empty assignment marker means the owner took it back.
     conn.execute("INSERT INTO flag_history (flag_id, username, old_status, new_status, assigned_to) "
                  "VALUES (?, ?, ?, ?, ?)", (flag_id, username, flag["status"], flag["status"], staff or ""))
     log_action(username, "assigned follow-up", f"flag {flag_id} -> {staff or 'nobody'}", conn)
@@ -107,7 +106,6 @@ def assign_all(conn, username, staff):
     return len(ids)
 
 
-# One row per flag, with the member's profile and the flag's newest history row
 ITEM_SQL = """
     SELECT f.id AS flag_id, f.member_id, decrypt(m.name) AS name, m.plan, COALESCE(f.severity, 'Low') AS severity, f.reason,
            f.flag_type, f.signals, f.flag_evidence, f.revenue_at_risk, f.status, f.outcome,
@@ -122,7 +120,6 @@ ITEM_SQL = """
     LEFT JOIN flag_history h ON h.id = (SELECT MAX(id) FROM flag_history
                                         WHERE flag_id = f.id AND assigned_to IS NULL)  -- skip assignment rows
 """
-# Severity first, then revenue at risk (unknown last)
 ORDER = """ORDER BY CASE COALESCE(f.severity, 'Low') WHEN 'High' THEN 1 WHEN 'Medium' THEN 2 ELSE 3 END,
                     f.revenue_at_risk IS NULL, f.revenue_at_risk DESC, f.visit_drop IS NULL, f.visit_drop DESC, name"""
 

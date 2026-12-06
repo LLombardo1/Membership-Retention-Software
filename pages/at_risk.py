@@ -1,8 +1,6 @@
 from contextlib import closing
 from datetime import date
-
 import streamlit as st
-
 from backend import actions, auth, flags, queries
 from backend.database import get_connection
 from page_helpers import money, open_member, page_header, require_login, run_report_button, show_report, stat_row
@@ -10,11 +8,11 @@ from page_helpers import money, open_member, page_header, require_login, run_rep
 PER_PAGE = 15
 
 require_login(owner_only=True)
-st.session_state["back_to"] = ("pages/at_risk.py", "At-Risk Members")  # the member page's Back button
+st.session_state["back_to"] = ("pages/at_risk.py", "At-Risk Members")
 
 _, right = page_header("At-Risk Members")
 run_report_button(right)
-show_report()  # runs before the list is read, so the list is up to date
+show_report()  # Refresh flags before reading the list.
 
 with closing(get_connection()) as conn:
     items = actions.get_open_flags(conn)
@@ -38,7 +36,7 @@ flag_type = col3.selectbox("Flag type", ["All"] + sorted({flag_label(item) for i
 staff = col4.selectbox("Assigned staff", ["All", "Not assigned"] + auth.list_staff())
 
 shown = [item for item in items
-         if (not search or search.strip().lower() in item["name"].lower())  # plain text, not a pattern
+         if (not search or search.strip().lower() in item["name"].lower())  # Treat search text literally.
          and severity in ("All", item["severity"])
          and flag_type in ("All", flag_label(item))
          and staff in ("All", item["assigned_to"] or "Not assigned")]

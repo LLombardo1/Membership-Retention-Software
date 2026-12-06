@@ -1,7 +1,5 @@
 from contextlib import closing
-
 import streamlit as st
-
 from backend import actions, auth, queries
 from backend.database import get_connection
 from flag_cards import show_card
@@ -9,12 +7,11 @@ from page_helpers import money, page_header, require_login, show_message, stat_r
 
 require_login()
 username, role = st.session_state["username"], st.session_state["role"]
-st.session_state["back_to"] = ("pages/dashboard.py", "Dashboard")  # the member page's Back button
+st.session_state["back_to"] = ("pages/dashboard.py", "Dashboard")
 
 middle, _ = page_header("Dashboard", ("Follow-ups" if role == "Owner" else "My Follow-ups", "pages/follow_ups.py"))
 show_message()
 
-# Staff only ever see their own follow-ups
 staff = username
 if role == "Owner":
     picked = middle.selectbox("Staff", ["All staff"] + auth.list_staff(), label_visibility="collapsed")

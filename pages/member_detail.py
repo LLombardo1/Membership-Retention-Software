@@ -1,8 +1,6 @@
 from contextlib import closing
-
 import pandas as pd
 import streamlit as st
-
 from backend import actions, flags, patterns, queries
 from backend.database import get_connection
 from flag_cards import show_card
@@ -13,7 +11,6 @@ username, role = st.session_state["username"], st.session_state["role"]
 
 
 def show(value, suffix="", empty="-"):
-    """None -> '-', so missing data never looks like a zero."""
     return empty if value is None else f"{value}{suffix}"
 
 
@@ -70,7 +67,7 @@ show_message()
 joined = "First seen" if profile and profile["join_date_source"] == "first check-in" else "Joined"
 join_date = (profile["join_date"] if profile else None) or member["join_date"]
 plan = member["plan"] or "No plan"
-if role == "Owner":  # staff never see prices
+if role == "Owner":
     price = member["monthly_price"] if member["monthly_price"] is not None else member["plan_price"]
     plan += f" ({money(price)}/month)" if price is not None else " (price unknown)"
 st.caption(" | ".join([plan, f"{joined} {show(join_date)}", (member["status"] or "Active").capitalize()]))

@@ -65,7 +65,7 @@ def test_a_different_key_raises_instead_of_showing_gibberish(open_page, monkeypa
 
 
 def test_passwords_are_stored_as_bcrypt_hashes(empty_db):
-    for username, password in [("staff", "staff123"), ("owner", "owner123")]:
+    for username, password in [("Staff(Demo)", "123"), ("Owner(Demo)", "123")]:
         stored = auth.get_user(username)["password_hash"]
         assert stored != password
         assert stored.startswith("$2")
@@ -73,16 +73,30 @@ def test_passwords_are_stored_as_bcrypt_hashes(empty_db):
 
 
 def test_right_password_logs_in(empty_db):
-    assert auth.check_login("staff", "staff123")["role"] == "Staff"
-    assert auth.check_login("owner", "owner123")["role"] == "Owner"
+    assert auth.check_login("Staff(Demo)", "123")["role"] == "Staff"
+    assert auth.check_login("Owner(Demo)", "123")["role"] == "Owner"
+
+
+def test_old_default_accounts_are_renamed_and_staff_assignments_are_kept(empty_db):
+    database.execute("DELETE FROM users WHERE username IN ('Staff(Demo)', 'Owner(Demo)')")
+    database.execute("INSERT INTO members (member_id, name) VALUES ('M1', 'Test Member')")
+    database.execute("INSERT INTO flags (member_id, flag_type, assigned_to) "
+                     "VALUES ('M1', 'declining_regular', 'staff')")
+
+    auth.create_default_users()
+
+    assert auth.get_user("staff") is None and auth.get_user("owner") is None
+    assert auth.check_login("Staff(Demo)", "123")["role"] == "Staff"
+    assert auth.check_login("Owner(Demo)", "123")["role"] == "Owner"
+    assert database.fetch_value("SELECT assigned_to FROM flags WHERE member_id = 'M1'") == "Staff(Demo)"
 
 
 def test_wrong_password_or_unknown_user_fails(empty_db):
-    assert auth.check_login("staff", "wrong") is None
-    assert auth.check_login("owner", "staff123") is None
-    assert auth.check_login("nobody", "staff123") is None
+    assert auth.check_login("Staff(Demo)", "wrong") is None
+    assert auth.check_login("Owner(Demo)", "wrong") is None
+    assert auth.check_login("nobody", "123") is None
     assert auth.check_login("", "") is None
-    assert auth.check_login("staff", "x" * 100) is None
+    assert auth.check_login("Staff(Demo)", "x" * 100) is None
 
 
 def test_owner_can_add_staff_accounts(empty_db):
@@ -91,4 +105,4 @@ def test_owner_can_add_staff_accounts(empty_db):
     assert "already" in auth.add_staff("jo.smith", "password2")
     assert "8 to 72" in auth.add_staff("samuel", "short")
     assert "Usernames" in auth.add_staff("a b", "password1")
-    assert auth.list_staff() == ["jo.smith", "staff"]
+    assert set(auth.list_staff()) == {"Staff(Demo)", "jo.smith", "staff"}

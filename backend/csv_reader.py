@@ -71,7 +71,7 @@ MAX_FILE_MB = 50
 MAX_ROWS = 250_000
 # Class bookings and purchases go first so they claim shared headers like "date" and "price"
 DETECT_ORDER = ["class_bookings", "purchases", "checkins", "members"]
-SHARED_FIELDS = ["member_id", "barcode"]  # every kind of data can use these columns
+SHARED_FIELDS = ["member_id", "barcode"]
 
 
 def message(level, text, fix=""):

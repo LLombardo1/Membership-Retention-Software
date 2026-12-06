@@ -1,5 +1,4 @@
-"""C3 Pattern Builder: what is normal for each member. "Today" is the newest check-in, recent is the last
-3 weeks, baseline the 8 weeks before. A field is None when the data it needs wasn't uploaded."""
+"""Build attendance, class and purchase profiles for each member."""
 
 import json
 import math
@@ -9,7 +8,7 @@ from datetime import datetime
 
 import pandas as pd
 
-WEEKS_NEEDED = 11  # 8 baseline weeks + 3 recent weeks
+WEEKS_NEEDED = 11  # Compare an 8-week baseline with 3 recent weeks.
 DAY_NAMES = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
 CATEGORIES = {"PT session": ["training", "pt ", "session", "coach"],
               "smoothie-food": ["shake", "smoothie", "protein", "bar", "water", "drink", "snack", "pre-workout"],
@@ -40,45 +39,48 @@ def time_window(hour):
     return f"{start[:-3]}-{end}" if start[-2:] == end[-2:] else f"{start}-{end}"
 
 
-def visit_stats(visits, as_of, start):
-    """visits: the member's check-in times, oldest first. start: join date or first check-in."""
-    counts = [0] * WEEKS_NEEDED  # visits per week, oldest first
+def _visit_summary(visits, as_of, start):
+    counts = [0] * WEEKS_NEEDED
     for when in visits:
         week_index = days_ago(as_of, when) // 7
         if week_index < WEEKS_NEEDED:
             counts[WEEKS_NEEDED - 1 - week_index] += 1
-    # Baseline weeks the member was around for (a week counts if they'd started by its end); under 4 = too new
     weeks = min(8, math.ceil(((as_of - start).days - 20) / 7)) if start else 0
     weeks = weeks if weeks >= 4 else None
     last6 = counts[-6:]
-    slope = sum((x - 2.5) * (y - sum(last6) / 6) for x, y in enumerate(last6)) / 17.5  # least squares
+    slope = sum((x - 2.5) * (y - sum(last6) / 6) for x, y in enumerate(last6)) / 17.5
     last_visit_days = days_ago(as_of, visits[-1]) if visits else None
 
-    stats = dict.fromkeys(["usual_days", "recent_usual_day_hits", "usual_day_hits_before", "days_per_week_pattern",
-                           "usual_hour", "usual_time_window", "time_consistency", "recent_off_hours_share",
-                           "longest_gap_days"])
-    stats.update({
-        "total_checkins": len(visits),
-        "first_checkin": str(visits[0]) if visits else None,
-        "last_visit": str(visits[-1]) if visits else None,
-        "days_since_last_visit": last_visit_days,
-        "current_gap_days": last_visit_days,
-        "tenure_days": (as_of - start).days if start else None,
-        "baseline_weeks": weeks,
-        "baseline_visits_per_week": round(sum(counts[:8]) / weeks, 2) if weeks else None,
-        "recent_visits_per_week": round(sum(counts[8:]) / 3, 2),
-        "visits_last_week": counts[-1],
-        "weekly_counts": json.dumps(counts),
-        "visits_first_14_days": len([v for v in visits if start and 0 <= (v.date() - start).days < 14]),
-        "trend": "rising" if slope >= 0.2 else "falling" if slope <= -0.2 else "steady",
-    })
+    stats = dict.fromkeys(["usual_days", "recent_usual_day_hits", "usual_day_hits_before",
+                           "days_per_week_pattern", "usual_hour", "usual_time_window", "time_consistency",
+                           "recent_off_hours_share", "longest_gap_days"])
+    stats.update(
+        total_checkins=len(visits),
+        first_checkin=str(visits[0]) if visits else None,
+        last_visit=str(visits[-1]) if visits else None,
+        days_since_last_visit=last_visit_days,
+        current_gap_days=last_visit_days,
+        tenure_days=(as_of - start).days if start else None,
+        baseline_weeks=weeks,
+        baseline_visits_per_week=round(sum(counts[:8]) / weeks, 2) if weeks else None,
+        recent_visits_per_week=round(sum(counts[8:]) / 3, 2),
+        visits_last_week=counts[-1],
+        weekly_counts=json.dumps(counts),
+        visits_first_14_days=len([v for v in visits if start and 0 <= (v.date() - start).days < 14]),
+        trend="rising" if slope >= 0.2 else "falling" if slope <= -0.2 else "steady",
+    )
+    return stats, counts, weeks
+
+
+def visit_stats(visits, as_of, start):
+    """Build the member's visit pattern from oldest to newest check-ins."""
+    stats, counts, weeks = _visit_summary(visits, as_of, start)
 
     baseline = [v for v in visits if is_baseline(as_of, v)] if weeks else []
     recent = [v for v in visits if is_recent(as_of, v)]
     if not baseline:
         return stats
 
-    # Usual days: weekdays with at least 25% of their baseline visits
     usual = sorted(day for day, n in Counter(v.weekday() for v in baseline).items() if n / len(baseline) >= 0.25)
     if usual:
         stats["usual_days"] = ", ".join(DAY_NAMES[day] for day in usual)
@@ -86,7 +88,7 @@ def visit_stats(visits, as_of, start):
         stats["usual_day_hits_before"] = round(len({v.date() for v in baseline if v.weekday() in usual}) / weeks * 3, 1)
     stats["days_per_week_pattern"] = round(len({v.date() for v in baseline}) / weeks, 1)
 
-    # Usual time: the median hour of baseline visits that have a time (date-only uploads are at midnight)
+    # Midnight timestamps come from date-only uploads.
     hours = [v.hour + v.minute / 60 for v in baseline if (v.hour, v.minute) != (0, 0)]
     if len(hours) >= 3:
         usual_hour = statistics.median(hours)
@@ -98,7 +100,6 @@ def visit_stats(visits, as_of, start):
             off = [h for h in recent_hours if abs(h - usual_hour) >= 3]
             stats["recent_off_hours_share"] = round(len(off) / len(recent_hours), 2)
 
-    # Longest gap between baseline visits (counting from the visit just before the baseline)
     before = sorted({v.date() for v in visits if days_ago(as_of, v) >= 77})[-1:]
     days = before + sorted({v.date() for v in baseline})
     if len(days) >= 2:
@@ -114,12 +115,12 @@ def class_stats(bookings, as_of):
         return dict.fromkeys(fields)
     for b in bookings:
         text = b["booking_status"].lower() if isinstance(b["booking_status"], str) else ""
-        b["kind"] = ("late cancel" if "late" in text else "cancelled" if "cancel" in text  # cancelled in time
+        b["kind"] = ("late cancel" if "late" in text else "cancelled" if "cancel" in text
                      else "attended" if b["attended"] == 1 else "no show" if b["attended"] == 0 else "unknown")
     attended = [b for b in bookings if b["kind"] == "attended"]
     recent = [b for b in bookings if is_recent(as_of, b["when"])]
     regular = Counter(b["class_name"] for b in attended if is_baseline(as_of, b["when"])).most_common(1)
-    regular = regular[0][0] if regular and regular[0][1] >= 3 else None  # attended 3+ times in the baseline
+    regular = regular[0][0] if regular and regular[0][1] >= 3 else None
     favorite = Counter(b["class_name"] for b in attended).most_common(1)
     booked = len([b for b in bookings if b["kind"] != "cancelled"])
     return dict(zip(fields, [
@@ -145,7 +146,7 @@ def purchase_stats(purchases, as_of, plans, weeks):
               "top_purchase_category", "recurring_purchase", "last_purchase_date"]
     if purchases is None:
         return dict.fromkeys(fields)
-    # Dues aren't "purchases": items named after a plan, or that say dues/membership
+    # Exclude membership fees from optional spending.
     bought = [p for p in purchases if (p["item"] or "").lower() not in plans
               and not any(word in (p["item"] or "").lower() for word in ["dues", "membership"])]
     baseline = [p for p in bought if is_baseline(as_of, p["when"])]
@@ -157,7 +158,7 @@ def purchase_stats(purchases, as_of, plans, weeks):
         round(sum(p["amount"] for p in baseline) * 30.4 / (weeks * 7), 2) if weeks else None,
         round(sum(p["amount"] for p in recent) * 30.4 / 21, 2),
         Counter(category(p["item"]) for p in bought).most_common(1)[0][0] if bought else None,
-        repeat[0][0] if repeat and repeat[0][1] >= 3 else None,  # bought 3+ times in the baseline
+        repeat[0][0] if repeat and repeat[0][1] >= 3 else None,
         str(bought[-1]["when"])[:10] if bought else None,
     ]))
 
@@ -170,7 +171,7 @@ def membership_stats(member, first_visit, declined, as_of, data_start):
     elif first_visit is not None:
         join_date, source = str(first_visit)[:10], "first check-in"
         if (to_date(join_date) - data_start).days < 14:
-            source = "unknown (visited since the data starts)"  # can't tell if they're new
+            source = "unknown (visited since the data starts)"  # The file doesn't show when they joined.
     else:
         join_date, source = None, None
     return {
@@ -207,7 +208,7 @@ def build_profiles(conn):
 
     members = pd.read_sql_query("SELECT m.*, p.monthly_price AS plan_price FROM members m "
                                 "LEFT JOIN plan_prices p ON p.plan = m.plan", conn)
-    members = members.astype(object).where(members.notna(), None).to_dict("records")  # NaN -> None
+    members = members.astype(object).where(members.notna(), None).to_dict("records")
     visits = read_rows(conn, "SELECT member_id, checkin_time FROM checkins", "checkin_time")
     classes = read_rows(conn, "SELECT * FROM class_bookings", "class_time")
     purchases = read_rows(conn, "SELECT * FROM purchases", "purchase_date")
@@ -224,7 +225,7 @@ def build_profiles(conn):
         profile.update(membership_stats(member, times[0] if times else None,
                                         [d["when"] for d in declined.get(member_id, [])] if has_payments else None,
                                         as_of, data_start))
-        # They may have visited before the join date on file
+        # A check-in can predate the recorded join date.
         starts = [d for d in [to_date(profile["join_date"]), times[0].date() if times else None] if d]
         profile.update(visit_stats(times, as_of, min(starts) if starts else None))
         profile.update(class_stats(classes.get(member_id, []) if classes else None, as_of))

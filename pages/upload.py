@@ -1,8 +1,6 @@
 import io
 import os
-
 import streamlit as st
-
 from backend import csv_import, csv_reader, prices
 from backend.csv_reader import FIELDS, REQUIRED, TYPE_LABELS
 from page_helpers import page_header, progress_box, require_login, run_report_button, show_report, stat_row
@@ -18,7 +16,6 @@ CSV_FORMAT = """
 | Purchases | member_id, item, amount, purchase_date | payment_status |
 """
 
-# (button label, folder in tests/test_files)
 SAMPLES = [("ClubReady (Main build)", "01_clubready"), ("Test gym: Mindbody", "02_mindbody_style"),
            ("Test gym: Spreadsheet", "03_spreadsheet_export")]
 
@@ -152,7 +149,6 @@ if uploads:
     if st.button("Import files", type="primary", disabled=not ready):
         run_import(files, price_lists)
 
-# The report's results replace the import results
 if "report_ai" in st.session_state:
     st.session_state.pop("import_result", None)
     show_report()

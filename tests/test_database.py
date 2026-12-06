@@ -16,8 +16,10 @@ def test_every_table_is_created(empty_db):
         assert table in tables
 
 
-def test_new_database_has_only_the_two_logins(empty_db):
-    assert count("users") == 2
+def test_new_database_has_demo_and_test_logins(empty_db):
+    assert count("users") == 4
+    assert auth.check_login("Staff(Demo)", "123")["role"] == "Staff"
+    assert auth.check_login("Owner(Demo)", "123")["role"] == "Owner"
     assert count("members") == 0
     assert count("flags") == 0
     assert count("checkins") == 0
@@ -26,7 +28,7 @@ def test_new_database_has_only_the_two_logins(empty_db):
 def test_running_setup_twice_duplicates_nothing(empty_db):
     database.create_tables()
     auth.create_default_users()
-    assert count("users") == 2
+    assert count("users") == 4
 
 
 def test_database_path_comes_from_env(empty_db):
@@ -40,7 +42,7 @@ def test_delete_all_data_keeps_users(empty_db):
     database.delete_all_data()
     assert count("members") == 0
     assert count("flags") == 0
-    assert count("users") == 2
+    assert count("users") == 4
 
 
 def test_reset_all_data_clears_every_table_and_default_users_can_be_restored(empty_db):

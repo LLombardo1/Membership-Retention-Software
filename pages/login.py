@@ -16,7 +16,7 @@ with middle:
         username = st.text_input("Username").strip()
         password = st.text_input("Password", type="password")
         submitted = st.form_submit_button("Log in", type="primary", width="stretch")
-    st.caption("Test logins: staff / staff123 and owner / owner123", text_alignment="center")
+    st.caption("Demo logins: Owner(Demo) / 123 and Staff(Demo) / 123", text_alignment="center")
 
     if submitted:
         user = auth.check_login(username, password)

@@ -89,8 +89,8 @@ The app opens at http://localhost:8501. Stop it with Ctrl + C.
 ## Login accounts
 | Username | Password | Role |
 |----------|----------|------|
-| staff | staff123 | Staff |
-| owner | owner123 | Owner |
+| Staff(Demo) | 123 | Staff |
+| Owner(Demo) | 123 | Owner |
 
 The role comes from the database. The owner can add more staff logins under **Gym Setup > Staff accounts**.
 
@@ -427,7 +427,7 @@ follow-ups, and can never assign or decide: the backend refuses it and writes it
 Every change adds a row to `flag_history` (who, when, the step, the decision, the encrypted note).
 
 ## Demo
-1. Run the app and log in as **owner** / owner123.
+1. Run the app and log in as **Owner(Demo)** / 123.
 2. Open **Upload CSVs** and click **ClubReady (Main build)** (or upload `tests/test_files/01_clubready/`
    by hand: `plan_prices.csv` with `2026-08/`, **Import files**, then each later month).
 3. After the November import click **Run report**, choose AI on or off, and click **Run**. The
@@ -436,11 +436,11 @@ Every change adds a row to `flag_history` (who, when, the step, the decision, th
 4. Open **At-Risk Members**: High flags are at the top, biggest revenue first.
 5. Click a High member's row: read why they were flagged, their visits before vs now and the weekly
    visits chart on the Visits tab.
-6. Open **Follow-ups**, pick **staff** under **Give all unassigned to** and click **Assign**.
-7. Log out and log in as **staff** / staff123. The menu has Dashboard, My Follow-ups, Members and Help.
+6. Open **Follow-ups**, pick **Staff(Demo)** under **Give all unassigned to** and click **Assign**.
+7. Log out and log in as **Staff(Demo)** / 123. The menu has Dashboard, My Follow-ups, Members and Help.
    On **My Follow-ups**, on the first card pick **Contacted**, write a note and **Save**: it moves to the
    **Contacted** tab. On another card pick **Escalate** and write "Wants a freeze".
-8. Log back in as the owner. On **Follow-ups > Escalated** pick **Approve** and Save.
+8. Log back in as **Owner(Demo)**. On **Follow-ups > Escalated** pick **Approve** and Save.
    **Gym Setup > Activity log** lists the uploads, the report runs and each follow-up.
 
 ## Known limitations

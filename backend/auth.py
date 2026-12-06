@@ -3,6 +3,7 @@
 import hashlib
 import hmac
 import re
+from contextlib import closing
 
 import bcrypt
 import streamlit as st
@@ -11,9 +12,10 @@ from cryptography.fernet import Fernet, InvalidToken
 from backend import database
 
 DEFAULT_USERS = [
-    ("staff", "staff123", "Staff"),
-    ("owner", "owner123", "Owner"),
+    ("Staff(Demo)", "123", "Staff"),
+    ("Owner(Demo)", "123", "Owner"),
 ]
+LEGACY_DEFAULTS = {"Staff(Demo)": ("staff", "staff123"), "Owner(Demo)": ("owner", "owner123")}
 
 
 def hash_password(password):
@@ -33,9 +35,21 @@ def get_user(username):
 
 def create_default_users():
     for username, password, role in DEFAULT_USERS:
-        if get_user(username) is None:
+        if get_user(username):
+            continue
+        old_username, old_password = LEGACY_DEFAULTS[username]
+        old_user = get_user(old_username)
+        if old_user and old_user["role"] == role and check_password(old_password, old_user["password_hash"]):
+            with closing(database.get_connection()) as conn, conn:
+                if role == "Staff":
+                    conn.execute("UPDATE flags SET assigned_to = ? WHERE assigned_to = ?", (username, old_username))
+                    conn.execute("UPDATE flag_history SET assigned_to = ? WHERE assigned_to = ?",
+                                 (username, old_username))
+                conn.execute("UPDATE users SET username = ?, password_hash = ? WHERE id = ?",
+                             (username, hash_password(password), old_user["id"]))
+        else:
             database.execute("INSERT INTO users (username, password_hash, role) VALUES (?, ?, ?)",
-                    (username, hash_password(password), role))
+                             (username, hash_password(password), role))
 
 
 def list_users():

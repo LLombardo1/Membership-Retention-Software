@@ -75,11 +75,11 @@ def test_staff_help_only_talks_about_staff_work(open_page):
 def test_login_and_logout(open_page):
     app = open_page("app.py")
     assert app.header[0].value == "Member Retention Advisor" and len(app.sidebar) == 0
-    app.text_input[0].input("owner")
+    app.text_input[0].input("Owner(Demo)")
     app.text_input[1].input("wrong")
     app.button[0].click().run()
     assert app.error[0].value == "Wrong username or password."
-    app.text_input[1].input("owner123")
+    app.text_input[1].input("123")
     app.button[0].click().run()
     assert app.title[0].value == "Dashboard"
     click(app, "Log out")
@@ -204,7 +204,7 @@ def test_gym_setup_resets_everything(open_page):
     assert queries.count_members() == 0
     assert queries.get_setting("gym_name") == ""
     assert auth.check_login("sam", "password1") is None
-    assert auth.check_login("owner", "owner123")["role"] == "Owner"
+    assert auth.check_login("Owner(Demo)", "123")["role"] == "Owner"
     assert fetch_value("SELECT COUNT(*) FROM plan_prices") == 0
     assert fetch_value("SELECT COUNT(*) FROM column_mappings") == 0
     assert fetch_value("SELECT COUNT(*) FROM audit_log") == 0

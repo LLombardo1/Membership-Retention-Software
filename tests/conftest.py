@@ -10,15 +10,20 @@ from backend import auth, database, explain
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TEST_DB_KEY = Fernet.generate_key().decode()
+TEST_USERS = [("staff", auth.hash_password("staff123"), "Staff"),
+              ("owner", auth.hash_password("owner123"), "Owner")]
 
 
 @pytest.fixture
 def empty_db(tmp_path, monkeypatch):
-    """A new database with the tables and the two logins."""
+    """A new database with demo accounts and short test-only usernames."""
     path = tmp_path / "test.db"
     monkeypatch.setenv("RETENTION_DB", str(path))
     database.create_tables()
     auth.create_default_users()
+    for username, password_hash, role in TEST_USERS:
+        database.execute("INSERT INTO users (username, password_hash, role) VALUES (?, ?, ?)",
+                         (username, password_hash, role))
     return path
 
 

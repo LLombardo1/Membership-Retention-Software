@@ -1,5 +1,4 @@
-"""Checking the rows of uploaded files and saving the good ones, the data coverage report, and the sample gyms.
-Members are always saved first."""
+"""Import valid CSV rows and report data coverage."""
 
 import os
 import re
@@ -17,7 +16,7 @@ SAMPLE_DIR = os.path.join(PROJECT_DIR, "tests", "test_files")
 MAX_CELL_LENGTH = 1000
 NUMERIC_DATE = re.compile(r"^(\d{1,2})[/.\-](\d{1,2})[/.\-]\d{2,4}")
 SCIENTIFIC_NUMBER = re.compile(r"^\d+(\.\d+)?[eE][+-]?\d+$")
-LAST_COMMA_FIRST = re.compile(r"^[^\W\d][\w '.\-]*,[\w '.\-]+$")  # "Peña, José"
+LAST_COMMA_FIRST = re.compile(r"^[^\W\d][\w '.\-]*,[\w '.\-]+$")
 FORMULA_START = ("=", "+", "-", "@", "\t", "\r")
 
 # What the owner should do about each reason a row is skipped (None = nothing to do)
@@ -45,13 +44,12 @@ HOW_TO_FIX = {
     "Declined payment": None,
 }
 
-# The date (and time) columns of each kind of data
 DATE_FIELDS = {"members": ("join_date", None), "checkins": ("checkin_date", "checkin_time"),
                "class_bookings": ("class_date", "class_time"), "purchases": ("purchase_date", None)}
-KEPT = "(member kept, plan price used)"  # a note about a row that was still imported
+KEPT = "(member kept, plan price used)"
 
 SAVE_SQL = {
-    # Later uploads fill in member details, but never wipe out ones we already have
+    # Keep existing member details when later rows omit them.
     "members": """INSERT INTO members (member_id, barcode, barcode_hash, name, join_date, plan, monthly_price, status)
                   VALUES (:member_id, encrypt(:barcode), hash_id(:barcode), encrypt(COALESCE(:name, :member_id)),
                           :join_date, :plan, :monthly_price, :status)
@@ -60,13 +58,13 @@ SAVE_SQL = {
                       name = COALESCE(encrypt(:name), name), join_date = COALESCE(:join_date, join_date),
                       plan = COALESCE(:plan, plan), monthly_price = COALESCE(:monthly_price, monthly_price),
                       status = COALESCE(:status, status)""",
-    # "OR IGNORE" + the unique indexes in schema.sql: a re-upload never adds duplicates
+    # Unique indexes protect against duplicate imports.
     "checkins": "INSERT OR IGNORE INTO checkins (member_id, checkin_time) VALUES (:member_id, :checkin_time)",
     "class_bookings": """INSERT OR IGNORE INTO class_bookings (member_id, class_name, class_time, attended, booking_status)
                          VALUES (:member_id, :class_name, :class_time, :attended, :booking_status)""",
     "purchases": """INSERT OR IGNORE INTO purchases (member_id, item, amount, purchase_date)
                     VALUES (:member_id, :item, :amount, :purchase_date)""",
-    # Declined payments aren't income, but the payment_problem flag rule needs them
+    # Keep declined payments for flagging, not revenue.
     "declined": """INSERT OR IGNORE INTO declined_payments (member_id, item, amount, payment_date)
                    VALUES (:member_id, :item, :amount, :purchase_date)""",
 }
@@ -150,62 +148,28 @@ def full_name(name, first_name=None, last_name=None):
 
 
 def read_rows(record_type, df, mapping):
-    """Returns (good rows, problems). Each problem is (row index, reason, the field it's about)."""
+    """Return valid rows and row problems."""
     def column(field):
         return df[mapping[field]].tolist() if mapping.get(field) in df.columns else [None] * len(df)
 
     ids, barcodes = column("member_id"), column("barcode")
     if record_type == "members" and not mapping.get("member_id"):
-        ids = barcodes  # no ID column, so the barcode is the member's ID
+        ids = barcodes
     date_field, time_field = DATE_FIELDS[record_type]
     if record_type == "members":
         dates = parse_dates(column(date_field), with_time=False)
-    elif mapping.get(date_field) and time_field:  # separate date and time columns are joined
+    elif mapping.get(date_field) and time_field:
         dates = parse_dates([f"{d} {t or ''}" if clean(d) else None for d, t in zip(column(date_field), column(time_field))])
     else:
         dates = parse_dates(column(date_field if mapping.get(date_field) else time_field))
     values = {field: column(field) for field in mapping}
+    date_name = date_field if mapping.get(date_field) else time_field
 
     good, problems = [], []
     for i in range(len(df)):
         value = {field: values[field][i] for field in values}
         row = {"row": i, "member_id": clean(ids[i]), "barcode": clean(barcodes[i])}
-        problem = note = None
-        if not row["member_id"] and (record_type == "members" or not row["barcode"]):
-            problem = ("Missing member ID", "member_id")
-        elif row["member_id"] and SCIENTIFIC_NUMBER.match(row["member_id"]):
-            problem = ("Member ID is in scientific notation", "member_id")
-        elif record_type == "members":
-            price, price_problem = parse_money(value.get("monthly_price"))
-            join_date = dates[i] if dates[i] and not date_problem(dates[i] + " 00:00:00") else None
-            row.update(name=full_name(value.get("name"), value.get("first_name"), value.get("last_name")),
-                       join_date=join_date, plan=clean(value.get("plan")), monthly_price=price,
-                       status=parse_status(value.get("status")))
-            if price_problem:  # a bad price doesn't drop the member: their plan's price is used instead
-                note = (f"Monthly price is {price_problem} {KEPT}", "monthly_price")
-        elif record_type == "class_bookings" and not clean(value.get("class_name")):
-            problem = ("Missing class name", "class_name")
-        elif not dates[i]:
-            problem = ("Missing or unreadable date", date_field if mapping.get(date_field) else time_field)
-        elif date_problem(dates[i]):
-            problem = (date_problem(dates[i]), date_field if mapping.get(date_field) else time_field)
-        elif record_type == "checkins":
-            row["checkin_time"] = dates[i]
-            if (clean(value.get("denied")) or "").lower() in ("yes", "y", "true", "1"):
-                problem = ("Denied check-in (not a visit)", "denied")
-        elif record_type == "class_bookings":
-            row.update(class_name=clean(value["class_name"]), class_time=dates[i],
-                       attended=parse_attended(value.get("attended")), booking_status=clean(value.get("attended")))
-        else:  # purchases
-            amount, amount_problem = parse_money(value.get("amount"))
-            row.update(item=clean(value.get("item")), amount=amount, purchase_date=dates[i],
-                       declined=(clean(value.get("payment_status")) or "").lower() == "declined")
-            if amount is None:
-                problem = (f"Amount is {amount_problem or 'missing'}", "amount")
-
-        too_long = any(len(str(v or "")) > MAX_CELL_LENGTH for v in value.values())
-        if not problem and too_long:
-            problem = ("Value too long (over 1,000 characters)", None)
+        problem, note = _read_row(record_type, row, value, dates[i], date_name)
         if problem:
             problems.append((i, *problem))
         else:
@@ -213,6 +177,42 @@ def read_rows(record_type, df, mapping):
             if note:
                 problems.append((i, *note))
     return good, problems
+
+
+def _read_row(record_type, row, value, date, date_name):
+    problem = note = None
+    if not row["member_id"] and (record_type == "members" or not row["barcode"]):
+        problem = ("Missing member ID", "member_id")
+    elif row["member_id"] and SCIENTIFIC_NUMBER.match(row["member_id"]):
+        problem = ("Member ID is in scientific notation", "member_id")
+    elif record_type == "members":
+        price, price_problem = parse_money(value.get("monthly_price"))
+        join_date = date if date and not date_problem(date + " 00:00:00") else None
+        row.update(name=full_name(value.get("name"), value.get("first_name"), value.get("last_name")),
+                   join_date=join_date, plan=clean(value.get("plan")), monthly_price=price,
+                   status=parse_status(value.get("status")))
+        if price_problem:
+            note = (f"Monthly price is {price_problem} {KEPT}", "monthly_price")
+    elif record_type == "class_bookings" and not clean(value.get("class_name")):
+        problem = ("Missing class name", "class_name")
+    elif not date or date_problem(date):
+        problem = (date_problem(date) if date else "Missing or unreadable date", date_name)
+    elif record_type == "checkins":
+        row["checkin_time"] = date
+        if (clean(value.get("denied")) or "").lower() in ("yes", "y", "true", "1"):
+            problem = ("Denied check-in (not a visit)", "denied")
+    elif record_type == "class_bookings":
+        row.update(class_name=clean(value["class_name"]), class_time=date,
+                   attended=parse_attended(value.get("attended")), booking_status=clean(value.get("attended")))
+    else:
+        amount, amount_problem = parse_money(value.get("amount"))
+        row.update(item=clean(value.get("item")), amount=amount, purchase_date=date,
+                   declined=(clean(value.get("payment_status")) or "").lower() == "declined")
+        if amount is None:
+            problem = (f"Amount is {amount_problem or 'missing'}", "amount")
+    if not problem and any(len(str(v or "")) > MAX_CELL_LENGTH for v in value.values()):
+        problem = ("Value too long (over 1,000 characters)", None)
+    return problem, note
 
 
 def spreadsheet_safe(df):
@@ -226,7 +226,7 @@ def skipped_row(item, record_type, index, reason, field):
     headers = df.attrs.get("original_headers", {})
     values = df.iloc[index]
     column = mapping.get(field) or (mapping.get("barcode") if field == "member_id" else None)
-    return {"File": item["name"], "Row": int(df.index[index]) + 2,  # row 1 is the header
+    return {"File": item["name"], "Row": int(df.index[index]) + 2,  # Convert to a one-based row number.
             "Type": TYPE_LABELS[record_type], "Column": headers.get(column, column or ""), "Reason": reason,
             "Row data": ", ".join(f"{headers.get(c, c)}={values[c][:100]}" for c in mapping.values() if values[c])}
 
@@ -259,10 +259,10 @@ def make_messages(jobs, skipped):
 def remove_duplicates(jobs, skipped):
     """Keep the first copy of a row seen in any file. Members are then merged into one row per ID."""
     for record_type in TYPE_LABELS:
-        seen = {}  # row -> the file it was first seen in
+        seen = {}
         for number, job in enumerate(jobs):
             rows = job["rows"].get(record_type, [])
-            combined = record_type == "members" and len(job["item"]["types"]) > 1  # details repeat on every row
+            combined = record_type == "members" and len(job["item"]["types"]) > 1  # Combined files repeat member details.
             unique = []
             for row in rows:
                 key = tuple(v for k, v in row.items() if k != "row")
@@ -270,12 +270,12 @@ def remove_duplicates(jobs, skipped):
                     seen[key] = number
                     unique.append(row)
                 elif record_type == "members" and seen[key] != number:
-                    job["already"] += 1  # the same member in a later month's member list
+                    job["already"] += 1  # Monthly exports can repeat members.
                 elif not combined:
                     skipped.append(skipped_row(job["item"], record_type, row["row"], "Exact duplicate", None))
             if record_type == "members":
                 merged = {}
-                for row in unique:  # later rows fill in details the earlier ones were missing
+                for row in unique:  # Later rows may fill earlier gaps.
                     existing = merged.setdefault(row["member_id"], dict(row))
                     existing.update({k: v for k, v in row.items() if existing[k] is None})
                 unique = list(merged.values())
@@ -328,8 +328,7 @@ def save_activity(conn, jobs, skipped):
 
 
 def import_files(prepared_files, username, progress=None):
-    """Files from csv_reader.prepare_file(). Returns {"summary", "skipped", "messages", "added"}.
-    progress(step, text) is called for steps 1-2 of the Upload page's progress box."""
+    """Import prepared files and return their results."""
     skipped, jobs = [], []
     for number, item in enumerate(prepared_files, start=1):
         if progress:
@@ -385,7 +384,6 @@ def names_in_file(item):
     return {clean(i): full_name(n) for i, n in zip(df[id_column], df[name_column]) if clean(i)}
 
 
-# (label, table, date column, what it enables)
 DATA_TYPES = [
     ("Members", "members", "join_date", "Member names, plans and revenue at risk"),
     ("Check-ins", "checkins", "checkin_time", "Visit drop-off checks (required)"),

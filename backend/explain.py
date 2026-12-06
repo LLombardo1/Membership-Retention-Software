@@ -1,6 +1,4 @@
-"""C5 Explanation Generator + C6 Explanation Checker: Gemini writes 2 sentences for each open flag.
-Free quota: 25 members a request (10 for Gemma), 5 s apart, 50 a day, the next model on a 429.
-Anything that fails or doesn't pass the checker keeps the template sentences."""
+"""Write and check short explanations for open flags."""
 
 import hashlib
 import json
@@ -17,13 +15,13 @@ from backend.queries import log_action
 from backend.database import get_connection
 
 GEMINI_URL = "https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
-MODELS = ["gemini-3.5-flash-lite", "gemini-3.1-flash-lite", "gemma-4-31b-it"]  # tried in this order
-BATCH_SIZE = 25  # members per request for Gemini models
+MODELS = ["gemini-3.5-flash-lite", "gemini-3.1-flash-lite", "gemma-4-31b-it"]
+BATCH_SIZE = 25
 GEMMA_BATCH_SIZE = 10
-MAX_REQUESTS_PER_DAY = 50  # counted in the activity log, across all models
+MAX_REQUESTS_PER_DAY = 50  # Count all models in the activity log.
 SECONDS_BETWEEN_REQUESTS = 5
-TIMEOUT = 45  # seconds
-MAX_WORDS = 30  # per sentence
+TIMEOUT = 45
+MAX_WORDS = 30
 PROMPT_VERSION = "4-no-plan"  # part of the saved hash, so answers from an older prompt are written again
 WINDOWS = {3.0, 8.0}  # "the last 3 weeks" and "the 8 weeks before": in the prompt, so not invented numbers
 
@@ -86,15 +84,14 @@ def evidence_hash(facts):
 
 def numbers_in(text):
     """Every number in a piece of text, rounded to 1 decimal. Words "one" to "twelve" count too."""
-    text = re.sub(r"(\d),(\d)", r"\1\2", text)  # 1,234 -> 1234
+    text = re.sub(r"(\d),(\d)", r"\1\2", text)  # Remove thousands separators before parsing.
     found = [float(n) for n in re.findall(r"\d+(?:\.\d+)?", text)]
     found += [WORD_NUMBERS[word] for word in re.findall(r"[a-z]+", text.lower()) if word in WORD_NUMBERS]
     return {round(n, 1) for n in found}
 
 
 def allowed_numbers(facts):
-    """Every number in the facts (also inside text like "5-7 AM"), plus each one rounded to a whole number,
-    so "about 4" is fine for 3.62."""
+    """Return numbers present in facts, including rounded values."""
     allowed = set()
     for value in facts.values():
         for part in value if isinstance(value, list) else [value]:
@@ -112,8 +109,7 @@ def allowed_numbers(facts):
 
 
 def plain_times(text):
-    """'5-7 a.m.' -> '5-7 AM', so the dots in a.m. / p.m. don't look like the end of a sentence.
-    When a.m. ends the sentence too ('...at 7 a.m. They...' or the very end), one dot is kept: '7 AM.'"""
+    """Normalize time abbreviations before splitting sentences."""
     text = re.sub(r"\b([aApP])\.[mM]\.(?=\s+[A-Z]|\s*$)", lambda m: m.group(1).upper() + "M.", text)
     return re.sub(r"\b([aApP])\.[mM]\.", lambda m: m.group(1).upper() + "M", text)
 
@@ -127,7 +123,7 @@ def split_sentences(text):
 def has_personal_info(text, name):
     if "@" in text or URL.search(text):
         return True
-    for match in re.findall(r"[\d\s\-()+.]{7,}", text):  # 7+ digits with spaces, dashes or brackets
+    for match in re.findall(r"[\d\s\-()+.]{7,}", text):  # Detect phone-like values with punctuation.
         if sum(c.isdigit() for c in match) >= 7:
             return True
     parts = [part for part in re.split(r"[\s,]+", name or "") if len(part) >= 2]
@@ -146,7 +142,7 @@ def check(text, facts, name):
         return "personal info"
     if PROMISE.search(text):
         return "promise"
-    if POLICY.search(text):  # discounts, freezes, prices: staff shouldn't see the AI suggest them
+    if POLICY.search(text):  # Keep staff-facing text away from owner-only topics.
         return "owner topic"
     if not numbers_in(text) <= allowed_numbers(facts) | WINDOWS:
         return "invented number"
@@ -157,7 +153,7 @@ def ask(key, model, facts_list):
     """One request. Returns (answers {id: text}, usageMetadata, problem). problem is None or short, like "HTTP 429"."""
     lines = "\n".join(member_line(number, facts) for number, facts in enumerate(facts_list, start=1))
     config = {"maxOutputTokens": 2000, "temperature": 0.2}
-    if not model.startswith("gemma"):  # Gemma doesn't take it
+    if not model.startswith("gemma"):  # Gemma doesn't support JSON mode.
         config["responseMimeType"] = "application/json"
     body = {"contents": [{"role": "user", "parts": [{"text": PROMPT + "\n\n" + lines}]}], "generationConfig": config}
     response = requests.post(GEMINI_URL.format(model=model), json=body, timeout=TIMEOUT,
@@ -171,7 +167,7 @@ def ask(key, model, facts_list):
     text = "".join(part.get("text", "") for part in parts if not part.get("thought")).strip()
     if "[" not in text:
         return None, usage, "empty answer"
-    items = json.loads(text[text.index("["):text.rindex("]") + 1])  # Gemma can wrap the JSON in other text
+    items = json.loads(text[text.index("["):text.rindex("]") + 1])  # Gemma may add text around the JSON.
     answers = {}
     for item in items:
         if isinstance(item, dict) and str(item.get("id", "")).isdigit():
@@ -216,7 +212,7 @@ def save_answers(batch, answers, counts, username):
     with closing(get_connection()) as conn, conn:
         for number, flag in enumerate(batch, start=1):
             text = answers.get(number)
-            if text is None:  # missing from the answer: tried again next run
+            if text is None:  # Retry missing answers on a later run.
                 counts["left"] += 1
                 continue
             failed_check = check(text, flag["facts"], flag["name"])
@@ -230,8 +226,7 @@ def save_answers(batch, answers, counts, username):
 
 
 def explain_open_flags(username, progress=None):
-    """Explains the open flags whose rule or numbers changed since last time.
-    Returns counts: template = rejected by the checker, left = tried next run."""
+    """Explain open flags whose evidence changed."""
     counts = {"enabled": False, "written": 0, "template": 0, "left": 0, "requests": 0, "failed": 0,
               "stopped": False, "error": None}
     key, models = get_ai_settings()
@@ -263,11 +258,11 @@ def explain_open_flags(username, progress=None):
                         f"({len(queue)} members left, a few seconds apart to respect the free limit)")
         try:
             answers, usage, problem = ask(key, model, [flag["facts"] for flag in batch])
-        except Exception as error:  # timeout, no internet, bad JSON
+        except Exception as error:  # Treat request errors as model failures.
             answers, usage, problem = None, {}, type(error).__name__
         log_action(username, "AI request", f"{model}, {len(batch)} members: " + (problem or (
             f"{usage.get('promptTokenCount', 0)} tokens in, {usage.get('candidatesTokenCount', 0)} out")))
-        if problem:  # move to the next model and retry this batch
+        if problem:  # Try another model after provider errors.
             counts["failed"] += 1
             model_number += 1
             if model_number == len(models):

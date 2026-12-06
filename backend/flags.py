@@ -1,5 +1,4 @@
-"""C4 Flag Detector + Ranker: compares each member's recent weeks with their own profile (patterns.py).
-Each rule returns None, or (a sentence using the real numbers, the numbers it used)."""
+"""Find members whose recent activity matches a retention rule."""
 
 import json
 from contextlib import closing
@@ -57,8 +56,7 @@ def rule_steady_slide(p):
 
 
 def rule_routine_break(p):
-    """At least 60% of baseline visits were within 90 minutes of their usual time, and either they came on at
-    most 1 of their usual days in 3 weeks (when a normal 3 weeks had 3+), or most recent visits were 3+ hours off."""
+    """Flag a break in the member's usual visit days or times."""
     if not regular(p) or (p["time_consistency"] or 0) < 0.6:
         return None
     when = " ".join(x for x in [(p["usual_days"] or "").replace(", ", "/"), p["usual_time_window"]] if x)
@@ -101,8 +99,7 @@ def rule_class_dropoff(p):
 
 
 def rule_spending_stop(p):
-    """Something they bought 3+ times in the baseline not bought for 4 weeks, or monthly spend at or below 50% of
-    the baseline (needs 3+ baseline purchases)."""
+    """Flag a drop in non-membership spending."""
     if p["purchases_baseline"] is None:
         return None
     last = patterns.to_date(p["last_purchase_date"])
@@ -116,17 +113,17 @@ def rule_spending_stop(p):
         return f"Spending fell from about ${before:,.0f} to ${now:,.0f} a month.", numbers
 
 
-# In priority order: the first one found is the flag's main type
+# Keep the main signal consistent when several rules match.
 RULES = {"gone_silent": rule_gone_silent, "declining_regular": rule_declining_regular,
          "new_no_routine": rule_new_no_routine, "steady_slide": rule_steady_slide,
          "routine_break": rule_routine_break, "payment_problem": rule_payment_problem,
          "class_dropoff": rule_class_dropoff, "spending_stop": rule_spending_stop}
-VISIT_RULES = ["declining_regular", "gone_silent", "steady_slide", "routine_break"]  # need 11 weeks of check-ins
+VISIT_RULES = ["declining_regular", "gone_silent", "steady_slide", "routine_break"]  # Need a full history.
 MINOR_RULES = ["steady_slide", "routine_break", "class_dropoff", "spending_stop", "payment_problem"]
 LABELS = {name: name.replace("_", " ").capitalize() for name in RULES}
 SEVERITY_RANK = {"High": 3, "Medium": 2, "Low": 1}
 
-# The template's 2nd sentence (why check in now), by the flag's main type
+# Why a check-in helps for each main signal.
 WHY = {
     "gone_silent": "They used to come in every week, so a friendly call now could bring them back.",
     "declining_regular": "They were a steady regular, so a quick hello could catch a problem early.",
@@ -142,7 +139,7 @@ TEMPLATE_STEPS = {"gone_silent": "Call this week", "declining_regular": "Call th
 
 
 def template_reason(evidence):
-    names = [name for name in RULES if name in evidence]  # priority order
+    names = [name for name in RULES if name in evidence]
     return f"{evidence[names[0]].get('text', '')} {WHY[names[0]]}".strip()
 
 
@@ -171,8 +168,7 @@ def combine_severity(signals):
 
 
 def update_outcomes(conn, username, still_flagged=()):
-    """Canceled members' flags close as Canceled. Members back to 75%+ of their baseline in each of the last
-    2 weeks (and no rule firing any more) close as Re-engaged."""
+    """Close flags for canceled members or those who return to their baseline."""
     done = {"Re-engaged": 0, "Canceled": 0}
     for flag in conn.execute("SELECT id, member_id, status FROM flags "
                              "WHERE status != 'Dismissed' AND outcome = 'Open'").fetchall():
@@ -196,12 +192,12 @@ def update_outcomes(conn, username, still_flagged=()):
 
 
 def save_flag(conn, p, evidence, severity, flag_id=None):
-    names = [name for name in RULES if name in evidence]  # priority order
+    names = [name for name in RULES if name in evidence]
     values = (names[0], json.dumps(names), severity, json.dumps(evidence),
               p["baseline_visits_per_week"] - p["recent_visits_per_week"] if p["baseline_visits_per_week"] else None,
               template_reason(evidence), prices.revenue_at_risk(p["member_id"]))
     if flag_id:
-        # New evidence: the old AI explanation no longer fits, so go back to the template until explain runs
+        # New evidence makes the saved explanation stale.
         conn.execute("UPDATE flags SET flag_type = ?, signals = ?, severity = ?, flag_evidence = ?, visit_drop = ?, "
                      "reason = ?, revenue_at_risk = ?, explanation = NULL, "
                      "suggested_step = NULL, explanation_source = 'template', "
@@ -213,7 +209,7 @@ def save_flag(conn, p, evidence, severity, flag_id=None):
 
 
 def run_flagging(conn, username):
-    """Check every profile. One open flag per member: new signals are merged in, never duplicated."""
+    """Merge new signals into one open flag per member."""
     weeks = patterns.weeks_of_checkins(conn)
     visit_rules = weeks >= patterns.WEEKS_NEEDED
     note = "" if visit_rules else f" Visit rules skipped: need 11 weeks of check-ins, have {weeks}."
@@ -221,7 +217,7 @@ def run_flagging(conn, username):
     at_risk = {}
     for (member_id,) in conn.execute("SELECT member_id FROM member_profiles").fetchall():
         p = patterns.get_profile(conn, member_id)
-        # Only active members on a plan that renews (not class packs or $0 plans)
+        # Ignore inactive and nonrenewing memberships.
         if (p["status"] or "active").lower() == "active" and p["is_recurring"] != 0:
             found = find_signals(p, visit_rules)
             if found:
@@ -232,7 +228,7 @@ def run_flagging(conn, username):
     for member_id, (p, found) in at_risk.items():
         flag = conn.execute("SELECT * FROM flags WHERE member_id = ? AND status != 'Dismissed' AND outcome = 'Open'",
                             (member_id,)).fetchone()
-        if flag:  # merge into the open flag, and never lower its severity
+        if flag:
             old = json.loads(flag["flag_evidence"] or "{}")
             merged = {**old, **found}
             severity = max(combine_severity(merged), flag["severity"] or "Low", key=SEVERITY_RANK.get)
@@ -240,7 +236,7 @@ def run_flagging(conn, username):
                 save_flag(conn, p, merged, severity, flag["id"])
                 updated += 1
             continue
-        # 28 days of quiet after a Dismiss, unless the member is now High
+        # High risk overrides the dismissal quiet period.
         last = conn.execute("SELECT status, updated_at FROM flags WHERE member_id = ? ORDER BY id DESC LIMIT 1",
                             (member_id,)).fetchone()
         dismissed_lately = (last and last["status"] == "Dismissed" and
@@ -259,8 +255,7 @@ def run_flagging(conn, username):
 
 
 def run_all(username, use_ai=True, progress=None):
-    """The report: build profiles, flag, then let Gemini explain the flags if use_ai and there's a key.
-    progress(step, text) is called for steps 1-3 of the progress box."""
+    """Build profiles, flag members and write explanations when requested."""
     key, _ = explain.get_ai_settings()
     ai_on = use_ai and bool(key)
     queries.log_action(username, f"Report run (AI {'on' if ai_on else 'off'}) by {username}",
@@ -286,7 +281,7 @@ def run_all(username, use_ai=True, progress=None):
         if progress:
             progress(3, "Using template sentences" + (" (AI off)" if not use_ai else " (no AI key)"))
         return result
-    # Any problem with Gemini leaves the template reasons in place
+    # Keep template reasons if AI fails.
     try:
         result["ai"] = explain.explain_open_flags(username, progress)
     except Exception as error:

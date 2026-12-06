@@ -1,9 +1,5 @@
-"""The card for one follow-up, used on the Dashboard, Follow-ups and Member Detail."""
-
 from contextlib import closing
-
 import streamlit as st
-
 from backend import actions, auth, flags
 from backend.database import get_connection
 from page_helpers import money, open_member
@@ -15,7 +11,7 @@ def show_card(item, key="", compact=False, open_button=True):
     k = f"{key}{item['flag_id']}"
     with st.container(border=True):
         top = f"**{item['name']}** &nbsp; :gray-badge[{item['severity']}]"
-        if role == "Owner":  # staff never see money
+        if role == "Owner":
             top += " &nbsp; " + ("price unknown" if item["revenue_at_risk"] is None
                                  else f"{money(item['revenue_at_risk'])}/yr")
         if compact:

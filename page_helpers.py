@@ -1,9 +1,5 @@
-"""Helpers shared by every page: database setup, login check, and the pieces every page is built from."""
-
 import os
-
 import streamlit as st
-
 from backend import auth, database, explain, flags, queries
 
 
@@ -96,7 +92,7 @@ def report_dialog():
     use_ai = st.toggle("Write explanations with AI", value=bool(key), disabled=not key)
     st.caption("Only numbers are sent to the AI, never names." if key else "No AI key set, so template sentences are used.")
     if st.button("Run", type="primary"):
-        st.session_state["report_ai"] = use_ai and bool(key)  # this run only
+        st.session_state["report_ai"] = use_ai and bool(key)
         st.rerun()
 
 
