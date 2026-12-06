@@ -2,6 +2,8 @@
 
 CEN4010 final project.
 
+[Demo walkthrough](DEMO.md)
+
 ## Purpose
 Member Retention Advisor helps independent gyms spot members who are quietly fading out
 (visiting less, skipping their usual classes) before they cancel. Staff review flagged
