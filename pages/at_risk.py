@@ -6,11 +6,14 @@ import streamlit as st
 from backend import actions, auth, flags, queries
 from backend.database import get_connection
 from page_helpers import empty_state, open_member, page_header, require_login, stat_row
+from report import run_report_button, show_report
 
 require_login(owner_only=True)
 st.session_state["back_to"] = ("pages/at_risk.py", "At-Risk Members")  # Member Detail's Back button
 
-page_header("At-Risk Members", "Members > At-Risk Members", ("Owner Review", "pages/owner_review.py"))
+middle, _ = page_header("At-Risk Members", "Members > At-Risk Members", ("Owner Review", "pages/owner_review.py"))
+run_report_button(middle)  # re-run the report without uploading anything
+show_report()  # runs here, before the list below is read, so the list is up to date
 
 with closing(get_connection()) as conn:
     items = actions.get_open_flags(conn)

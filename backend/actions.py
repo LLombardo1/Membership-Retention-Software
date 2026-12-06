@@ -302,7 +302,9 @@ def get_status_summary(conn, this_month=False):
     month = "strftime('%Y-%m', {}) = strftime('%Y-%m', 'now', 'localtime')"
     flags_when = f" AND {month.format('f.created_at')}" if this_month else ""
     members_when = f" WHERE {month.format('join_date')}" if this_month else ""
-    rows = {"Members": conn.execute(f"SELECT COUNT(*) FROM members{members_when}").fetchone()[0],
+    # "Members 0" next to 102 open flags looked broken, so this month's row says what it counts
+    members_label = "New members this month" if this_month else "Members"
+    rows = {members_label: conn.execute(f"SELECT COUNT(*) FROM members{members_when}").fetchone()[0],
             "Open flags": conn.execute(f"SELECT COUNT(*) FROM flags f WHERE {OPEN}{flags_when}").fetchone()[0]}
     for status in ["Confirmed", "Contacted", "Escalated", "Dismissed"]:
         rows[status] = conn.execute(f"SELECT COUNT(*) FROM flags f WHERE f.status = ?{flags_when}",

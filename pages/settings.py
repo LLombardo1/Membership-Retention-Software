@@ -64,19 +64,15 @@ with rules_tab:
                      hide_index=True, width="stretch")
         st.dataframe(pd.DataFrame(flags.SEVERITY_TABLE, columns=["Severity", "When"]), hide_index=True,
                      width="stretch")
-        if st.button("Re-run flagging"):
-            with st.spinner("Checking members and writing explanations..."):
-                result = flags.run_all(username)
-            counts = result["counts"]
-            st.write(f"{result['message']} Open flags: {counts['High']} high, {counts['Medium']} medium, "
-                     f"{counts['Low']} low.")
-            st.caption(explain.summary(result["ai"]))
+        st.caption("To check members again, click **Run report** at the top of At-Risk Members.")
 
     with st.container(border=True):
         st.subheader("AI explanations")
         key, _ = explain.get_ai_settings()
         # Always on: only a missing key means the template sentences are used
-        st.caption("AI explanations: on" if key else "AI explanations: using templates (no key set)")
+        # AI is chosen each time in the Run report pop-up: only a missing key means it can't be used
+        st.caption("AI explanations: on (you can turn them off for one run in the Run report pop-up)" if key
+                   else "AI explanations: using templates (no key set)")
         st.caption("Only numbers and signal names are sent to Gemini. Never names, IDs or contact details.")
 
 with staff_tab, st.container(border=True):

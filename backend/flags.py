@@ -271,31 +271,41 @@ def run_flagging(conn, username):
             "counts": {level: counts.get(level, 0) for level in SEVERITY_RANK}}
 
 
-def run_all(username, progress=None):
+def run_all(username, use_ai=True, progress=None):
     """
-    Build profiles, flag, then let Gemini explain the flags. Used after an upload and by Re-run flagging.
-    progress(step, text) is called for steps 3-5 of the Upload page's progress screen, if given.
+    The report: build profiles, flag, then (if use_ai and there's a key) let Gemini explain the flags.
+    Run from the "Run report" pop-up on Upload CSVs and At-Risk Members. use_ai is the owner's choice for this run.
+    progress(step, text) is called for steps 1-3 of the progress screen, if given.
     The connection is closed before Gemini is asked, so nothing is locked while it answers.
     """
+    key, _ = explain.get_ai_settings()
+    ai_on = use_ai and bool(key)
+    queries.log_action(username, f"Report run (AI {'on' if ai_on else 'off'}) by {username}",
+                       "AI was chosen but no key is set" if use_ai and not key else "")
     if progress:
-        progress(3, "Building member profiles")
+        progress(1, "Building member profiles")
     with closing(get_connection()) as conn:
         if patterns.build_profiles(conn)["as_of"] is None:
             if progress:
-                progress(4, "Finding at-risk members: no check-ins yet, nothing to check")
+                progress(2, "Finding at-risk members: no check-ins yet, nothing to check")
             return {"new": 0, "updated": 0, "outcomes": {"Re-engaged": 0, "Canceled": 0}, "ai": None,
                     "counts": {"High": 0, "Medium": 0, "Low": 0}, "message": "No check-ins yet, nothing to check."}
         if progress:
-            progress(4, "Finding at-risk members")
+            progress(2, "Finding at-risk members")
         result = run_flagging(conn, username)
     if progress:
         counts = result["counts"]
-        progress(4, f"Finding at-risk members ({sum(counts.values())} flagged: {counts['High']} high, "
+        progress(2, f"Finding at-risk members ({sum(counts.values())} flagged: {counts['High']} high, "
                     f"{counts['Medium']} medium, {counts['Low']} low)")
+
+    result["ai"] = None
+    if not ai_on:  # AI off for this run, or no key: Gemini isn't called at all
+        if progress:
+            progress(3, "Using template sentences" + (" (AI off)" if not use_ai else " (no AI key)"))
+        return result
     # Flagging never fails because of Gemini: any problem leaves the template reasons in place
     try:
         result["ai"] = explain.explain_open_flags(username, progress)
     except Exception as error:
         queries.log_action(username, "AI explanations failed", type(error).__name__)
-        result["ai"] = None
     return result

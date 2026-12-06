@@ -46,9 +46,10 @@ backend/            All the logic (no Streamlit code)
 
 tests/              One test file per backend file, plus test_pages.py
     test_files/     4 folders of fake CSV exports to upload by hand
-    make_clubready.py   Makes the fake ClubReady exports in test_files/01_clubready
+    make_clubready.py   Makes the fake ClubReady exports in test_files/01_clubready, and the answer key
+    answer_key/     planted_cases.csv: who the generator planted (read only by test_answer_key, never by the app)
 docs/
-    validation_results.md   What flagging found in the ClubReady files, and how fast
+    validation_results.md   Recall, false flags and speed on the ClubReady files, written by test_answer_key
 .streamlit/
     secrets.toml    Your Gemini key (local only, in .gitignore, never committed)
 ```
@@ -85,11 +86,11 @@ page's address as staff shows "Only the owner can view this page."
 | Owner menu | Page | What it shows |
 |---|---|---|
 | Home | Dashboard | 4 cards (Open Flags, High Risk, Follow-ups Due, Revenue at Risk), today's follow-ups, recent activity, a summary. Filter by staff member. |
-| Members | At-Risk Members | Every open flag in one table with filters (name, severity, flag type, staff). Click a row to open the member. |
+| Members | At-Risk Members | **Run report** at the top (re-run without uploading), then every open flag in one table with filters (name, severity, flag type, staff). Click a row to open the member. |
 | Members | Member Detail | One member: Overview, Visits, Classes, Purchases and History tabs, notes, signals, Update status. With no member picked, a member search. |
 | Follow-ups | Owner Review | Escalations waiting for a decision, assigning follow-ups to staff, staff workload |
 | Follow-ups | All Follow-ups | Everyone's follow-up cards in four tabs: To do, Contacted, Escalated, Done |
-| Data | Upload CSVs | Drop CSV files, match unknown columns, import with a progress screen (reading, importing, profiles, flagging, AI), then results and data coverage |
+| Data | Upload CSVs | Drop CSV files, match unknown columns, **Import files** (only saves rows), then **Run report**: a pop-up to choose AI on or off, and a progress screen (profiles, at-risk members, AI or templates) |
 | Admin | Settings | Plan prices, Flagging rules (and whether AI is on), Staff accounts, Gym, Column mappings, Activity log (and Clear data) |
 | Admin | Help | The owner's guide |
 
@@ -239,7 +240,8 @@ missing class bookings, plans with no price, or fewer than 11 weeks of check-ins
 + the last 3 weeks), and says how to fix each one. Gaps are never filled with made-up data.
 
 ## How flagging works
-After every upload (and from **Settings > Re-run flagging**) the app does two things.
+When the owner clicks **Run report** (on Upload CSVs after importing, or at the top of At-Risk Members) the
+app does two things, then writes the explanations (see AI explanations).
 
 **1. Builds a profile of each member: what is normal for them.** "Today" is the date of the newest
 check-in, so older uploads work any day. The **baseline** is the 8 weeks before the **last 3 weeks**.
@@ -302,15 +304,19 @@ severity, then revenue at risk, then the biggest drop in visits.
 - Every run is written to the activity log ("Flagging run: N new, M updated").
 
 The rule thresholds are shown read-only under **Settings**. Changing one means re-running the tests
-(`tests/test_flagging.py` runs flagging on the full ClubReady files) first. The latest results are in
+(`tests/test_flagging.py::test_answer_key` scores flagging on the ClubReady files against the
+answer key: at least 85% recall, at most 15% false flags, the list in under 5 seconds) first. The latest results are in
 [docs/validation_results.md](docs/validation_results.md).
 
 ## AI explanations
-AI is always on. After each upload (and **Re-run flagging**) Gemini rewrites the reason for every open
-**High** or **Medium** flag as 2 sentences (up to 30 words each), and picks a suggested next step (Call this week, Say hello
-at their usual time, Send a check-in text from staff phone, or Needs owner, which means use **Escalate**).
-Only a missing key turns it off: then the template sentences are used. **Settings > Flagging rules** says
-"AI explanations: on" or "AI explanations: using templates (no key set)".
+The owner chooses AI for each report: **Upload -> Import files -> Run report -> AI on or off** in the
+pop-up (the toggle starts on; it's off and greyed out when no key is set). The choice is for that run only,
+never a saved setting, and each run is logged ("Report run (AI on) by owner"). With AI on, Gemini rewrites
+the reason for every open **High** or **Medium** flag as 2 sentences (up to 30 words each), and picks a
+suggested next step (Call this week, Say hello at their usual time, Send a check-in text from staff phone, or
+Needs owner, which means use **Escalate**). With AI off, or no key, Gemini isn't called and the template
+sentences are used. Members already explained with the same numbers are skipped, so re-running the report
+from At-Risk Members doesn't use up the AI limit. **Settings > Flagging rules** says whether a key is set.
 
 **How the AI works**
 1. Rules in Python find members whose visits dropped.
@@ -334,19 +340,21 @@ should be used with it.
 
 **The request.** A `POST` to
 `https://generativelanguage.googleapis.com/v1beta/models/{LLM_MODEL}:generateContent` with the key in the
-`x-goog-api-key` header, temperature 0.2, JSON answers, a 20-second timeout and up to 10 flags per request.
+`x-goog-api-key` header, temperature 0.2, JSON answers, a 90-second timeout (a batch of 10 can take about a minute) and up to 10 flags per request.
 
 **The checker (C6).** An answer is rejected, and the template kept, if it isn't exactly 2 sentences of at
 most 30 words each, if any number isn't in that member's facts (rounding to a whole number is fine, so
 "about 4" is fine for 3.62, and "two weeks" counts as 2), if it contains an email, phone number, link or the
 member's name, or if it promises anything (free, refund, guarantee, % off...). Each rejection is logged
 with the check that failed, never the text.
-**Policy rule:** if the step or the sentences are about a discount, freeze, pause, price or deal, the step
-becomes "Needs owner" (those are the owner's decision).
+**Owner topics:** sentences about a discount, freeze, pause, price or deal are rejected ("owner topic"), so
+staff never see the AI suggest them, and the template is kept. A suggested step about them becomes
+"Needs owner" (those are the owner's decision).
 
-**It always works.** No key means no request is made. A timeout, an error (like `HTTP 429`, over the free
-limit) or bad JSON stops the calls for that run: the rest use templates, flagging still finishes, and
-they're tried again on the next run. Each run adds one line to the activity log, like "AI explanations: 12
+**It always works.** No key, or AI off, means no request is made. A timeout, an error or bad JSON stops the
+calls for that run: the rest use templates, flagging still finishes, and they're tried again on the next
+run. If the daily limit is hit (`HTTP 429`) the report says "Daily AI limit reached; template sentences used
+for the rest." Each run adds one line to the activity log, like "AI explanations: 12
 written, 2 used template (1 rejected by checker, 1 policy overrides, 0 failed calls)".
 
 **No locked database.** The flags are read and the connection is closed before Gemini is asked; each
@@ -396,8 +404,10 @@ a line to the activity log.
 ## Demo
 1. Run the app and log in as **owner** / owner123.
 2. Open **Upload CSVs** and upload `tests/test_files/01_clubready/plan_prices.csv` with the files in
-   `2026-08/`, click Import, then do the same for `2026-09/`, `2026-10/` and `2026-11/`.
-3. After the November upload the **Members Flagged** card shows how many members are at risk.
+   `2026-08/`, click **Import files**, then do the same for `2026-09/`, `2026-10/` and `2026-11/`.
+3. After the November import click **Run report**, choose AI on or off, and click **Run**. The
+   **Members Flagged** card shows how many members are at risk. (To run it again later, use **Run report**
+   at the top of At-Risk Members.)
 4. Click **At-Risk Members** (top right): High flags are at the top, biggest revenue first.
 5. Click a High member's row: read why they were flagged, their visits before vs now and the weekly
    visits chart on the Visits tab.

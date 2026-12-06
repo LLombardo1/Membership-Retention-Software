@@ -52,10 +52,13 @@ def staff_help():
 def owner_help():
     with st.expander("1. Your weekly routine", expanded=True):
         st.write("1. Export this week's CSV files from your gym software.")
-        st.write("2. Drop them on **Upload CSVs**. The app checks every member right after.")
-        st.write("3. Look over **At-Risk Members**, most urgent first.")
-        st.write("4. On **Owner Review**, assign each follow-up to a staff member.")
-        st.write("5. Check **Owner Review** for escalations (discounts, freezes) and approve or decline them.")
+        st.write("2. Drop them on **Upload CSVs** and click **Import files**. This only saves the rows.")
+        st.write("3. Click **Run report**, choose AI on or off in the pop-up, and click **Run**. The app checks "
+                 "every member and ranks them by risk.")
+        st.write("4. Look over **At-Risk Members**, most urgent first. To run the report again without uploading, "
+                 "use **Run report** at the top of that page.")
+        st.write("5. On **Owner Review**, assign each follow-up to a staff member.")
+        st.write("6. Check **Owner Review** for escalations (discounts, freezes) and approve or decline them.")
 
     with st.expander("2. Which CSV files to upload"):
         st.write("- **Check-ins** (required): member ID and the date/time of each visit.")
@@ -72,14 +75,17 @@ def owner_help():
     with st.expander("4. Flagging rules and AI"):
         st.write("Each member is compared with their own normal: the 8 weeks before the last 3 weeks. The rules "
                  "are listed under **Settings > Flagging rules** and need 11 weeks of check-ins.")
-        st.write("**How the AI works** (always on, as long as a key is set):")
+        st.write("**How the AI works.** You choose AI on or off each time you click **Run report** (it can only "
+                 "be on when a key is set). With AI off, template sentences are used.")
         st.write("1. Rules in Python find members whose visits dropped.")
         st.write("2. Only numbers and signal names are sent to Gemini; never names, IDs or contact details.")
         st.write("3. Gemini writes 2 sentences: what changed and why to check in.")
-        st.write("4. A checker confirms the numbers match, the length is right and there's no personal info or "
-                 "promises; discount/freeze ideas become \"Needs owner\".")
+        st.write("4. A checker confirms the numbers match, the length is right and there's no personal info, "
+                 "promises or discount/freeze ideas (those are your call: the step becomes \"Needs owner\").")
         st.write("5. If anything fails, a template sentence is used instead.")
-        st.write("6. Answers are saved so the same member isn't sent again unless their numbers change.")
+        st.write("6. Answers are saved so the same member isn't sent again unless their numbers change, so "
+                 "re-running the report doesn't use up the daily AI limit. If the limit is reached, the rest get "
+                 "template sentences and are AI-written next time.")
         st.write("The key lives in `.streamlit/secrets.toml` on your computer (never uploaded to GitHub), and in "
                  "**Settings > Secrets** on Streamlit Cloud when the app is deployed. Each card says "
                  "**Source: AI** or **Source: Template**.")

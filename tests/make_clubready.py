@@ -1,8 +1,8 @@
 """
-Makes the fake ClubReady-style exports in tests/test_files/01_clubready (one folder per month).
-Some members are made to drift away (visit less, skip their class, stop buying...) so the app has
-something to find. No list of who they are is written: the app has to find them from the data.
-All names and numbers are made up.
+Makes the fake ClubReady-style exports in tests/test_files/01_clubready (one folder per month)
+and the answer key tests/answer_key/planted_cases.csv. Some members are made to drift away (visit less,
+skip their class, stop buying...). The answer key lists them, so a test can check how many the app finds.
+The app itself never reads the answer key: it has to find them from the data. All names and numbers are made up.
 Run with:  python tests/make_clubready.py
 The output is the same every time (random.seed(42)).
 """
@@ -16,6 +16,7 @@ from datetime import date, timedelta
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = os.path.join(HERE, "test_files", "01_clubready")
+ANSWER_KEY = os.path.join(HERE, "answer_key", "planted_cases.csv")
 AS_OF = date(2026, 11, 30)
 WEEKS = 14
 START = AS_OF - timedelta(days=WEEKS * 7 - 1)  # first day of week 1
@@ -28,6 +29,7 @@ CHECKIN_COLUMNS = ["Club State", "Checkin Date", "Checkin Time", "ClubReady Memb
                    "Barcode", "Membership Type", "Prospect Type", "DOB"]
 CLASS_COLUMNS = ["Class Date", "Class Time", "Class Name", "Instructor", "Client Name",
                  "User ID", "Barcode", "Status"]
+PLANTED_COLUMNS = ["User ID", "Barcode", "case_type", "note"]
 PAYMENT_COLUMNS = ["Transaction Date", "User ID", "Client Name", "Description", "Amount",
                    "Payment Type", "Status"]
 
@@ -443,6 +445,10 @@ def make_dataset(folder, member_count, planted, messy, by_month=True):
     return members, counts
 
 
+def case_type(case):
+    return "decoy" if case.startswith("decoy") else case
+
+
 def load_test_members(folder):
     """The same kind of files for 2,000 members, in one folder (no month split), for the speed test."""
     random.seed(7)
@@ -454,9 +460,16 @@ def load_test_members(folder):
 def main():
     random.seed(42)
     shutil.rmtree(OUT, ignore_errors=True)
-    _, counts = make_dataset(OUT, 350, PLANTED, messy=True)
+    members, counts = make_dataset(OUT, 350, PLANTED, messy=True)
     write_csv(os.path.join(OUT, "plan_prices.csv"), ["Plan", "Monthly Price"],
               [[plan, f"{price:.2f}"] for plan, price in PACKAGES.items()])
+
+    # The answer key: every planted member and what was planted (decoys look a bit off but shouldn't be flagged)
+    planted_rows = [[m["id"], m["barcode"], case_type(m["case"]), m["note"]]
+                    for m in members if m["case"] != "normal"]
+    planted_rows.sort(key=lambda row: (row[2], row[0]))
+    os.makedirs(os.path.dirname(ANSWER_KEY), exist_ok=True)
+    counts["planted_cases.csv"] = write_csv(ANSWER_KEY, PLANTED_COLUMNS, planted_rows)
     for name, rows in counts.items():
         print(f"{name}: {rows} rows")
 

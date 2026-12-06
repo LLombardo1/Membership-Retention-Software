@@ -2,9 +2,10 @@ import io
 
 import streamlit as st
 
-from backend import coverage, csv_import, csv_reader, explain, flags, prices
+from backend import coverage, csv_import, csv_reader, prices
 from backend.csv_columns import FIELDS, REQUIRED, TYPE_LABELS, format_help_table
 from page_helpers import page_header, require_login, stat_row
+from report import run_report_button, show_report
 
 require_login(owner_only=True)
 
@@ -81,25 +82,15 @@ def show_mapping_form(number, file):
 def show_results(result):
     summary = result["summary"]
     skipped = result["skipped"]
-    flag_result = st.session_state.get("flag_result")
-    counts = flag_result["counts"] if flag_result else None
-    ai = flag_result["ai"] if flag_result else None
     saved = sum(outcome["saved"] for _, outcome in st.session_state.get("price_results", []))
     stat_row([("Files", len(summary), f"{saved} plan prices saved" if saved else "imported"),
               ("Rows Loaded", f"{int(summary['Records added'].sum()):,}",
                f"{int(summary['Already imported'].sum()):,} already imported"),
-              ("Rows Skipped", f"{len(skipped):,}", "see Skipped rows below"),
-              ("Members Flagged", sum(counts.values()) if counts else 0,
-               f"{counts['High']} high, {counts['Medium']} medium, {counts['Low']} low" if counts else "-"),
-              ("AI Explanations", ai["written"] if ai else 0,
-               ("written by AI" if ai["enabled"] else "templates used (no key set)") if ai else "-")])
+              ("Rows Skipped", f"{len(skipped):,}", "see Skipped rows below")])
 
     with st.container(border=True):
         st.subheader("Import summary")
         st.dataframe(summary, hide_index=True, width="stretch")
-        if flag_result:
-            st.caption(flag_result["message"])
-            st.caption(explain.summary(flag_result["ai"]))
 
     notes = [bullet(entry, entry["File"]) for entry in result["messages"]]
     notes += [f"- **{name}**: {problem}" for name, outcome in st.session_state.get("price_results", [])
@@ -120,21 +111,22 @@ def show_results(result):
             st.markdown(f"- {warning}")
 
 
-STEPS = 5  # reading, importing, profiles, flagging, AI explanations
+STEPS = 2  # reading files, importing rows (the report is its own step: the Run report button)
 
 
 def run_import(files, price_lists):
-    """The progress screen: a bar and one line per step. The results are kept in session_state."""
+    """The progress screen for importing: a bar and one line per step. The results are kept in session_state.
+    It only saves rows: finding at-risk members is the Run report button."""
     username = st.session_state["username"]
-    for name in ["import_result", "flag_result", "price_results"]:
+    for name in ["import_result", "price_results"]:
         st.session_state.pop(name, None)
 
-    with st.status("Processing your files...", expanded=True) as box:
+    with st.status("Importing your files...", expanded=True) as box:
         bar = st.progress(0.0)
         lines = {}
 
         def progress(step, text):
-            """Called by the backend at each step. A step's line is updated in place (like "batch 2 of 5")."""
+            """Called by the backend at each step. A step's line is updated in place."""
             if step not in lines:
                 lines[step] = st.empty()
             lines[step].write(f"{step}. {text}")
@@ -150,17 +142,9 @@ def run_import(files, price_lists):
                      "the files and upload them again.")
             return
         st.session_state["import_result"] = result
-
-        try:
-            st.session_state["flag_result"] = flags.run_all(username, progress)
-        except Exception as error:
-            box.update(label="Checking members stopped", state="error")
-            st.error(f"Your files were imported ({int(result['summary']['Records added'].sum()):,} rows from "
-                     f"{len(result['summary'])} file(s) are saved), but checking members stopped: {error}.\n\n"
-                     "How to fix: click Re-run flagging under Settings > Flagging rules.")
-            return
         bar.progress(1.0)
-        box.update(label="Done", state="complete")
+        box.update(label=f"Done: {len(result['summary'])} files imported, "
+                         f"{int(result['summary']['Records added'].sum()):,} rows loaded", state="complete")
 
 
 page_header("Upload CSVs", "Data > Upload CSVs", ("At-Risk Members", "pages/at_risk.py"))
@@ -180,16 +164,23 @@ if uploads:
         show_found_files(files)
 
     for number, file in enumerate(files):
-        if not file["error"] and not file["types"]:
+        # A plan price list is read by its own code, so it never needs the members column form
+        if not file["error"] and not file["types"] and file["how"] != "Plan price list":
             with st.container(border=True):
                 show_mapping_form(number, file)
 
     price_lists = [file for file in files if file["how"] == "Plan price list"]
     ready = [file for file in files if file["types"]] + price_lists
 
-    if st.button(f"Import {len(ready)} file(s)", type="primary", disabled=not ready):
+    if st.button("Import files", type="primary", disabled=not ready):
         run_import(files, price_lists)
 
 # Kept in session_state so the results stay on screen after reruns (like downloading)
 if "import_result" in st.session_state:
     show_results(st.session_state["import_result"])
+    # Step 2: the report (flagging, and AI if the owner wants it) is its own button
+    with st.container(border=True):
+        text, button = st.columns([3, 1], vertical_alignment="center")
+        text.write("Files imported. Click Run report to find at-risk members.")
+        run_report_button(button)
+    show_report()

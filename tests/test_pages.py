@@ -169,10 +169,13 @@ def test_pages_after_a_flagging_run(empty_db):
     app = load("pages/member_detail.py", "owner", "Owner", member="OK")
     assert not app.exception
 
-    app = load("pages/settings.py", "owner", "Owner")
-    rerun = [button for button in app.button if button.label == "Re-run flagging"]
-    rerun[0].click().run()
-    assert any("Flagging run: 0 new, 0 updated" in text.value for text in app.markdown)
+    # Re-running from At-Risk Members (Run report; no key, so AI is off): nothing new, the same flag stays
+    app = load("pages/at_risk.py", "owner", "Owner")
+    app.button(key="run_report").click().run()
+    [b for b in app.button if b.label == "Run"][0].click().run()
+    assert not app.exception
+    assert any("Flagging run: 0 new, 0 updated" in text.value for text in app.caption)
+    assert [b.label for b in app.button if b.label == "Re-run flagging"] == []  # gone from Settings
 
 
 def test_at_risk_filters(empty_db):
@@ -270,3 +273,39 @@ def test_menu_loads_for_both_roles(empty_db):
     assert not app.exception
     app = load("app.py", "owner", "Owner")
     assert not app.exception
+
+
+def test_plan_price_file_alone_shows_no_column_form(empty_db):
+    """plan_prices.csv is a "Plan price list": no "Match the columns" form for it, and it can be imported."""
+    path = os.path.join(ROOT, "tests", "test_files", "01_clubready", "plan_prices.csv")
+    app = AppTest.from_file(os.path.join(ROOT, "pages/upload.py"), default_timeout=30)
+    app.session_state["username"], app.session_state["role"] = "owner", "Owner"
+    app.run()
+    with open(path, "rb") as file:
+        app.file_uploader[0].set_value(("plan_prices.csv", file.read(), "text/csv")).run()
+    assert not app.exception
+    assert not [s for s in app.subheader if s.value.startswith("Match the columns")]
+    assert [b for b in app.button if b.label == "Import files"][0].disabled is False
+
+
+def test_dashboard_summary_this_month_says_new_members(empty_db):
+    app = AppTest.from_file(os.path.join(ROOT, "pages/dashboard.py"), default_timeout=30)
+    app.session_state["username"], app.session_state["role"] = "owner", "Owner"
+    app.run()
+    labels = [m.value for m in app.markdown]
+    assert "New members this month" in labels and "Members" not in labels
+    [box for box in app.selectbox if box.label == "Period"][0].select("All time").run()
+    labels = [m.value for m in app.markdown]
+    assert "Members" in labels and "New members this month" not in labels
+
+
+def test_staff_never_see_upload_or_run_report(empty_db):
+    """Upload and At-Risk (the two pages with Run report) are owner only, and not in the staff menu."""
+    for page in ["pages/upload.py", "pages/at_risk.py"]:
+        app = load(page, "staff", "Staff")
+        assert "Only the owner can view this page." in [e.value for e in app.error]
+        assert not [b for b in app.button if b.label in ("Run report", "Import files")]
+    app = AppTest.from_file(os.path.join(ROOT, "app.py"), default_timeout=30)
+    app.session_state["username"], app.session_state["role"] = "staff", "Staff"
+    app.run()
+    assert not [b for b in app.button if b.label == "Run report"]

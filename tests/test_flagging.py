@@ -1,5 +1,6 @@
-"""The flag rules, severity, merging and outcomes (backend/flags.py), and a full run on the ClubReady files."""
+"""The flag rules, severity, merging and outcomes (backend/flags.py), and the ClubReady files with their answer key."""
 
+import csv
 import json
 import os
 import subprocess
@@ -14,6 +15,7 @@ from gym_builder import (DECLINING, STEADY, add_anchor, add_checkin, add_class, 
                          add_purchase, add_weeks, build)
 
 TESTS = Path(__file__).parent
+ANSWER_KEY = TESTS / "answer_key" / "planted_cases.csv"  # read only by test_answer_key, never by the app
 CLUBREADY = Path(__file__).parent / "test_files" / "01_clubready"
 
 
@@ -309,45 +311,89 @@ def import_folder(folder, by_month=True):
         csv_import.import_files(files, "owner")
 
 
-def test_clubready_run(empty_db, tmp_path):
-    """No answer key: the app reads the files, finds who is drifting away on its own, and we check it's sensible."""
+def run_clubready():
+    """Upload the ClubReady files month by month and run flagging, like an owner would.
+    Returns the run's result, {member_id: (severity, signals)} for open flags, and the members that could be flagged."""
     if not (CLUBREADY / "2026-11" / "checkin_export.csv").exists():
         subprocess.run([sys.executable, str(TESTS / "make_clubready.py")], check=True, capture_output=True)
-
     import_folder(CLUBREADY)
     result = flags.run_all("owner")
     conn = get_connection()
-    rows = conn.execute("SELECT member_id, signals, reason FROM flags WHERE outcome = 'Open'").fetchall()
-    flagged = {row["member_id"]: json.loads(row["signals"]) for row in rows}
+    rows = conn.execute("SELECT member_id, severity, signals, reason FROM flags WHERE outcome = 'Open'").fetchall()
+    eligible = [row[0] for row in conn.execute(
+        "SELECT member_id FROM member_profiles WHERE (status IS NULL OR status = 'active') AND is_recurring != 0")]
+    conn.close()
+    flagged = {row["member_id"]: (row["severity"], json.loads(row["signals"])) for row in rows}
+    return result, rows, flagged, eligible
+
+
+def test_clubready_run(empty_db):
+    """The app reads the files and finds who is drifting away on its own (it never sees the answer key)."""
+    _, rows, flagged, eligible = run_clubready()
     # Every template reason has the same shape as the AI's: 2 sentences, what changed + why check in
     for row in rows:
         assert len(explain.split_sentences(row["reason"])) == 2, row["reason"]
-    eligible = fetch_value("SELECT COUNT(*) FROM member_profiles "
-                           "WHERE (status IS NULL OR status = 'active') AND is_recurring != 0")
-    conn.close()
-
-    found = {rule: sum(rule in signals for signals in flagged.values()) for rule in flags.RULES}
-    timing = time_load_test()
-    # docs/validation_results.md is only rewritten on purpose: WRITE_VALIDATION=1 python -m pytest
-    folder = Path(__file__).parent.parent / "docs" if os.environ.get("WRITE_VALIDATION") == "1" else tmp_path
-    write_validation_results(folder, found, len(flagged), eligible, result, timing)
-    assert (folder / "validation_results.md").exists()
-
+    found = {rule: sum(rule in signals for _, signals in flagged.values()) for rule in flags.RULES}
     # Every kind of problem shows up in this data (except a slow slide), so those rules should find someone
     for rule, count in found.items():
         if rule != "steady_slide":
             assert count > 0, f"{rule} found nobody"
     # ...but it shouldn't flag most of the gym either
-    assert len(flagged) / eligible <= 0.5, f"flagged {len(flagged)} of {eligible} members"
+    assert len(flagged) / len(eligible) <= 0.5, f"flagged {len(flagged)} of {len(eligible)} members"
+
+
+# ---------- the answer key: only the test reads it, to score the app ----------
+
+def read_planted():
+    with open(ANSWER_KEY, encoding="utf-8") as file:
+        return list(csv.DictReader(file))
+
+
+def score(planted, flagged):
+    """Recall: for each planted case type, (planted members flagged with that signal, planted members)."""
+    recall = {}
+    for case in flags.RULES:
+        ids = [row["User ID"] for row in planted if row["case_type"] == case]
+        if ids:
+            caught = [i for i in ids if case in flagged.get(i, (None, []))[1]]
+            recall[case] = (len(caught), len(ids))
+    return recall
+
+
+def test_answer_key(empty_db, tmp_path):
+    """A2 targets: at least 85% recall on the planted cases, at most 15% false flags, list loads in under 5 s."""
+    if not ANSWER_KEY.exists():
+        subprocess.run([sys.executable, str(TESTS / "make_clubready.py")], check=True, capture_output=True)
+    result, _, flagged, eligible = run_clubready()
+    planted = read_planted()
+    recall = score(planted, flagged)
+
+    # False flags: members that weren't planted (normal members and decoys) who got a High or Medium flag
+    planted_ids = {row["User ID"] for row in planted if row["case_type"] != "decoy"}
+    unplanted = [m for m in eligible if m not in planted_ids]
+    false_flags = [m for m in unplanted if m in flagged and flagged[m][0] in ("High", "Medium")]
+    any_flags = [m for m in unplanted if m in flagged]
+    false_rate = len(false_flags) / len(unplanted)
+
+    timing = time_load_test()
+    # docs/validation_results.md is only rewritten on purpose: WRITE_VALIDATION=1 python -m pytest
+    folder = Path(__file__).parent.parent / "docs" if os.environ.get("WRITE_VALIDATION") == "1" else tmp_path
+    write_validation_results(folder, recall, false_rate, false_flags, any_flags, unplanted, flagged, result, timing)
+    assert (folder / "validation_results.md").exists()
+
+    for case, (caught, total) in recall.items():
+        assert caught / total >= 0.85, f"{case}: caught {caught} of {total}"
+    assert false_rate <= 0.15, f"false flag rate {false_rate:.0%}"
+    assert timing["list_seconds"] < 5
 
 
 def time_load_test():
-    """Import the 2,000-member files into a second database and time one flagging run."""
+    """Import the 2,000-member files into a second database, time one flagging run and loading the At-Risk list."""
     sys.path.insert(0, str(TESTS))
     import make_clubready
     import os
     import tempfile
-    from backend import auth, database
+    from backend import actions, auth, database
 
     folder = Path(tempfile.mkdtemp())
     make_clubready.load_test_members(folder)
@@ -362,40 +408,65 @@ def time_load_test():
         start = time.time()
         result = flags.run_all("owner")
         seconds = time.time() - start
+        start = time.time()
+        conn = get_connection()
+        listed = len(actions.get_open_flags(conn))  # what the At-Risk Members page loads
+        conn.close()
+        list_seconds = time.time() - start
         members = fetch_value("SELECT COUNT(*) FROM members")
         checkins = fetch_value("SELECT COUNT(*) FROM checkins")
     finally:
         os.environ["RETENTION_DB"] = old_db
-    return {"seconds": seconds, "members": members, "checkins": checkins, "flags": sum(result["counts"].values())}
+    return {"seconds": seconds, "members": members, "checkins": checkins, "flags": sum(result["counts"].values()),
+            "list_seconds": list_seconds, "listed": listed}
 
 
-def write_validation_results(folder, found, flagged_count, eligible, result, timing):
+def write_validation_results(folder, recall, false_rate, false_flags, any_flags, unplanted, flagged, result, timing):
+    signal_counts = {}
+    for member_id in any_flags:
+        for found in flagged[member_id][1]:
+            signal_counts[found] = signal_counts.get(found, 0) + 1
     lines = [
         "# Flagging validation results",
         "",
-        f"Written by `tests/test_flagging.py::test_clubready_run` on {datetime.now():%Y-%m-%d %H:%M}.",
-        "Data: `tests/test_files/01_clubready` (350 members, Aug 25 - Nov 30 2026), uploaded month by month.",
-        "There is no answer key: these are the members the app found on its own.",
+        f"Written by `tests/test_flagging.py::test_answer_key` on {datetime.now():%Y-%m-%d %H:%M}.",
+        "Data: `tests/test_files/01_clubready` (350 members, Aug 25 - Nov 30 2026), uploaded month by month,",
+        "compared with the answer key `tests/answer_key/planted_cases.csv`.",
         "",
-        "## What the app found",
+        "**Note:** the data and the answer key are both synthetic and made by the same generator",
+        "(`tests/make_clubready.py`). So these numbers show the rules work as designed on the cases they were",
+        "built for, not how accurate they would be on a real gym's members. The app never reads the answer key.",
         "",
-        "| Signal | Members |",
-        "|--------|---------|",
+        "## Recall per planted case type (target: at least 85%)",
+        "",
+        "| Case type | Planted | Flagged with that signal | Recall |",
+        "|-----------|---------|--------------------------|--------|",
     ]
-    for rule, count in found.items():
-        lines.append(f"| {flags.LABELS.get(rule, rule)} | {count} |")
+    for case, (caught, total) in recall.items():
+        lines.append(f"| {case} | {total} | {caught} | {caught / total:.0%} |")
     lines += [
         "",
-        f"Flagged: **{flagged_count}** of {eligible} active members on a renewing plan "
-        f"({flagged_count / eligible:.0%}). A member can have more than one signal.",
+        "## False flags (target: at most 15%)",
+        "",
+        f"Members checked: {len(unplanted)} active members on a renewing plan that weren't planted "
+        "(ordinary members plus the 20 decoys).",
+        "",
+        f"- Given a High or Medium flag: **{false_rate:.1%}** ({len(false_flags)} member{'' if len(false_flags) == 1 else 's'})",
+        f"- Flagged for any reason, Low included: {len(any_flags) / len(unplanted):.1%} ({len(any_flags)} members). "
+        "Signals among them: " + (", ".join(f"{name} {n}" for name, n in sorted(signal_counts.items())) or "none")
+        + ".",
+        "  Most are real but small things in the generated data: random declined cards (3% of payments)",
+        "  and occasional shoppers who stopped buying.",
         "",
         f"Open flags after the run: {result['counts']['High']} high, {result['counts']['Medium']} medium, "
         f"{result['counts']['Low']} low.",
         "",
-        "## Speed",
+        "## Speed (target: the list loads in under 5 seconds)",
         "",
-        f"Building profiles and flagging {timing['members']:,} members ({timing['checkins']:,} check-ins): "
-        f"**{timing['seconds']:.2f} seconds** ({timing['flags']} flags).",
+        f"- Loading the At-Risk list ({timing['listed']} open flags, {timing['members']:,} members): "
+        f"**{timing['list_seconds']:.3f} seconds**",
+        f"- Building profiles and flagging {timing['members']:,} members ({timing['checkins']:,} check-ins): "
+        f"{timing['seconds']:.2f} seconds ({timing['flags']} flags)",
         "",
     ]
     folder.mkdir(exist_ok=True)

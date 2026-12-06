@@ -371,6 +371,7 @@ def test_dashboard_numbers_for_owner_and_staff(empty_db):
     mine = actions.get_counts(conn, "staff")
     recent = actions.get_recent_changes(conn)
     summary = actions.get_status_summary(conn)
+    month = actions.get_status_summary(conn, this_month=True)
     open_flags = [item["member_id"] for item in actions.get_open_flags(conn)]
     conn.close()
     assert (everyone["open"], everyone["high"], everyone["To do"], everyone["revenue_open"]) == (3, 2, 2, 400)
@@ -378,6 +379,7 @@ def test_dashboard_numbers_for_owner_and_staff(empty_db):
     assert [(r["name"], r["status"], r["username"]) for r in recent] == [("Member A", "Contacted", "staff")]
     assert summary == {"Members": 3, "Open flags": 3, "Confirmed": 0, "Contacted": 1, "Escalated": 0,
                        "Dismissed": 0}
+    assert list(month)[0] == "New members this month" and "Members" not in month
     assert open_flags == ["A", "C", "B"]  # High first, then revenue with unknown last
 
 
