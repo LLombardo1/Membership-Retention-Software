@@ -44,13 +44,15 @@ def visit_stats(visits, as_of, start):
     """visits: the member's check-in times, oldest first. start: join date or first check-in."""
     counts = [0] * WEEKS_NEEDED  # visits per week, oldest first
     for when in visits:
-        if days_ago(as_of, when) // 7 < WEEKS_NEEDED:
-            counts[WEEKS_NEEDED - 1 - days_ago(as_of, when) // 7] += 1
+        week_index = days_ago(as_of, when) // 7
+        if week_index < WEEKS_NEEDED:
+            counts[WEEKS_NEEDED - 1 - week_index] += 1
     # Baseline weeks the member was around for (a week counts if they'd started by its end); under 4 = too new
     weeks = min(8, math.ceil(((as_of - start).days - 20) / 7)) if start else 0
     weeks = weeks if weeks >= 4 else None
     last6 = counts[-6:]
     slope = sum((x - 2.5) * (y - sum(last6) / 6) for x, y in enumerate(last6)) / 17.5  # least squares
+    last_visit_days = days_ago(as_of, visits[-1]) if visits else None
 
     stats = dict.fromkeys(["usual_days", "recent_usual_day_hits", "usual_day_hits_before", "days_per_week_pattern",
                            "usual_hour", "usual_time_window", "time_consistency", "recent_off_hours_share",
@@ -59,8 +61,8 @@ def visit_stats(visits, as_of, start):
         "total_checkins": len(visits),
         "first_checkin": str(visits[0]) if visits else None,
         "last_visit": str(visits[-1]) if visits else None,
-        "days_since_last_visit": days_ago(as_of, visits[-1]) if visits else None,
-        "current_gap_days": days_ago(as_of, visits[-1]) if visits else None,
+        "days_since_last_visit": last_visit_days,
+        "current_gap_days": last_visit_days,
         "tenure_days": (as_of - start).days if start else None,
         "baseline_weeks": weeks,
         "baseline_visits_per_week": round(sum(counts[:8]) / weeks, 2) if weeks else None,

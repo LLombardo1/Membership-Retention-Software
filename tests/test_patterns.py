@@ -64,6 +64,7 @@ def test_gaps_and_days_since_last_visit(empty_db):
         add_checkin("M1", days_ago)
     p = profile("M1")
     assert p["days_since_last_visit"] == 5
+    assert p["current_gap_days"] == p["days_since_last_visit"]
     assert p["longest_gap_days"] == 20  # 60 -> 40 days ago
 
 
