@@ -104,7 +104,7 @@ def test_success_saves_two_sentences_and_the_card_uses_them(empty_db, monkeypatc
     assert call["headers"]["x-goog-api-key"] == FAKE_KEY and call["timeout"] == 20
     assert call["body"]["generationConfig"] == {"temperature": 0.2, "responseMimeType": "application/json"}
     assert FAKE_KEY not in json.dumps(call["body"])
-    assert "exactly 2 short sentences" in call["body"]["systemInstruction"]["parts"][0]["text"]
+    assert "exactly 2 sentences" in call["body"]["systemInstruction"]["parts"][0]["text"]
 
     app = AppTest.from_file(os.path.join(ROOT, "pages/follow_ups.py"), default_timeout=30)
     app.session_state["username"], app.session_state["role"] = "staff", "Staff"
@@ -220,7 +220,7 @@ def test_missing_item_uses_template(empty_db, monkeypatch):
     ("Visits dropped from about 3 to 0.7 a week over the last 3 weeks.", "two sentences"),
     (GOOD + " Call them soon.", "two sentences"),
     ("Visits dropped from about 3 to 0.7 a week. They were a regular", "two sentences"),
-    ("Visits dropped from about 3 to 0.7 a week " + "and " * 20 + "more. Say hello.", "too long"),
+    ("Visits dropped from about 3 to 0.7 a week " + "and " * 30 + "more. Say hello.", "too long"),
     ("Visits dropped from 3 to 0.7 a week over 5 weeks. A quick hello could help.", "invented number"),
     ("Visits dropped from ten to 0.7 a week. A quick hello could help.", "invented number"),
     ("Visits dropped from 3 to 0.7 a week. Call them at 555-123-4567.", "personal info"),

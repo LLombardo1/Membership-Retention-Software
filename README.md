@@ -307,7 +307,7 @@ The rule thresholds are shown read-only under **Settings**. Changing one means r
 
 ## AI explanations
 AI is always on. After each upload (and **Re-run flagging**) Gemini rewrites the reason for every open
-**High** or **Medium** flag as 2 short sentences, and picks a suggested next step (Call this week, Say hello
+**High** or **Medium** flag as 2 sentences (up to 30 words each), and picks a suggested next step (Call this week, Say hello
 at their usual time, Send a check-in text from staff phone, or Needs owner, which means use **Escalate**).
 Only a missing key turns it off: then the template sentences are used. **Settings > Flagging rules** says
 "AI explanations: on" or "AI explanations: using templates (no key set)".
@@ -315,7 +315,7 @@ Only a missing key turns it off: then the template sentences are used. **Setting
 **How the AI works**
 1. Rules in Python find members whose visits dropped.
 2. Only numbers and signal names are sent to Gemini; never names, IDs or contact details.
-3. Gemini writes 2 short sentences: what changed and why to check in.
+3. Gemini writes 2 sentences: what changed and why to check in.
 4. A checker confirms the numbers match, the length is right and there's no personal info or promises;
    discount/freeze ideas become "Needs owner".
 5. If anything fails, a template sentence is used instead.
@@ -337,7 +337,7 @@ should be used with it.
 `x-goog-api-key` header, temperature 0.2, JSON answers, a 20-second timeout and up to 10 flags per request.
 
 **The checker (C6).** An answer is rejected, and the template kept, if it isn't exactly 2 sentences of at
-most 20 words each, if any number isn't in that member's facts (rounding to a whole number is fine, so
+most 30 words each, if any number isn't in that member's facts (rounding to a whole number is fine, so
 "about 4" is fine for 3.62, and "two weeks" counts as 2), if it contains an email, phone number, link or the
 member's name, or if it promises anything (free, refund, guarantee, % off...). Each rejection is logged
 with the check that failed, never the text.

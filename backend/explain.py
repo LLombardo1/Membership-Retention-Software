@@ -1,7 +1,7 @@
 """
 C5 Explanation Generator + C6 Explanation Checker.
 
-After each flagging run, Gemini writes 2 short sentences (what changed + why check in now) and a suggested
+After each flagging run, Gemini writes 2 sentences (what changed + why check in now) and a suggested
 next step for every open High or Medium flag. Each answer is checked (C6) and the policy rule is applied
 before it is saved. Only numbers and signal names are sent: never names, IDs, contact details, prices,
 revenue or notes. If anything goes wrong the template reason (flags.reason) is used.
@@ -26,17 +26,17 @@ from backend.database import get_connection
 GEMINI_URL = "https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
 DEFAULT_MODEL = "gemini-flash-latest"
 BATCH_SIZE = 10
-MAX_WORDS = 20
-PROMPT_VERSION = "2-sentences"  # part of the saved hash, so answers from an older prompt are written again
+MAX_WORDS = 30  # per sentence
+PROMPT_VERSION = "2-longer-sentences"  # part of the saved hash, so answers from an older prompt are written again
 STEPS = ["Call this week", "Say hello at their usual time", "Send a check-in text from staff phone", "Needs owner"]
 
 PROMPT = f"""You help front-desk staff at an independent gym understand why a member was flagged as possibly
 drifting away. You get numbered items, each with facts about one member (numbers and signal names only).
-For each numbered member write exactly 2 short sentences, max {MAX_WORDS} words each.
-Sentence 1: what changed, using only the numbers given
-(e.g. 'Visits dropped from about 4 to 1 a week over the last 3 weeks.').
-Sentence 2: why staff should check in now
-(e.g. 'They were a steady regular, so a quick hello could catch a problem early.').
+For each numbered member write exactly 2 sentences, about 20 to {MAX_WORDS} words each (never more than {MAX_WORDS}).
+Sentence 1: what changed, using only the numbers given, and how it compares with their usual habit
+(e.g. 'Visits dropped from about 4 a week to just 1 over the last 3 weeks, and they have not come in for 9 days.').
+Sentence 2: why staff should check in now and what a friendly check-in could ask about
+(e.g. 'They were a steady regular, so a quick hello asking about their schedule could catch a problem early.').
 Plain words, no names, no promises, no discounts. Never invent numbers.
 Also pick "suggested_step": exactly one of: {", ".join(f'"{step}"' for step in STEPS)}.
 Answer with JSON only: {{"items": [{{"n": 1, "explanation": "Sentence one. Sentence two.", "suggested_step": "..."}}]}}"""

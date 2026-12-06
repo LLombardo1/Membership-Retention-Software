@@ -75,7 +75,7 @@ def owner_help():
         st.write("**How the AI works** (always on, as long as a key is set):")
         st.write("1. Rules in Python find members whose visits dropped.")
         st.write("2. Only numbers and signal names are sent to Gemini; never names, IDs or contact details.")
-        st.write("3. Gemini writes 2 short sentences: what changed and why to check in.")
+        st.write("3. Gemini writes 2 sentences: what changed and why to check in.")
         st.write("4. A checker confirms the numbers match, the length is right and there's no personal info or "
                  "promises; discount/freeze ideas become \"Needs owner\".")
         st.write("5. If anything fails, a template sentence is used instead.")
