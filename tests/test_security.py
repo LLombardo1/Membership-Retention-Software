@@ -34,7 +34,7 @@ def test_raw_database_never_has_names_barcodes_or_notes(empty_db):
     database.execute("INSERT INTO flags (member_id, flag_type, severity, status, assigned_to) "
                      "VALUES ('M1', 'declining_regular', 'High', 'New', 'staff')")
     with closing(database.get_connection()) as conn:
-        actions.add_note(conn, 1, "staff", "Said her knee hurts")
+        actions.record(conn, 1, "staff", "Note only", "Said her knee hurts")
     raw = raw_dump(empty_db)
     assert "M1" in raw  # member_id stays plain: it's only an internal key
     for secret in ["Ana Ruiz", "0004821937", "knee hurts"]:

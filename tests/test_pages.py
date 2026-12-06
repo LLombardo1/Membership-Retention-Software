@@ -5,8 +5,8 @@ from streamlit.testing.v1 import AppTest
 from backend.database import execute, fetch_value
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-PAGES = ["dashboard", "at_risk", "member_detail", "follow_ups", "owner_review", "upload", "gym_setup", "help"]
-OWNER_PAGES = ["at_risk", "owner_review", "upload", "gym_setup"]
+PAGES = ["dashboard", "at_risk", "member_detail", "follow_ups", "upload", "gym_setup", "help"]
+OWNER_PAGES = ["at_risk", "upload", "gym_setup"]
 STAFF_PAGES = [page for page in PAGES if page not in OWNER_PAGES]
 
 
@@ -104,7 +104,7 @@ def test_pages_ask_for_login(empty_db):
 def test_logged_out_shows_only_login_screen(empty_db):
     app = load("app.py")
     assert not app.exception
-    assert app.title[0].value == "Member Retention Advisor"
+    assert app.header[0].value == "Member Retention Advisor"
     assert len(app.text_input) == 2
     assert len(app.sidebar) == 0
 
@@ -133,7 +133,7 @@ def test_sidebar_shows_who_is_logged_in_and_logs_out(empty_db):
     assert app.sidebar.caption[0].value == "Logged in as staff (Staff)"
     app.sidebar.button[0].click().run()
     assert "username" not in app.session_state
-    assert app.title[0].value == "Member Retention Advisor"
+    assert app.header[0].value == "Member Retention Advisor"
 
 
 def test_pages_after_a_flagging_run(empty_db):
@@ -157,7 +157,7 @@ def test_pages_after_a_flagging_run(empty_db):
     assert table["Revenue at Risk"][0] == 708
 
     app = load("pages/follow_ups.py", "owner", "Owner")
-    assert app.title[0].value == "All Follow-ups"
+    assert app.title[0].value == "Follow-ups"
     assert app.tabs[0].label == "To do (1)"
     assert any(":gray-badge[Medium]" in text.value and "$708/yr" in text.value for text in app.markdown)
 
@@ -199,7 +199,7 @@ def test_member_search_when_nobody_is_picked(empty_db):
     execute("INSERT INTO members (member_id, name, plan, status) VALUES ('M1', 'Ana Ruiz', 'Basic', 'active'), "
             "('M2', 'Ben Cho', 'Premium', 'active')")
     app = load("pages/member_detail.py", "owner", "Owner")
-    assert app.title[0].value == "Member Detail"
+    assert app.title[0].value == "Members"
     assert list(app.dataframe[0].value["Name"]) == ["Ana Ruiz", "Ben Cho"]
     app.text_input[0].input("ben").run()
     assert list(app.dataframe[0].value["Name"]) == ["Ben Cho"]
@@ -243,21 +243,6 @@ def test_gym_setup_activity_log_and_clear_data(empty_db):
     assert app.toast[0].value == "All member data was deleted."
 
 
-def test_owner_review_assigns_everything_to_one_staff_member(empty_db):
-    execute("INSERT INTO members (member_id, name) VALUES ('M1', 'Ana'), ('M2', 'Ben')")
-    execute("INSERT INTO flags (member_id, flag_type, severity) VALUES ('M1', 'gone_silent', 'High'), "
-            "('M2', 'gone_silent', 'Low')")
-    app = load("pages/owner_review.py", "owner", "Owner")
-    assert not app.exception
-    give = [button for button in app.button if button.label.startswith("Give all 2")][0]
-    give.click().run()
-    assert app.toast[0].value == "Assigned 2 follow-ups to staff"
-    assert list(app.dataframe[-1].value["To do"]) == [2]  # staff workload, the last table
-
-    app = load("pages/follow_ups.py", "staff", "Staff")
-    assert app.tabs[0].label == "To do (2)"
-
-
 def test_member_detail_back_button_returns_to_the_list(empty_db):
     execute("INSERT INTO members (member_id, name) VALUES ('M1', 'Ana')")
     app = AppTest.from_file(os.path.join(ROOT, "pages/member_detail.py"), default_timeout=30)
@@ -266,7 +251,9 @@ def test_member_detail_back_button_returns_to_the_list(empty_db):
     app.session_state["back_to"] = ("pages/at_risk.py", "At-Risk Members")
     app.run()
     assert [button for button in app.button if button.label == "Back to At-Risk Members"]
-    assert any(caption.value == "Members > Ana" for caption in app.caption)
+    assert app.title[0].value == "Ana"
+    [button for button in app.button if button.label == "All members"][0].click().run()
+    assert app.title[0].value == "Members"  # back to the member list
 
 
 def test_menu_loads_for_both_roles(empty_db):

@@ -1,61 +1,49 @@
-"""The card for one flag and its "Update status" form. Every flag card in the app comes from show_card():
-Dashboard, My Follow-ups / All Follow-ups and Owner Review. Member Detail reuses status_form() and show_reason()."""
+"""The card for one follow-up, used on the Dashboard, Follow-ups and Member Detail."""
 
 from contextlib import closing
 
 import streamlit as st
 
-from backend import actions, flags
+from backend import actions, auth, flags
 from backend.database import get_connection
 from page_helpers import money, open_member
 
 
-def save(step, item, **fields):
-    """Run one status change. On success, reload the page so the card moves to its new tab."""
-    try:
-        with closing(get_connection()) as conn:
-            message = actions.update_status(conn, item["flag_id"], st.session_state["username"],
-                                            st.session_state["role"], step, **fields)
-    except (ValueError, PermissionError) as error:
-        st.error(str(error))
-        return
-    st.session_state["action_message"] = message
-    st.rerun()
-
-
-def show_card(item, key="", compact=False):
-    """One flag in a bordered box: name and SEVERITY, a grey details line, why, then the buttons.
-    compact: just the top lines and a View button (for the Dashboard)."""
+def show_card(item, key="", compact=False, open_button=True):
+    """Name and severity, why they were flagged, then the follow-up form.
+    compact: just the name line and an Open button (for the Dashboard)."""
+    role = st.session_state["role"]
+    k = f"{key}{item['flag_id']}"
     with st.container(border=True):
         top = f"**{item['name']}** &nbsp; :gray-badge[{item['severity']}]"
-        if st.session_state["role"] == "Owner":  # staff never see prices or revenue
+        if role == "Owner":  # staff never see money
             top += " &nbsp; " + ("price unknown" if item["revenue_at_risk"] is None
                                  else f"{money(item['revenue_at_risk'])}/yr")
+        if compact:
+            left, right = st.columns([4, 1], vertical_alignment="center")
+            left.markdown(top)
+            if right.button("Open", key=f"open_{k}", width="stretch"):
+                open_member(item["member_id"])
+            return
+
         st.markdown(top)
-        usual = " ".join(x for x in [item["usual_days"], item["usual_time_window"]] if x)
-        details = [flags.LABELS.get(item["flag_type"], item["flag_type"] or "Flag"),
-                   f"Usually {usual}" if usual else "No usual time yet",
-                   f"Assigned to {item['assigned_to']}" if item["assigned_to"] else "Not assigned"]
-        if not compact:
-            details.append(f"Flagged {(item['created_at'] or '')[:10]}")
-        st.caption(" | ".join(details))
+        show_reason(item)
+        if item["last_by"]:
+            note = f": {item['last_note']}" if item["last_note"] else ""
+            st.caption(f"Last: {item['last_step']} by {item['last_by']}, {item['last_at'][:16]}{note}")
+        follow_up_form(item, k)
 
-        if not compact:
-            show_reason(item)
-            show_last_update(item)
-
-        k = f"{key}{item['flag_id']}"
-        _, middle, right = st.columns([3, 1.2, 0.8])
-        if not compact and actions.next_steps(item["status"], item["outcome"], st.session_state["role"]):
-            with middle.popover("Update status", width="stretch"):
-                status_form(item, k)
-        if right.button("View", key=f"view_{k}", width="stretch"):
+        left, right = st.columns([4, 1], vertical_alignment="bottom")
+        if role == "Owner" and actions.tab_of(item["status"], item["outcome"]) != "Done":
+            assign_box(item, k, left)
+        elif item["assigned_to"]:
+            left.caption(f"Assigned to {item['assigned_to']}")
+        if open_button and right.button("Open", key=f"open_{k}", width="stretch"):
             open_member(item["member_id"])
 
 
 def show_reason(item):
-    """The 2 sentences (the AI ones if the checker passed them, otherwise the template), where they came from,
-    and the suggested next step."""
+    """The 2 sentences (AI or template) and the suggested next step."""
     ai = item["explanation_source"] == "ai" and item["explanation"]
     st.write(item["explanation"] if ai else (item["reason"] or "No reason recorded."))
     step = (item["suggested_step"] if ai else None) or flags.template_step(item["flag_type"])
@@ -64,48 +52,36 @@ def show_reason(item):
     st.caption(f"Next step: {step} | Source: {'AI' if ai else 'Template'}")
 
 
-def last_change(item):
-    """'Phone call by staff on 2026-12-05 14:02: Left a voicemail' from the flag's newest history row."""
-    if not item["last_by"]:
-        return "Nothing recorded yet."
-    what = " / ".join(x for x in [item["last_how"], item["last_reason"], item["last_decision"]] if x) or "Changed"
-    text = f"{what} by {item['last_by']} on {item['last_at'][:16]}"
-    return text + (f": {item['last_note']}" if item["last_note"] else "")
-
-
-def show_last_update(item):
-    """One grey line about what happened last, for flags that are past To do."""
-    tab = actions.tab_of(item["status"], item["outcome"])
-    if tab == "Escalated":
-        st.caption(f"Request: {item['request_type'] or 'Other'} - {item['last_note'] or 'no note'} "
-                   f"(asked by {item['last_by'] or 'unknown'})")
-    elif tab == "Done":
-        final = item["outcome"] if item["outcome"] != "Open" else "Dismissed"
-        st.caption(f"{final}. {last_change(item)}")
-    elif item["last_by"]:
-        st.caption(f"Last update: {last_change(item)}")
-
-
-def status_form(item, k):
-    """Pick the new status, fill in what it needs, Save. Only shows the steps this role may take."""
-    steps = actions.next_steps(item["status"], item["outcome"], st.session_state["role"])
+def follow_up_form(item, k):
+    """Pick what happened, write a note, Save."""
+    steps = actions.steps_for(item["status"], item["outcome"], st.session_state["role"])
     if not steps:
-        st.caption("Nothing to update: waiting for the owner." if item["status"] == "Escalated" else "Closed.")
         return
-    step = st.radio("New status", steps, key=f"step_{k}", horizontal=True)  # outside the form so the fields change
-    with st.form(f"status_{k}"):
-        fields = {}
-        if step == "Contacted":
-            fields["how"] = st.selectbox("How you reached them", actions.HOW_OPTIONS, key=f"how_{k}")
-        elif step == "Dismiss":
-            fields["reason"] = st.selectbox("Why it's not a concern", actions.DISMISS_REASONS, key=f"reason_{k}")
-        elif step == "Escalate":
-            fields["request_type"] = st.selectbox("What they're asking for", actions.REQUEST_TYPES, key=f"request_{k}")
-        if step in ("Contacted", "Escalate"):
-            label = "Note (required)"
-        else:
-            label = "Note (required for Other)" if step == "Dismiss" else "Note (optional)"
-        if step not in actions.OUTCOMES:
-            fields["note"] = st.text_area(label, key=f"note_{k}")
-        if st.form_submit_button("Save", type="primary"):
-            save(step, item, **fields)
+    with st.form(f"follow_up_{k}", border=False, clear_on_submit=True):
+        step_col, note_col, save_col = st.columns([1.2, 3, 0.8], vertical_alignment="bottom")
+        step = step_col.selectbox("What happened", steps, key=f"step_{k}")
+        note = note_col.text_input("Note", key=f"note_{k}")
+        if save_col.form_submit_button("Save", type="primary", width="stretch"):
+            try:
+                with closing(get_connection()) as conn:
+                    st.session_state["action_message"] = actions.record(conn, item["flag_id"],
+                                                                        st.session_state["username"], step, note)
+            except (ValueError, PermissionError) as error:
+                st.error(str(error))
+                return
+            st.rerun()
+
+
+def save_assignment(flag_id, k):
+    """Runs when the owner picks someone in a card's Assigned to box."""
+    with closing(get_connection()) as conn:
+        message = actions.assign(conn, flag_id, st.session_state["username"], st.session_state[f"assign_{k}"])
+    st.session_state["action_message"] = message or "Nothing changed"
+
+
+def assign_box(item, k, where):
+    staff = [""] + auth.list_staff()
+    current = item["assigned_to"] if item["assigned_to"] in staff else ""
+    where.selectbox("Assigned to", staff, index=staff.index(current), key=f"assign_{k}",
+                    format_func=lambda name: name or "Not assigned", on_change=save_assignment,
+                    args=(item["flag_id"], k))

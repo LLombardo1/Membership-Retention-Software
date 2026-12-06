@@ -8,9 +8,9 @@ from backend.database import get_connection
 from page_helpers import empty_state, open_member, page_header, require_login, run_report_button, show_report, stat_row
 
 require_login(owner_only=True)
-st.session_state["back_to"] = ("pages/at_risk.py", "At-Risk Members")  # Member Detail's Back button
+st.session_state["back_to"] = ("pages/at_risk.py", "At-Risk Members")  # the member page's Back button
 
-_, right = page_header("At-Risk Members", "Members > At-Risk Members")
+_, right = page_header("At-Risk Members")
 run_report_button(right)
 show_report()  # runs before the list is read, so the list is up to date
 

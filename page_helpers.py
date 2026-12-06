@@ -39,7 +39,6 @@ def require_login(owner_only=False):
 def show_sidebar():
     """Who is logged in, under the menu. Log out clears the session and goes back to the login screen."""
     with st.sidebar:
-        st.divider()
         st.caption(f"Logged in as {st.session_state['username']} ({st.session_state['role']})")
         if st.button("Log out", width="stretch"):
             queries.log_action(st.session_state["username"], "logged out")
@@ -49,13 +48,11 @@ def show_sidebar():
 
 # ---------- the pieces every page is built from ----------
 
-def page_header(title, breadcrumb="", button=None):
-    """Title and grey breadcrumb on the left, at most one main button on the right.
-    button is (label, page). Returns the two right-hand columns for a filter or a popover."""
+def page_header(title, button=None):
+    """The title on the left, at most one main button on the right.
+    button is (label, page). Returns the two right-hand columns, for a filter or another button."""
     left, middle, right = st.columns([3, 1.2, 1], vertical_alignment="bottom")
     left.title(title)
-    if breadcrumb:
-        left.caption(breadcrumb)
     if button and right.button(button[0], type="primary", width="stretch"):
         st.switch_page(button[1])
     return middle, right
@@ -137,9 +134,6 @@ def show_report():
         box.update(label=f"Done: {sum(counts.values())} members flagged", state="complete", expanded=False)
 
     stat_row([("Flagged", sum(counts.values())), ("High", counts["High"]), ("Medium", counts["Medium"]),
-              ("Low", counts["Low"]), ("AI Explanations", ai["written"] if ai else 0)])
-    if ai and (ai["error"] or "").startswith("HTTP 429"):
-        st.info("Daily AI limit reached, so template sentences were used for the rest. "
-                "They'll be AI-written next time you run the report.")
-    elif ai and ai["stopped"]:
-        st.caption(explain.summary(ai))
+              ("Low", counts["Low"]), ("AI Explanations", ai["written"] + ai["saved"] if ai else 0)])
+    if ai and ai["stopped"]:  # daily cap, or every model out of quota: the rest use templates until next run
+        st.info(explain.summary(ai))

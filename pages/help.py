@@ -12,28 +12,23 @@ def staff_help():
                  "before they quit. The app never contacts anyone: you do the talking.")
 
     with st.expander("2. Your daily routine"):
-        st.write("1. Open **My Follow-ups**.")
-        st.write("2. Start with the members marked **HIGH**.")
-        st.write("3. Read the 2 sentences on their card: what changed, and why to check in now.")
-        st.write("4. Look at **Suggested next step** under them (call, say hello, or send a text).")
-        st.write("5. Talk to the member, then click **Update status** and write down what happened.")
+        st.write("1. Open **My Follow-ups**. The most urgent members are at the top.")
+        st.write("2. Read the 2 sentences on the card and the **Next step** under them.")
+        st.write("3. Talk to the member, then pick **What happened**, write a short note and click **Save**.")
 
-    with st.expander("3. What each button does"):
-        st.write("- **Confirm**: you agree the member is drifting away.")
-        st.write("- **Contacted**: you reached them. Add a short note about what they said.")
-        st.write("- **Escalate**: it needs the owner, for example they ask about a freeze, a discount or "
-                 "cancelling.")
-        st.write("- **Dismiss**: not a real concern (vacation, injury...). They won't come back on your list "
-                 "for 28 days unless things get much worse.")
-        st.write("- **Re-engaged** / **Canceled**: after you've talked to them, the member came back or left.")
-        st.write("- **View**: opens the member's page with their visits and notes.")
+    with st.expander("3. What happened: the choices"):
+        st.write("- **Note only**: add a note, nothing else changes.")
+        st.write("- **Contacted**: you talked to them. The card moves to the Contacted tab.")
+        st.write("- **Escalate**: it needs the owner, like a freeze, a discount or cancelling.")
+        st.write("- **Dismiss**: not a concern (vacation, injury...). They stay off your list for 28 days "
+                 "unless things get much worse.")
+        st.write("- **Re-engaged** / **Canceled**: the member came back, or left. This closes the follow-up.")
 
-    with st.expander("4. What each status means"):
-        st.write("- **New**: just flagged, nobody has looked yet.")
-        st.write("- **Confirmed**: someone agreed the member is drifting.")
+    with st.expander("4. The tabs"):
+        st.write("- **To do**: new, nobody has talked to them yet.")
         st.write("- **Contacted**: someone talked to the member.")
-        st.write("- **Escalated**: waiting for the owner to decide.")
-        st.write("- **Dismissed**: not a concern.")
+        st.write("- **Escalated**: waiting for the owner's answer.")
+        st.write("- **Done**: dismissed, re-engaged or canceled.")
 
     with st.expander("5. Severity"):
         st.write("- **High**: hasn't been in for a while, or several warning signs at once. Call first.")
@@ -51,14 +46,16 @@ def staff_help():
 
 def owner_help():
     with st.expander("1. Your weekly routine", expanded=True):
-        st.write("1. Export this week's CSV files from your gym software (or, for a demo, click a sample gym button on **Upload CSVs**).")
+        st.write("1. Export this week's CSV files from your gym software (for a demo, use a sample gym button "
+                 "on **Upload CSVs**).")
         st.write("2. Drop them on **Upload CSVs** and click **Import files**. This only saves the rows.")
         st.write("3. Click **Run report**, choose AI on or off in the pop-up, and click **Run**. The app checks "
                  "every member and ranks them by risk.")
         st.write("4. Look over **At-Risk Members**, most urgent first. To run the report again without uploading, "
                  "use **Run report** at the top of that page.")
-        st.write("5. On **Owner Review**, assign each follow-up to a staff member.")
-        st.write("6. Check **Owner Review** for escalations (discounts, freezes) and approve or decline them.")
+        st.write("5. On **Follow-ups**, give the unassigned ones to a staff member (all at once, or with the "
+                 "**Assigned to** box on each card).")
+        st.write("6. Check the **Escalated** tab and pick **Approve** or **Decline** on each one.")
 
     with st.expander("2. Which CSV files to upload"):
         st.write("- **Check-ins** (required): member ID and the date/time of each visit.")
@@ -91,7 +88,7 @@ def owner_help():
                  "but keeps the logins and the log.")
 
 
-page_header("Help", "Help > " + ("Owner guide" if role == "Owner" else "Staff guide"))
+page_header("Help")
 if role == "Owner":
     owner_help()
 else:

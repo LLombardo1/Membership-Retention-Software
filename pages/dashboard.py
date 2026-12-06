@@ -9,10 +9,9 @@ from page_helpers import empty_state, money, page_header, require_login, show_me
 
 require_login()
 username, role = st.session_state["username"], st.session_state["role"]
-st.session_state["back_to"] = ("pages/dashboard.py", "Dashboard")  # Member Detail's Back button
+st.session_state["back_to"] = ("pages/dashboard.py", "Dashboard")  # the member page's Back button
 
-button = ("Upload CSVs", "pages/upload.py") if role == "Owner" else None
-middle, _ = page_header("Dashboard", "Home > Dashboard", button)
+middle, _ = page_header("Dashboard", ("Follow-ups" if role == "Owner" else "My Follow-ups", "pages/follow_ups.py"))
 show_message()
 
 # The owner can look at one staff member's follow-ups. Staff only ever see their own.

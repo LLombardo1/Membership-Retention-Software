@@ -130,10 +130,9 @@ CREATE TABLE IF NOT EXISTS flags (
     explanation_source TEXT CHECK (explanation_source IN ('ai', 'template')),
     revenue_at_risk REAL,  -- NULL = price unknown
     status TEXT NOT NULL DEFAULT 'New'
-        CHECK (status IN ('New', 'Confirmed', 'Contacted', 'Escalated', 'Dismissed')),
+        CHECK (status IN ('New', 'Confirmed', 'Contacted', 'Escalated', 'Dismissed')),  -- Confirmed: older data
     outcome TEXT NOT NULL DEFAULT 'Open'
         CHECK (outcome IN ('Open', 'Re-engaged', 'Canceled')),
-    request_type TEXT,
     assigned_to TEXT,  -- the staff username the owner gave this follow-up to (NULL = not assigned yet)
     -- Written by backend/explain.py (Gemini) after the checker passes it. NULL = use the template reason.
     explanation TEXT,
@@ -151,9 +150,6 @@ CREATE TABLE IF NOT EXISTS flag_history (
     username TEXT,
     old_status TEXT,
     new_status TEXT,
-    reason TEXT,        -- why it's not a concern (Vacation, Injury, ...)
-    how TEXT,           -- how staff reached the member (Phone call, In person, ...)
-    request_type TEXT,  -- what staff asked the owner for (Discount, Freeze, Other)
     decision TEXT,      -- the owner's answer (Approved, Declined)
     outcome TEXT,       -- Re-engaged or Canceled, when the change closed the flag
     assigned_to TEXT,   -- who the owner assigned it to

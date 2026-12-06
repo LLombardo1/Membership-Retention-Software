@@ -10,7 +10,7 @@ from page_helpers import empty_state, page_header, require_login, show_message
 require_login(owner_only=True)
 username = st.session_state["username"]
 
-page_header("Gym Setup", "Admin > Gym Setup")
+page_header("Gym Setup")
 show_message()
 
 plans_tab, rules_tab, staff_tab, gym_tab, mappings_tab, log_tab = st.tabs(

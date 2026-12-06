@@ -1,11 +1,16 @@
-"""Plan prices (used when a member has no price of their own) and data coverage (which kinds of data are missing)."""
+"""Plan prices (used when a member has no price of their own), data coverage (which kinds of data are missing),
+and loading a sample gym from tests/test_files for demos."""
+
+import os
 
 import pandas as pd
 
-from backend import queries
+from backend import csv_import, queries
 from backend.csv_import import clean, parse_money
-from backend.csv_reader import find_column, read_file
-from backend.database import execute, fetch_one, fetch_value, run_query
+from backend.csv_reader import find_column, prepare_file, read_file
+from backend.database import PROJECT_DIR, delete_all_data, execute, fetch_one, fetch_value, run_query
+
+SAMPLE_DIR = os.path.join(PROJECT_DIR, "tests", "test_files")
 
 MONTHS_AT_RISK = 12  # revenue at risk = monthly price x 12
 
@@ -207,3 +212,32 @@ def get_warnings(stats):
         warnings.append("No purchases found - purchase-pattern checks are off."
                         "\n\nHow to fix: upload a payment or sales report if you want these checks.")
     return warnings
+
+
+# ---------- sample gyms for demos ----------
+
+def load_sample_gym(folder, username, progress=None):
+    """Clear the member data, then import a sample gym like an owner would: plan prices, then one month at a time.
+    progress(text, fraction) is called for each month, if given. Returns the combined import result, plus
+    "needs_matching": files whose columns have to be matched by hand."""
+    gym = os.path.join(SAMPLE_DIR, folder)
+    months = sorted(name for name in os.listdir(gym) if os.path.isdir(os.path.join(gym, name)))
+    delete_all_data()
+    with open(os.path.join(gym, "plan_prices.csv"), "rb") as file:
+        price_result = import_plan_price_file(file, username)
+    results, needs_matching = [], []
+    for number, month in enumerate(months, start=1):
+        if progress:
+            progress(f"Importing {month} ({number} of {len(months)})", number / len(months))
+        files = []
+        for name in sorted(os.listdir(os.path.join(gym, month))):
+            if name.endswith(".csv"):
+                with open(os.path.join(gym, month, name), "rb") as file:
+                    files.append(prepare_file(f"{month}/{name}", file))
+        needs_matching += [file["name"] for file in files if not file["types"] and not file["error"]]
+        results.append(csv_import.import_files(files, username))
+    queries.log_action(username, "loaded sample gym", folder)
+    return {"summary": pd.concat([r["summary"] for r in results], ignore_index=True),
+            "skipped": pd.concat([r["skipped"] for r in results], ignore_index=True),
+            "messages": [m for r in results for m in r["messages"]],
+            "prices": price_result, "needs_matching": needs_matching}

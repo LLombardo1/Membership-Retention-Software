@@ -3,14 +3,13 @@ from contextlib import closing
 import pandas as pd
 import streamlit as st
 
-from backend import actions, auth, flags, patterns, queries
+from backend import actions, flags, patterns, queries
 from backend.database import get_connection
-from flag_cards import show_reason, status_form
+from flag_cards import show_card
 from page_helpers import empty_state, money, open_member, page_header, require_login, show_message, stat_row
 
 require_login()
 username, role = st.session_state["username"], st.session_state["role"]
-section = "Members" if role == "Owner" else "My Work"
 
 
 def show(value, suffix="", empty="-"):
@@ -21,7 +20,7 @@ def show(value, suffix="", empty="-"):
 # ---------- no member picked yet: a search box ----------
 
 def member_search():
-    page_header("Member Detail", f"{section} > Member Detail")
+    page_header("Members")
     members = queries.get_all_members(assigned_to=None if role == "Owner" else username)
     search = st.text_input("Search name")
     if search:
@@ -61,8 +60,15 @@ with closing(get_connection()) as conn:
 
 # ---------- header ----------
 
-middle, right = page_header(member["name"], f"{section} > {member['name']}")
+middle, right = page_header(member["name"])
+back_page, back_title = st.session_state.get("back_to", ("pages/dashboard.py", "Dashboard"))
+if middle.button(f"Back to {back_title}", width="stretch"):
+    st.switch_page(back_page)
+if right.button("All members", width="stretch"):
+    st.session_state.pop("member_id")
+    st.rerun()
 show_message()
+
 # Without a join date in the members file, the first check-in is the earliest date we know
 joined = "First seen" if profile and profile["join_date_source"] == "first check-in" else "Joined"
 join_date = (profile["join_date"] if profile else None) or member["join_date"]
@@ -70,28 +76,7 @@ plan = member["plan"] or "No plan"
 if role == "Owner":  # staff never see prices
     price = member["monthly_price"] if member["monthly_price"] is not None else member["plan_price"]
     plan += f" ({money(price)}/month)" if price is not None else " (price unknown)"
-st.caption(" | ".join([plan, f"{joined} {show(join_date)}", (member["status"] or "Active").capitalize(),
-                       f"Assigned to {flag['assigned_to']}" if flag and flag["assigned_to"] else "Not assigned"]))
-
-if item and actions.next_steps(item["status"], item["outcome"], role):
-    with middle.popover("Update status", width="stretch"):
-        status_form(item, "detail_")
-with right.popover("More", width="stretch"):
-    back_page, back_title = st.session_state.get("back_to", ("pages/dashboard.py", "Dashboard"))
-    if st.button(f"Back to {back_title}", width="stretch"):
-        st.switch_page(back_page)
-    if st.button("Find another member", width="stretch"):
-        st.session_state.pop("member_id")
-        st.rerun()
-    if role == "Owner" and item and actions.tab_of(item["status"], item["outcome"]) != "Done":
-        staff = [""] + auth.list_staff()
-        with st.form("assign_form"):
-            person = st.selectbox("Assign to", staff, index=staff.index(item["assigned_to"] or ""))
-            if st.form_submit_button("Save"):
-                with closing(get_connection()) as conn:
-                    message = actions.assign(conn, item["flag_id"], username, role, person)
-                st.session_state["action_message"] = message or "Nothing changed"
-                st.rerun()
+st.caption(" | ".join([plan, f"{joined} {show(join_date)}", (member["status"] or "Active").capitalize()]))
 
 p = profile or {}
 before, now = p.get("baseline_visits_per_week"), p.get("recent_visits_per_week")
@@ -113,9 +98,8 @@ with left:
         ["Overview", "Visits", "Classes", "Purchases", "History"])
 
 with overview:
-    st.subheader("Why they were flagged")
     if item:
-        show_reason(item)
+        show_card(item, key="detail_", open_button=False)  # the same card and follow-up form as Follow-ups
     else:
         st.write("Not flagged.")
 
@@ -159,16 +143,3 @@ with side:
     for note in notes:
         st.write(note["note"])
         st.caption(f"{note['username']}, {note['changed_at'][:16]}")
-    if item:
-        with st.popover("Add note", width="stretch"):
-            with st.form("note_form", clear_on_submit=True):
-                text = st.text_area("Note")
-                if st.form_submit_button("Save", type="primary"):
-                    try:
-                        with closing(get_connection()) as conn:
-                            st.session_state["action_message"] = actions.add_note(conn, item["flag_id"], username,
-                                                                                  text)
-                    except (ValueError, PermissionError) as error:
-                        st.error(str(error))
-                    else:
-                        st.rerun()

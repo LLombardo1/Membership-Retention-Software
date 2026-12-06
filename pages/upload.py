@@ -1,10 +1,8 @@
 import io
-from pathlib import Path
 
-import pandas as pd
 import streamlit as st
 
-from backend import csv_import, csv_reader, database, prices, queries
+from backend import csv_import, csv_reader, prices
 from backend.csv_reader import FIELDS, REQUIRED, TYPE_LABELS, format_help_table
 from page_helpers import page_header, require_login, run_report_button, show_report, stat_row
 
@@ -135,49 +133,37 @@ def run_import(files, price_lists):
 
 
 # Sample gyms in tests/test_files, for demos: (button label, folder)
+# Sample gyms in tests/test_files, for demos: (button label, folder)
 SAMPLES = [("ClubReady (Main build)", "01_clubready"), ("Test gym: Mindbody", "02_mindbody_style"),
            ("Test gym: Spreadsheet", "03_spreadsheet_export"), ("Bad files", "04_messy_gym")]
-SAMPLE_DIR = Path(__file__).resolve().parent.parent / "tests" / "test_files"
 
 
 def load_sample(label, folder):
-    """Clear the member data, then import a sample gym like an owner would: plan prices, then one month at a time."""
-    username = st.session_state["username"]
+    """The progress box for loading a sample gym. The results are kept like a normal import's."""
     for name in ["import_result", "price_results", "member_id"]:
         st.session_state.pop(name, None)
-    months = sorted(path for path in (SAMPLE_DIR / folder).iterdir() if path.is_dir())
-    results, needs_matching = [], []
     with st.status(f"Loading {label}...", expanded=True) as box:
-        bar = st.progress(0.0)
+        bar, line = st.progress(0.0), st.empty()
+
+        def progress(text, done):
+            line.write(text)
+            bar.progress(done)
+
         try:
-            database.delete_all_data()
-            with open(SAMPLE_DIR / folder / "plan_prices.csv", "rb") as file:
-                prices_result = prices.import_plan_price_file(file, username)
-            st.session_state["price_results"] = [("plan_prices.csv", prices_result)]
-            for number, month in enumerate(months, start=1):
-                st.write(f"Importing {month.name} ({number} of {len(months)})")
-                files = []
-                for path in sorted(month.glob("*.csv")):
-                    with open(path, "rb") as file:
-                        files.append(csv_reader.prepare_file(f"{month.name}/{path.name}", file))
-                needs_matching += [file["name"] for file in files if not file["types"] and not file["error"]]
-                results.append(csv_import.import_files(files, username))
-                bar.progress(number / len(months))
+            result = prices.load_sample_gym(folder, st.session_state["username"], progress)
         except Exception as error:  # never show a traceback
             box.update(label=f"Loading {label} stopped", state="error")
             st.error(f"Loading {label} stopped: {error}.")
             return
         box.update(label=f"Done: {label} loaded", state="complete", expanded=False)
-    queries.log_action(username, "loaded sample gym", label)
-    st.session_state["import_result"] = {
-        "summary": pd.concat([r["summary"] for r in results], ignore_index=True),
-        "skipped": pd.concat([r["skipped"] for r in results], ignore_index=True),
-        "messages": [m for r in results for m in r["messages"]]}
-    if needs_matching:
-        st.warning("These files need their columns matched, so upload them by hand: " + ", ".join(needs_matching))
+    st.session_state["import_result"] = result
+    st.session_state["price_results"] = [("plan_prices.csv", result["prices"])]
+    if result["needs_matching"]:
+        st.warning("These files need their columns matched, so upload them by hand: "
+                   + ", ".join(result["needs_matching"]))
 
 
-page_header("Upload CSVs", "Data > Upload CSVs")
+page_header("Upload CSVs")
 st.caption("Demo data (replaces the current member data):")
 picked = None
 for column, (label, folder) in zip(st.columns(len(SAMPLES)), SAMPLES):

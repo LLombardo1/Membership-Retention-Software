@@ -19,15 +19,15 @@ members and follow up with them, and the owner approves escalations and tracks t
 ```
 app.py              Start here: checks DB_KEY, then builds the menu for each role
 page_helpers.py     Shared page pieces: require_login(), page_header(), stat_row(), and the Run report pop-up
-flag_cards.py       show_card() for every flag card, and the "Update status" form
+flag_cards.py       show_card(): one follow-up card with its "What happened" form and Assigned to box
 
 pages/              One file per screen (only Streamlit code, no SQL)
     login.py         the login screen (the only page until you log in)
     dashboard.py     both roles (staff see only their own numbers, never money)
-    follow_ups.py    "My Follow-ups" for staff, "All Follow-ups" for the owner
-    member_detail.py both roles (staff only members assigned to them)
+    follow_ups.py    "My Follow-ups" for staff, "Follow-ups" for the owner (assigning and decisions too)
+    member_detail.py "Members": search, then one member (staff only members assigned to them)
     help.py          both roles, different help for each
-    at_risk.py  owner_review.py  upload.py  gym_setup.py      (owner only)
+    at_risk.py  upload.py  gym_setup.py      (owner only)
 
 backend/            All the logic (no Streamlit pages)
     schema.sql      Every table, in plain SQL
@@ -40,7 +40,7 @@ backend/            All the logic (no Streamlit pages)
     patterns.py     What is normal for each member
     flags.py        The flag rules, severity, and run_all() (the Run report button)
     explain.py      Gemini explanations and the checker
-    actions.py      Follow-ups, assignments, owner decisions, counts
+    actions.py      record() a follow-up step, assign(), the tabs and the dashboard counts
 
 tests/              One test file per backend file, plus test_pages.py and test_security.py
     test_files/     4 folders of fake CSV exports to upload by hand
@@ -63,7 +63,7 @@ docs/
 | C5 Explanation Generator | `backend/explain.py` (the Gemini request) |
 | C6 Explanation Checker | `backend/explain.py` (`check()`) |
 | C7 Staff Review Workspace | `backend/actions.py`, `flag_cards.py`, `pages/follow_ups.py`, `pages/member_detail.py` |
-| C8 Owner View | `pages/dashboard.py`, `pages/at_risk.py`, `pages/owner_review.py`, `pages/gym_setup.py`, `backend/prices.py` |
+| C8 Owner View | `pages/dashboard.py`, `pages/at_risk.py`, `pages/follow_ups.py` (assigning, Approve/Decline), `pages/gym_setup.py`, `backend/prices.py` |
 | C9 Access Control and Audit Log | `backend/auth.py`, `page_helpers.require_login()`, the `audit_log` table |
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) for how to work on the code.
@@ -93,30 +93,27 @@ The app opens at http://localhost:8501. Stop it with Ctrl + C.
 The role comes from the database. The owner can add more staff logins under **Gym Setup > Staff accounts**.
 
 ## Pages
-The menu only lists what each role can use. Every page also checks the role itself, so typing an owner
-page's address as staff shows "Only the owner can view this page."
+The menu is one flat list per role. Every page also checks the role itself, so typing an owner page's
+address as staff shows "Only the owner can view this page."
 
-| Owner menu | Page | What it shows |
-|---|---|---|
-| Home | Dashboard | Open Flags, High, Follow-ups Due, Revenue at Risk; follow-ups due and recent activity. Filter by staff member. |
-| Members | At-Risk Members | **Run report** at the top (re-run without uploading), then every open flag in one table with filters (name, severity, flag type, staff). Click a row to open the member. |
-| Members | Member Detail | One member: Overview, Visits, Classes, Purchases and History tabs, notes, Update status. With no member picked, a member search. |
-| Follow-ups | Owner Review | Escalated follow-ups to decide, assigning follow-ups to staff, staff workload |
-| Follow-ups | All Follow-ups | Everyone's follow-up cards in four tabs: To do, Contacted, Escalated, Done |
-| Data | Upload CSVs | Drop CSV files, match unknown columns, **Import files** (only saves rows), then **Run report**: a pop-up to choose AI on or off, and a progress screen (profiles, at-risk members, AI or templates) |
-| Admin | Gym Setup | Plan prices, Flagging rules (and whether AI is on), Staff accounts, Gym, Column mappings, Activity log (and Clear data) |
-| Admin | Help | The owner's guide |
+| Owner | What it shows |
+|---|---|
+| Dashboard | Open Flags, High, Follow-ups Due, Revenue at Risk; follow-ups due and recent activity. Filter by staff member. |
+| Follow-ups | Every follow-up card in four tabs (To do, Contacted, Escalated, Done). Give all unassigned ones to a staff member, or use **Assigned to** on a card. **Approve** / **Decline** escalations. |
+| At-Risk Members | **Run report**, then every open flag in one table with filters. Click a row to open the member. |
+| Members | Search all members; one member's card, visits chart, classes, purchases, history and notes. |
+| Upload CSVs | Demo gym buttons, drop CSV files, match unknown columns, **Import files**, then **Run report** |
+| Gym Setup | Plan prices, Flagging rules, Staff accounts, Gym, Column mappings, Activity log (and Clear data) |
+| Help | The owner's guide |
 
-| Staff menu | Page | What it shows |
-|---|---|---|
-| Home | Dashboard | Follow-ups Due, High, Contacted This Week, Done This Week, and their follow-ups due |
-| My Work | My Follow-ups | Only the follow-ups the owner assigned to them, in the same four tabs |
-| My Work | Member Detail | Only members with a follow-up assigned to them (no prices or purchases) |
-| Help | Help | The staff guide: daily routine, buttons, statuses, rules. Nothing about uploads, prices or settings. |
+| Staff | What it shows |
+|---|---|
+| Dashboard | Follow-ups Due, High, Contacted This Week, Done This Week, and their follow-ups due |
+| My Follow-ups | Only the follow-ups the owner gave them, in the same four tabs |
+| Members | Only members with a follow-up assigned to them (no prices or purchases) |
+| Help | The staff guide. Nothing about uploads, prices or settings. |
 
-"Logged in as ... (role)" and **Log out** are at the bottom of the menu. The backend checks the role too:
-staff can only change follow-ups assigned to them, and only the owner can assign follow-ups or approve and
-decline requests.
+"Logged in as ... (role)" and **Log out** are at the bottom of the menu.
 
 ## Run tests
 ```bash
@@ -269,7 +266,7 @@ If a kind of data wasn't uploaded, its measures stay empty. They're never guesse
 | Measure | What it means |
 |---------|---------------|
 | Baseline / recent visits per week | Average visits a week in the baseline, and in the last 3 weeks |
-| Visits last week, weekly counts | The last 11 weeks, week by week (the chart on Member Detail) |
+| Visits last week, weekly counts | The last 11 weeks, week by week (the chart on a member's page) |
 | Days since last visit, longest gap | How long since they came, and the longest gap in the baseline |
 | Usual days | Weekdays with at least 25% of their visits, like "Mon, Wed, Fri" |
 | Usual time | The median check-in hour, shown as a window like "6-8 AM" |
@@ -309,7 +306,7 @@ less, they're skipped and the page says "need 11 weeks of check-ins, have N".
 
 The reason is 2 sentences, using only real numbers: what changed (from the main signal) and why to check in
 now, for example *"Went from about 3.5 to 1 visit a week. They were a steady regular, so a quick hello
-could catch a problem early."* The other signals are listed on Member Detail.
+could catch a problem early."* The other signals are on the member's page.
 Revenue at risk is the monthly price x 12 (blank when the price is unknown). The At-Risk list is sorted by
 severity, then revenue at risk, then the biggest drop in visits.
 
@@ -414,38 +411,38 @@ Losing DB_KEY makes the saved names, barcodes and notes unreadable (delete `rete
   encrypted values and tracebacks. The activity log names members by flag number, never by name, and
   never copies note text. Gemini errors are logged by status code or type only (like `HTTP 429`).
 - **Missing key:** without DB_KEY the app shows "Encryption key missing: add DB_KEY to secrets" and stops.
-- **Roles:** staff never see revenue, prices, Upload CSVs, Gym Setup, Owner Review, other staff's
+- **Roles:** staff never see revenue, prices, Upload CSVs, Gym Setup, At-Risk Members, other staff's
   follow-ups or the activity log. Every owner page checks the role itself, so a typed URL is refused
   (and logged), and the backend refuses status changes staff aren't allowed to make.
 - **Sent to Gemini:** only numbers and signal names (see [AI explanations](#ai-explanations)).
 
 ## Following up on flags
-New flags start unassigned. On **Owner Review** the owner assigns each one to a staff member (one at a
-time in the table, or all unassigned ones at once) and sees each staff member's workload. Staff then
-work through **My Follow-ups**. The owner's **All Follow-ups** page shows everyone's. Both use the same
-four tabs, each ordered by severity, then revenue at risk (unknown last):
+New flags start unassigned. On **Follow-ups** the owner picks a staff member and clicks **Assign** to hand
+out every unassigned one, or changes **Assigned to** on a single card. Staff work through **My Follow-ups**.
+Tabs are ordered by severity, then revenue at risk (unknown last):
 
-| Tab | Statuses in it |
+| Tab | What's in it |
 |---|---|
-| To do | New, Confirmed |
-| Contacted | Contacted (staff talked to the member) |
-| Escalated | Escalated (waiting for the owner to decide) |
-| Done | Dismissed, or closed as Re-engaged or Canceled |
+| To do | New (nobody has talked to them yet) |
+| Contacted | Someone talked to the member |
+| Escalated | Waiting for the owner |
+| Done | Dismissed, Re-engaged or Canceled |
 
-**The app never contacts members**: staff call or talk to them outside the app and record it with
-**Update status** on the card (or on Member Detail). Only these moves are allowed (`ALLOWED_MOVES` in
-`backend/actions.py`). Anything else is refused by the backend and written to the activity log.
+**The app never contacts members.** Staff talk to them outside the app, then on the card pick
+**What happened**, write a note and click **Save** (`actions.record()`):
 
-| From | Can go to |
+| What happened | Result |
 |---|---|
-| New | Confirmed, Dismissed (reason) |
-| Confirmed | Contacted (how + a note), Escalated (request + a note), Dismissed (reason) |
-| Contacted | Contacted again, Escalated, Re-engaged, Canceled |
-| Escalated | Contacted, only when the owner approves or declines |
+| Contacted (note needed) | Moves to Contacted |
+| Note only (note needed) | Adds a note, nothing else changes |
+| Escalate (note needed) | Moves to Escalated: the owner decides |
+| Dismiss | Done; the member isn't flagged again for 28 days unless they become High |
+| Re-engaged / Canceled | Done: the member came back, or left |
 
-A dismissed member isn't flagged again for 28 days unless they become High. Every change, and every note
-added on Member Detail, adds a row to `flag_history` (who, when, how, reason, request, decision, note) and
-a line to the activity log.
+On an escalated card the owner picks **Approve** or **Decline** (with a note); it goes back to Contacted so
+staff can tell the member. Staff can only add a note to an escalated card, can only change their own
+follow-ups, and can never assign or decide: the backend refuses it and writes it to the activity log.
+Every change adds a row to `flag_history` (who, when, the step, the decision, the encrypted note).
 
 ## Demo
 1. Run the app and log in as **owner** / owner123.
@@ -457,13 +454,12 @@ a line to the activity log.
 4. Open **At-Risk Members**: High flags are at the top, biggest revenue first.
 5. Click a High member's row: read why they were flagged, their visits before vs now and the weekly
    visits chart on the Visits tab.
-6. Open **Owner Review**, go to **Assign** and click **Give all ... unassigned follow-ups to staff**.
-7. Log out and log in as **staff** / staff123. The menu only has Dashboard, My Follow-ups, Member Detail
-   and Help. On **My Follow-ups**, click **Update status** on the first member, pick **Confirm** and Save.
-   Then pick **Contacted**, Phone call, write a note and Save: they move to the **Contacted** tab.
-   On another member pick **Escalate** and ask for a Freeze.
-8. Log back in as the owner. **Owner Review** shows the freeze request under **Escalated**:
-   approve it. **Gym Setup > Activity log** lists the uploads, the flagging runs and each follow-up.
+6. Open **Follow-ups**, pick **staff** under **Give all unassigned to** and click **Assign**.
+7. Log out and log in as **staff** / staff123. The menu has Dashboard, My Follow-ups, Members and Help.
+   On **My Follow-ups**, on the first card pick **Contacted**, write a note and **Save**: it moves to the
+   **Contacted** tab. On another card pick **Escalate** and write "Wants a freeze".
+8. Log back in as the owner. On **Follow-ups > Escalated** pick **Approve** and Save.
+   **Gym Setup > Activity log** lists the uploads, the report runs and each follow-up.
 
 ## Known limitations
 - Members can't be added by hand: they come from uploaded CSVs
