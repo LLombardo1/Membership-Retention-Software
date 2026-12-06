@@ -226,6 +226,10 @@ def explain_open_flags(username):
     key, model = get_ai_settings()
     if not key or not model or not ai_enabled():
         clear_ai_explanations()  # no client is created: the templates are used
+        conn = get_connection()
+        log(conn, username, summary(counts))  # every run is in the activity log, even when AI is off
+        conn.commit()
+        conn.close()
         return counts
     counts["enabled"] = True
 

@@ -1,84 +1,72 @@
-import pandas as pd
 import streamlit as st
 
-from backend import actions, queries
+from backend import actions, auth, queries
 from backend.database import get_connection
-from page_helpers import money, require_login, show_empty_state
+from flag_cards import show_card
+from page_helpers import empty_state, money, page_header, require_login, show_message, stat_row
 
-require_login(owner_only=True)
+require_login()
+username, role = st.session_state["username"], st.session_state["role"]
+st.session_state["back_to"] = ("pages/dashboard.py", "Dashboard")  # Member Detail's Back button
 
-st.title("Dashboard")
-st.write(f"Hi {st.session_state['username']}, here is how your members are doing.")
+button = ("Upload CSVs", "pages/upload.py") if role == "Owner" else None
+middle, _ = page_header(f"Hey, {username}", "Here's today's retention status.", button)
+show_message()
 
-gym = queries.get_gym_numbers()
-st.subheader("Your gym")
-col1, col2, col3 = st.columns(3)
-col1.metric("Total members", f"{gym['total']:,}")
-col2.metric("Active members", f"{gym['active']:,}")
-col3.metric("Visits (last 30 days)", f"{gym['visits_30_days']:,}")
-
-st.subheader("Income")
-income = queries.get_income_by_month()
-if income.empty:
-    st.metric("Membership income (expected per month)", money(gym["income"]))
-    st.caption("This comes from your members' prices. Upload a payments export to see what was actually paid.")
+# The owner can look at one staff member's follow-ups. Staff always see only their own.
+if role == "Owner":
+    picked = middle.selectbox("Staff", ["All staff"] + auth.list_staff(), label_visibility="collapsed")
+    staff = None if picked == "All staff" else picked
 else:
-    latest = income.iloc[0]
-    month = pd.to_datetime(latest["Month"]).strftime("%B %Y")
-    col1, col2, col3, col4 = st.columns(4)
-    col1.metric(f"Total income ({month})", money(latest["Total"]))
-    col2.metric("Membership", money(latest["Membership"]))
-    col3.metric("Other sales", money(latest["Other sales"]))
-    col4.metric("Expected membership", money(gym["income"]),
-                help="What active members should pay each month, from their prices.")
-if gym["unpriced"]:
-    st.caption(f"{gym['unpriced']} active members have no price, so expected membership income is missing them. "
-               "Add prices under Settings > Plans and prices.")
-
-if not income.empty:
-    with st.expander("Income by month"):
-        table = income.copy()
-        table["Month"] = pd.to_datetime(table["Month"]).dt.strftime("%B %Y")
-        for column in ["Membership", "Other sales", "Total"]:
-            table[column] = table[column].map(money)
-        st.dataframe(table, hide_index=True, width="stretch")
-if gym["total"]:
-    with st.expander("Members and expected income by plan"):
-        plans = queries.get_plan_breakdown()
-        plans["Expected monthly income"] = plans["Expected monthly income"].map(lambda amount: "-" if pd.isna(amount) else money(amount))
-        st.dataframe(plans, hide_index=True, width="stretch")
+    staff = username
 
 conn = get_connection()
-counts = actions.get_counts(conn)
+counts = actions.get_counts(conn, staff)
+due = actions.get_tab(conn, "To do", assigned_to=staff)
+recent = actions.get_recent_changes(conn, 10, staff if role != "Owner" else None)
 conn.close()
-st.subheader("Members at risk")
-col1, col2, col3, col4 = st.columns(4)
-col1.metric("To do", counts["To do"])
-col2.metric("Followed up", counts["Followed up"])
-col3.metric("Waiting on owner", counts["Waiting on owner"])
-col4.metric("Revenue at risk (open)", money(counts["revenue_open"]))
-col1, col2, col3, col4 = st.columns(4)
-col1.metric("Re-engaged", counts["Re-engaged"])
-col2.metric("Canceled", counts["Canceled"])
-col3.metric("Dismissed", counts["Dismissed"])
-col4.metric("New flags this week", counts["new_this_week"])
 
-if gym["total"] == 0:
-    show_empty_state()
+if role == "Owner":
+    stat_row([("Open Flags", counts["open"], "Not dismissed or closed"),
+              ("High Risk", counts["high"], "Open flags marked High"),
+              ("Follow-ups Due", counts["To do"], f"{counts['Unassigned']} not assigned yet"),
+              ("Revenue at Risk", money(counts["revenue_open"]), "Monthly price x 12, open flags")])
+else:
+    stat_row([("My Follow-ups Due", counts["To do"], "New or Confirmed"),
+              ("My High Risk", counts["high"], "Open and marked High"),
+              ("Contacted This Week", counts["contacted_week"], "Follow-ups you recorded"),
+              ("Done This Week", counts["done_week"], "Dismissed, re-engaged or canceled")])
 
-st.subheader("What do you want to do?")
-col1, col2, col3 = st.columns(3)
-if col1.button("Upload CSVs", width="stretch"):
-    st.switch_page("pages/upload.py")
-if col2.button("View At-Risk Members", width="stretch"):
-    st.switch_page("pages/at_risk.py")
-if col3.button("All Members", width="stretch"):
-    st.switch_page("pages/members.py")
+left, middle, right = st.columns([2, 1.3, 1])
 
-col1, col2, col3 = st.columns(3)
-if col1.button("Owner Review", width="stretch"):
-    st.switch_page("pages/owner_review.py")
-if col2.button("Settings", width="stretch"):
-    st.switch_page("pages/settings.py")
-if col3.button("Help", width="stretch"):
-    st.switch_page("pages/help.py")
+with left.container(border=True):
+    st.subheader("Today's Follow-ups")
+    if queries.count_members() == 0:
+        empty_state("No members yet. Upload CSVs to get started.")
+    elif not due:
+        empty_state("Nothing due. You're all caught up." if role != "Owner" else "No follow-ups due.")
+    for item in due[:5]:
+        show_card(item, key="dash_", compact=True)
+    if len(due) > 5 and st.button(f"See all {len(due)}"):
+        st.switch_page("pages/follow_ups.py")
+
+with middle.container(border=True):
+    st.subheader(f"Recent Activity ({len(recent)})")
+    if not recent:
+        empty_state("No status changes yet.")
+    for n, change in enumerate(recent):
+        if n:
+            st.divider()
+        st.markdown(f"**{change['name']}** &nbsp; {change['status'].upper()}")
+        st.caption(f"by {change['username']} at {change['changed_at'][:16]}")
+
+with right.container(border=True):
+    st.subheader("Summary")
+    period = st.selectbox("Period", ["This month", "All time"], label_visibility="collapsed")
+    conn = get_connection()
+    summary = actions.get_status_summary(conn, this_month=period == "This month")
+    conn.close()
+    for label, number in summary.items():
+        name, value = st.columns([3, 1])
+        name.write(label)
+        value.write(f"**{number}**")

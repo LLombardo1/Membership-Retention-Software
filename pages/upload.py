@@ -4,7 +4,7 @@ import streamlit as st
 
 from backend import coverage, csv_import, csv_reader, explain, flags, prices
 from backend.csv_columns import FIELDS, REQUIRED, TYPE_LABELS, format_help_table
-from page_helpers import require_login
+from page_helpers import page_header, require_login, stat_row
 
 require_login(owner_only=True)
 
@@ -80,19 +80,29 @@ def show_mapping_form(number, file):
 
 def show_results(result):
     summary = result["summary"]
-    saved = sum(outcome["saved"] for _, outcome in st.session_state.get("price_results", []))
-    text = f"Import finished: {int(summary['Records added'].sum()):,} records added"
-    if saved:
-        text += f", {saved} plan prices saved"
-    st.success(text + ".")
-    st.dataframe(summary, hide_index=True, width="stretch")
-
     skipped = result["skipped"]
+    flag_result = st.session_state.get("flag_result")
+    flagged = sum(flag_result["counts"].values()) if flag_result else 0
+    saved = sum(outcome["saved"] for _, outcome in st.session_state.get("price_results", []))
+    stat_row([("Files", len(summary), f"{saved} plan prices saved" if saved else "imported"),
+              ("Rows Loaded", f"{int(summary['Records added'].sum()):,}",
+               f"{int(summary['Already imported'].sum()):,} already imported"),
+              ("Rows Skipped", f"{len(skipped):,}", "see Skipped rows below"),
+              ("Members Flagged", flagged, f"{flag_result['counts']['High']} high, {flag_result['counts']['Medium']} "
+                                           f"medium, {flag_result['counts']['Low']} low" if flag_result else "-")])
+
+    with st.container(border=True):
+        st.subheader("Import summary")
+        st.dataframe(summary, hide_index=True, width="stretch")
+        if flag_result:
+            st.caption(flag_result["message"])
+            st.caption(explain.summary(flag_result["ai"]))
+
     notes = [bullet(entry, entry["File"]) for entry in result["messages"]]
     notes += [f"- **{name}**: {problem}" for name, outcome in st.session_state.get("price_results", [])
               for problem in outcome["problems"]]
     if notes:
-        with st.expander(f"Details ({len(skipped):,} rows skipped)"):
+        with st.expander(f"Skipped rows ({len(skipped):,})"):
             st.markdown("\n".join(notes))
             if not skipped.empty:
                 st.dataframe(skipped, hide_index=True, width="stretch")
@@ -100,41 +110,33 @@ def show_results(result):
                                    csv_import.spreadsheet_safe(skipped).to_csv(index=False),
                                    file_name="skipped_rows.csv", mime="text/csv")
 
-    flag_result = st.session_state.get("flag_result")
-    if flag_result:
-        counts = flag_result["counts"]
-        st.info(f"Found {sum(counts.values())} members at risk ({counts['High']} high, {counts['Medium']} medium, "
-                f"{counts['Low']} low). {flag_result['message']}")
-        if flag_result.get("ai") is not None:
-            st.caption(explain.summary(flag_result["ai"]))
-
     table, warnings = coverage.get_coverage()
     with st.expander("Data coverage" + (f" ({len(warnings)} gaps)" if warnings else "")):
         st.dataframe(table, hide_index=True, width="stretch")
         for warning in warnings:
             st.markdown(f"- {warning}")
 
-    col1, col2 = st.columns(2)
-    if col1.button("Go to Members page"):
-        st.switch_page("pages/members.py")
-    if col2.button("Go to At-Risk Members"):
-        st.switch_page("pages/at_risk.py")
 
+page_header("Upload CSVs", "Data > Upload CSVs", ("At-Risk Members", "pages/at_risk.py"))
 
-st.title("Upload CSVs")
-st.write("Upload your member and check-in exports from your gym software. "
-         "You can drop several files at once, and file names don't matter.")
-show_csv_format_help()
-
-uploads = st.file_uploader("Choose CSV files", type=["csv"], accept_multiple_files=True)
+with st.container(border=True):
+    st.subheader("Drop your CSV files here")
+    st.caption("Member and check-in exports from your gym software. You can drop several files at once, "
+               "and file names don't matter.")
+    uploads = st.file_uploader("Choose CSV files", type=["csv"], accept_multiple_files=True,
+                               label_visibility="collapsed")
+    show_csv_format_help()
 
 if uploads:
     files = [csv_reader.prepare_file(upload.name, io.BytesIO(upload.getvalue())) for upload in uploads]
-    show_found_files(files)
+    with st.container(border=True):
+        st.subheader("What we found")
+        show_found_files(files)
 
     for number, file in enumerate(files):
         if not file["error"] and not file["types"]:
-            show_mapping_form(number, file)
+            with st.container(border=True):
+                show_mapping_form(number, file)
 
     price_lists = [file for file in files if file["how"] == "Plan price list"]
     ready = [file for file in files if file["types"]] + price_lists
@@ -161,7 +163,3 @@ if uploads:
 # Kept in session_state so the results stay on screen after reruns (like downloading)
 if "import_result" in st.session_state:
     show_results(st.session_state["import_result"])
-
-st.divider()
-if st.button("Which files do I need?"):
-    st.switch_page("pages/help.py")

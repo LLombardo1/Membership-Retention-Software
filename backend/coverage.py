@@ -40,7 +40,7 @@ def get_warnings(stats):
         plans = prices.unpriced_plans()
         if plans:
             warnings.append(f"Plans with no price: {', '.join(plans)}. Revenue at risk can't be calculated "
-                            "for members on these plans.\n\nHow to fix: Add prices under Settings > Plans and prices.")
+                            "for members on these plans.\n\nHow to fix: Add prices under Settings > Plan prices.")
         no_plan = fetch_value("SELECT COUNT(*) FROM members WHERE monthly_price IS NULL AND plan IS NULL")
         if no_plan:
             warnings.append(f"No membership prices - revenue at risk can't be calculated for {no_plan} members "

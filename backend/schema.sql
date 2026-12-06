@@ -171,7 +171,7 @@ CREATE TABLE IF NOT EXISTS imports (
     imported_at TEXT DEFAULT (datetime('now', 'localtime'))
 );
 
--- Monthly price per plan, entered by the owner under Settings > Plan Prices.
+-- Monthly price per plan, entered by the owner under Settings > Plan prices.
 -- Members without their own price use their plan's price.
 CREATE TABLE IF NOT EXISTS plan_prices (
     plan TEXT PRIMARY KEY COLLATE NOCASE,

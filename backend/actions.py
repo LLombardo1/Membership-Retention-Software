@@ -16,21 +16,27 @@ DECISIONS = ["Approved", "Declined"]
 OUTCOMES = ["Re-engaged", "Canceled"]
 SEVERITIES = ["High", "Medium", "Low"]
 
-# Where a flag may go from each status. Re-engaged and Canceled are outcomes: they close the flag.
+# Where a flag may go from each status (the design's status machine).
+# Contacted -> Contacted adds another follow-up. Re-engaged and Canceled are outcomes: they close the flag.
 ALLOWED_MOVES = {
-    "New": ["Contacted", "Dismissed", "Escalated"],
-    "Confirmed": ["Contacted", "Dismissed", "Escalated"],
+    "New": ["Confirmed", "Dismissed"],
+    "Confirmed": ["Contacted", "Escalated", "Dismissed"],
     "Contacted": ["Contacted", "Escalated", "Re-engaged", "Canceled"],
     "Escalated": ["Contacted"],  # only the owner, with a decision
 }
 
-# The four tabs on the At-Risk page, and which flags go in each
+# The button word for each move, so every page uses the same words
+STEP_NAMES = {"Confirmed": "Confirm", "Contacted": "Contacted", "Escalated": "Escalate", "Dismissed": "Dismiss",
+              "Re-engaged": "Re-engaged", "Canceled": "Canceled"}
+
+# The four tabs on the follow-up pages, and which flags go in each
 TABS = {
     "To do": "f.outcome = 'Open' AND f.status IN ('New', 'Confirmed')",
-    "Followed up": "f.outcome = 'Open' AND f.status = 'Contacted'",
-    "Waiting on owner": "f.outcome = 'Open' AND f.status = 'Escalated'",
+    "Contacted": "f.outcome = 'Open' AND f.status = 'Contacted'",
+    "Escalated": "f.outcome = 'Open' AND f.status = 'Escalated'",
     "Done": "(f.outcome != 'Open' OR f.status = 'Dismissed')",
 }
+OPEN = "f.outcome = 'Open' AND f.status != 'Dismissed'"
 
 
 class NotAllowed(Exception):
@@ -41,7 +47,7 @@ def tab_of(status, outcome):
     """Which tab a flag belongs in."""
     if outcome != "Open" or status == "Dismissed":
         return "Done"
-    return {"Contacted": "Followed up", "Escalated": "Waiting on owner"}.get(status, "To do")
+    return {"Contacted": "Contacted", "Escalated": "Escalated"}.get(status, "To do")
 
 
 # ---------- checks ----------
@@ -104,7 +110,7 @@ def move(conn, flag_id, username, to, note="", **details):
     extra = " / ".join(value for value in details.values() if value)
     log(conn, username, f"flag {old} -> {to}", f"{flag['name']} (flag {flag_id}). {extra} {note}".strip())
     conn.commit()
-    return f"Moved {flag['name']} to {tab_of(new, outcome or 'Open')}"
+    return f"Moved {flag['name']} to {outcome or new}"  # the status word, like Confirmed
 
 
 def get_flag_row(conn, flag_id):
@@ -138,6 +144,11 @@ def assign(conn, flag_id, username, role, staff):
     return f"Assigned {flag['name']} to {staff}" if staff else f"Unassigned {flag['name']}"
 
 
+def confirm(conn, flag_id, username, note=""):
+    """Staff agree the member is drifting. The note is optional."""
+    return move(conn, flag_id, username, "Confirmed", (note or "").strip())
+
+
 def follow_up(conn, flag_id, username, how, note):
     """Staff talked to the member (outside the app). Can be done again to add another note."""
     check_choice(how, HOW_OPTIONS, "How")
@@ -145,7 +156,7 @@ def follow_up(conn, flag_id, username, how, note):
 
 
 def dismiss(conn, flag_id, username, reason, note=""):
-    """Not a concern. Flagging leaves the member alone for 28 days unless a High signal appears."""
+    """Dismiss: not a concern. Flagging leaves the member alone for 28 days unless a High signal appears."""
     check_choice(reason, DISMISS_REASONS, "Reason")
     if reason == "Other":
         note = check_note(note, "why this isn't a concern")
@@ -173,14 +184,54 @@ def set_outcome(conn, flag_id, username, outcome):
     return move(conn, flag_id, username, outcome)
 
 
+def add_note(conn, flag_id, username, note):
+    """A note on a flag without changing its status. Staff can only add notes to their own follow-ups."""
+    note = check_note(note)
+    flag = get_flag_row(conn, flag_id)
+    if role_of(conn, username) != "Owner" and flag["assigned_to"] != username:
+        refuse(conn, username, f"{flag['name']} isn't assigned to {username} (flag {flag_id})")
+    conn.execute("INSERT INTO flag_history (flag_id, username, old_status, new_status, note) VALUES (?, ?, ?, ?, ?)",
+                 (flag_id, username, flag["status"], flag["status"], note))
+    log(conn, username, "added note", f"{flag['name']} (flag {flag_id}). {note}")
+    conn.commit()
+    return f"Added a note for {flag['name']}"
+
+
+def next_steps(status, outcome, role):
+    """The buttons a role may use on a flag right now, like ["Confirm", "Dismiss"]."""
+    if outcome != "Open" or status == "Dismissed":
+        return []
+    if status == "Escalated":
+        return ["Approve", "Decline"] if role == "Owner" else []
+    return [STEP_NAMES[to] for to in ALLOWED_MOVES[status]]
+
+
+def update_status(conn, flag_id, username, role, step, note="", how=None, reason=None, request_type=None):
+    """One way in for every status button (step is a word from next_steps)."""
+    if step == "Confirm":
+        return confirm(conn, flag_id, username, note)
+    if step == "Contacted":
+        return follow_up(conn, flag_id, username, how, note)
+    if step == "Escalate":
+        return escalate(conn, flag_id, username, request_type, note)
+    if step == "Dismiss":
+        return dismiss(conn, flag_id, username, reason, note)
+    if step in OUTCOMES:
+        return set_outcome(conn, flag_id, username, step)
+    if step in ("Approve", "Decline"):
+        return owner_decide(conn, flag_id, username, role, "Approved" if step == "Approve" else "Declined", note)
+    raise ValueError(f"Unknown step: {step}")
+
+
 # ---------- reading ----------
 
 # One row per flag, with the member's profile and the flag's newest history row
 ITEM_SQL = """
     SELECT f.id AS flag_id, f.member_id, m.name, m.plan, COALESCE(f.severity, 'Low') AS severity, f.reason,
-           f.revenue_at_risk, f.status, f.outcome, f.request_type, f.assigned_to, f.created_at,
-           f.explanation, f.explanation_source, f.talking_points, f.suggested_step,
-           p.days_since_last_visit, p.usual_days, p.usual_time_window,
+           f.flag_type, f.signals, f.flag_evidence, f.revenue_at_risk, f.status, f.outcome, f.request_type,
+           f.assigned_to, f.created_at, f.explanation, f.explanation_source, f.talking_points, f.suggested_step,
+           p.days_since_last_visit, p.usual_days, p.usual_time_window, p.last_visit,
+           p.baseline_visits_per_week, p.recent_visits_per_week,
            h.username AS last_by, h.changed_at AS last_at, h.how AS last_how, h.reason AS last_reason,
            h.decision AS last_decision, h.note AS last_note
     FROM flags f
@@ -215,20 +266,83 @@ def get_flag(conn, flag_id):
     return dict(row) if row else None
 
 
-def get_counts(conn):
-    """Numbers for the Dashboard and Owner Summary (FR-09)."""
-    counts = {tab: conn.execute(f"SELECT COUNT(*) FROM flags f WHERE {where}").fetchone()[0]
-              for tab, where in TABS.items()}
+def get_counts(conn, staff=None):
+    """Numbers for the Dashboard (FR-09). staff: only the follow-ups assigned to that staff member."""
+    mine = " AND f.assigned_to = ?" if staff else ""
+    params = (staff,) if staff else ()
+
+    def count(where, value="COUNT(*)"):
+        return conn.execute(f"SELECT {value} FROM flags f WHERE {where}{mine}", params).fetchone()[0]
+
+    counts = {tab: count(where) for tab, where in TABS.items()}
     for outcome in OUTCOMES:
-        counts[outcome] = conn.execute("SELECT COUNT(*) FROM flags WHERE outcome = ?", (outcome,)).fetchone()[0]
-    counts["Dismissed"] = conn.execute("SELECT COUNT(*) FROM flags WHERE status = 'Dismissed'").fetchone()[0]
-    counts["revenue_open"] = conn.execute("SELECT COALESCE(SUM(revenue_at_risk), 0) FROM flags "
-                                          "WHERE outcome = 'Open' AND status != 'Dismissed'").fetchone()[0]
-    counts["Unassigned"] = conn.execute("SELECT COUNT(*) FROM flags WHERE outcome = 'Open' AND status != 'Dismissed' "
-                                        "AND assigned_to IS NULL").fetchone()[0]
-    counts["new_this_week"] = conn.execute("SELECT COUNT(*) FROM flags "
-                                           "WHERE created_at >= datetime('now', 'localtime', '-7 days')").fetchone()[0]
+        counts[outcome] = count(f"f.outcome = '{outcome}'")
+    counts["Dismissed"] = count("f.status = 'Dismissed'")
+    counts["open"] = count(OPEN)
+    counts["high"] = count(f"{OPEN} AND f.severity = 'High'")
+    counts["revenue_open"] = count(OPEN, "COALESCE(SUM(f.revenue_at_risk), 0)")
+    counts["Unassigned"] = count(f"{OPEN} AND f.assigned_to IS NULL")
+    counts["new_this_week"] = count("f.created_at >= datetime('now', 'localtime', '-7 days')")
+
+    # What this person (or everyone) did in the last 7 days, from the history
+    week = "h.changed_at >= datetime('now', 'localtime', '-7 days') AND h.assigned_to IS NULL"
+    who = " AND h.username = ?" if staff else ""
+    counts["contacted_week"] = conn.execute(
+        f"SELECT COUNT(*) FROM flag_history h WHERE {week} AND h.new_status = 'Contacted' AND h.outcome IS NULL "
+        f"AND h.decision IS NULL{who}", params).fetchone()[0]
+    counts["done_week"] = conn.execute(
+        f"SELECT COUNT(*) FROM flag_history h WHERE {week} AND (h.outcome IS NOT NULL OR "
+        f"(h.new_status = 'Dismissed' AND h.old_status != 'Dismissed')){who}", params).fetchone()[0]
     return counts
+
+
+def get_status_summary(conn, this_month=False):
+    """For the Dashboard's Summary box: members, open flags and flags in each status.
+    this_month: only members who joined and flags created this calendar month."""
+    month = "strftime('%Y-%m', {}) = strftime('%Y-%m', 'now', 'localtime')"
+    flags_when = f" AND {month.format('f.created_at')}" if this_month else ""
+    members_when = f" WHERE {month.format('join_date')}" if this_month else ""
+    rows = {"Members": conn.execute(f"SELECT COUNT(*) FROM members{members_when}").fetchone()[0],
+            "Open flags": conn.execute(f"SELECT COUNT(*) FROM flags f WHERE {OPEN}{flags_when}").fetchone()[0]}
+    for status in ["Confirmed", "Contacted", "Escalated", "Dismissed"]:
+        rows[status] = conn.execute(f"SELECT COUNT(*) FROM flags f WHERE f.status = ?{flags_when}",
+                                    (status,)).fetchone()[0]
+    return rows
+
+
+def get_recent_changes(conn, limit=10, staff=None):
+    """The newest status changes (not assignments or notes): name, new status, who and when."""
+    mine = " AND f.assigned_to = ?" if staff else ""
+    rows = conn.execute(f"""
+        SELECT m.name, f.member_id, COALESCE(h.outcome, h.new_status) AS status, h.username, h.changed_at
+        FROM flag_history h JOIN flags f ON f.id = h.flag_id JOIN members m ON m.member_id = f.member_id
+        WHERE h.assigned_to IS NULL AND (h.old_status != h.new_status OR h.outcome IS NOT NULL
+                                         OR h.decision IS NOT NULL OR h.how IS NOT NULL){mine}
+        ORDER BY h.id DESC LIMIT ?""", ((staff,) if staff else ()) + (limit,))
+    return [dict(row) for row in rows]
+
+
+def get_open_flags(conn):
+    """Every open flag for the At-Risk table, most urgent first."""
+    return [dict(row) for row in conn.execute(f"{ITEM_SQL} WHERE {OPEN} {ORDER}")]
+
+
+def get_notes(conn, member_id, limit=3):
+    """The newest notes written on a member's flags."""
+    rows = conn.execute("""
+        SELECT h.note, h.username, h.changed_at FROM flag_history h JOIN flags f ON f.id = h.flag_id
+        WHERE f.member_id = ? AND h.assigned_to IS NULL AND COALESCE(h.note, '') != ''
+              AND h.note != 'Closed by the flagging run'
+        ORDER BY h.id DESC LIMIT ?""", (member_id, limit))
+    return [dict(row) for row in rows]
+
+
+def can_open_member(conn, username, role, member_id):
+    """The owner can open anyone. Staff only members with a follow-up assigned to them."""
+    if role == "Owner":
+        return True
+    return conn.execute("SELECT 1 FROM flags WHERE member_id = ? AND assigned_to = ?",
+                        (member_id, username)).fetchone() is not None
 
 
 def get_workload(conn):
@@ -249,11 +363,6 @@ HISTORY_SQL = """
            NULLIF(h.assigned_to, '') AS "Assigned to"
     FROM flag_history h JOIN flags f ON f.id = h.flag_id
 """
-
-
-def get_history(conn, flag_id):
-    """Every change to one flag, newest first."""
-    return pd.read_sql_query(f"{HISTORY_SQL} WHERE h.flag_id = ? ORDER BY h.id DESC", conn, params=(flag_id,))
 
 
 def get_member_history(conn, member_id):

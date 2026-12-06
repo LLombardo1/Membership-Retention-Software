@@ -50,7 +50,7 @@ def remove_plan_price(plan, username):
 
 def save_plan_prices(edited, username, original=None):
     """
-    Save the Plan Prices table from Settings: changed prices, new plans, and (when original is given)
+    Save the Plan prices table from Settings: changed prices, new plans, and (when original is given)
     rows that were deleted. Blank prices are left alone. Returns {"changed", "removed", "problems"}.
     """
     changed, removed, problems, seen = 0, 0, [], set()

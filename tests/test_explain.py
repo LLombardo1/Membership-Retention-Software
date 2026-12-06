@@ -80,7 +80,7 @@ def test_success_saves_ai_and_the_card_uses_it(empty_db, monkeypatch):
     assert audit("AI explanations: 1 written, 0 used template (0 rejected by checker, 0 policy overrides, "
                  "0 failed calls)") == [""]
 
-    app = AppTest.from_file(os.path.join(ROOT, "pages/my_followups.py"), default_timeout=30)
+    app = AppTest.from_file(os.path.join(ROOT, "pages/follow_ups.py"), default_timeout=30)
     app.session_state["username"], app.session_state["role"] = "staff", "Staff"
     app.run()
     assert not app.exception
@@ -93,7 +93,7 @@ def test_success_saves_ai_and_the_card_uses_it(empty_db, monkeypatch):
 
     app = AppTest.from_file(os.path.join(ROOT, "pages/member_detail.py"), default_timeout=30)
     app.session_state["username"], app.session_state["role"] = "owner", "Owner"
-    app.session_state["selected_member"] = "M1"
+    app.session_state["member_id"] = "M1"
     app.run()
     assert not app.exception
     assert [c.value for c in app.caption].count("Source: AI (checked)") == 1
@@ -101,7 +101,7 @@ def test_success_saves_ai_and_the_card_uses_it(empty_db, monkeypatch):
 
 def test_template_card_says_so(empty_db):
     make_flag()
-    app = AppTest.from_file(os.path.join(ROOT, "pages/my_followups.py"), default_timeout=30)
+    app = AppTest.from_file(os.path.join(ROOT, "pages/follow_ups.py"), default_timeout=30)
     app.session_state["username"], app.session_state["role"] = "staff", "Staff"
     app.run()
     assert "Source: Template" in [c.value for c in app.caption]
@@ -229,10 +229,10 @@ def test_needs_owner_step_shows_the_note(empty_db, monkeypatch):
     fake_gemini(monkeypatch, answer(step="Needs owner"))
     make_flag()
     explain.explain_open_flags("owner")
-    app = AppTest.from_file(os.path.join(ROOT, "pages/my_followups.py"), default_timeout=30)
+    app = AppTest.from_file(os.path.join(ROOT, "pages/follow_ups.py"), default_timeout=30)
     app.session_state["username"], app.session_state["role"] = "staff", "Staff"
     app.run()
-    assert ("Suggested next step: Needs owner (discount/freeze requests go to the owner)"
+    assert ("Suggested next step: Needs owner (use Escalate: discounts and freezes are the owner's call)"
             in [m.value for m in app.markdown])
 
 
@@ -254,6 +254,7 @@ def test_no_client_without_a_key_or_with_the_switch_off(empty_db, monkeypatch, s
     assert created == [] and counts["enabled"] is False
     assert flag(flag_id)["explanation_source"] == "template"
     assert explain.summary(counts) == "AI explanations are off: template reasons are used."
+    assert audit("AI explanations are off: template reasons are used.") == [""]  # every run is logged
 
 
 def test_secrets_that_cant_be_read_mean_no_key(monkeypatch):
@@ -357,7 +358,7 @@ def test_key_never_appears_in_the_log_or_on_screen(empty_db, monkeypatch):
     assert any(c.value.startswith("AI key found.") for c in app.caption)
     [b for b in app.button if b.label == "Re-run flagging"][0].click().run()
     assert not app.exception
-    assert any("1 failed calls" in info.value for info in app.info)
+    assert any("1 failed calls" in caption.value for caption in app.caption)
 
     shown = [e.value for kind in ["markdown", "caption", "success", "info", "warning", "error", "text", "title",
                                   "subheader"] for e in getattr(app, kind)]
@@ -372,7 +373,8 @@ def test_settings_switch_saves_and_logs(empty_db):
     app.session_state["username"], app.session_state["role"] = "owner", "Owner"
     app.run()
     assert any("No AI key: templates are used." in c.value for c in app.caption)
-    app.toggle[0].set_value(True).run()
+    app.toggle[0].set_value(True)
+    [b for b in app.button if b.label == "Save"][0].click().run()  # the AI box's Save comes before the Gym one
     assert not app.exception
     assert queries.get_setting("ai_explanations") == "on"
     assert audit("changed setting") == ["ai_explanations: on"]

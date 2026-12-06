@@ -17,14 +17,17 @@ members and follow up with them, and the owner approves escalations and tracks t
 
 ## Project layout
 ```
-app.py              Start here: builds the page menu for each role (only Login until you log in)
-page_helpers.py     Shared page code: login check, sidebar, empty state
-flag_cards.py       The to-do item for one flag and its buttons (My Follow-ups, At-Risk, Owner Review)
+app.py              Start here: page setup, the menu for each role, the small CSS block
+page_helpers.py     Shared page pieces: require_login(), page_header(), stat_card(), empty_state()
+flag_cards.py       show_card() for every flag card, and the "Update status" form
 
 pages/              One file per screen (only Streamlit code, no SQL)
-    login.py  my_followups.py (staff)  help.py
-    dashboard.py  owner_review.py  at_risk.py  members.py  member_detail.py
-    upload.py  owner_summary.py  settings.py      (owner only)
+    login.py         the login screen (the only page until you log in)
+    dashboard.py     both roles (staff see only their own numbers)
+    follow_ups.py    "My Follow-ups" for staff, "All Follow-ups" for the owner
+    member_detail.py both roles (staff only members assigned to them)
+    help.py          both roles, different help for each
+    at_risk.py  owner_review.py  upload.py  settings.py      (owner only)
 
 backend/            All the logic (no Streamlit code)
     schema.sql      Every table, in plain SQL
@@ -75,13 +78,31 @@ The app opens at http://localhost:8501. Stop it with Ctrl + C.
 
 The role comes from the database. The owner can add more staff logins under **Settings > Staff accounts**.
 
-| Role | Sees |
-|---|---|
-| Staff | **My Follow-ups** (only the members assigned to them) and Help. No uploads, no member list. |
-| Owner | Every page: Dashboard, Owner Review, At-Risk Members, All Members, Upload CSVs, Owner Summary, Settings |
+## Pages
+The menu only lists what each role can use. Every page also checks the role itself, so typing an owner
+page's address as staff shows "Only the owner can view this page."
 
-Pages check the role, and so does the backend: staff can only change follow-ups assigned to them, and only
-the owner can assign follow-ups or approve and decline requests.
+| Owner menu | Page | What it shows |
+|---|---|---|
+| Home | Dashboard | 4 cards (Open Flags, High Risk, Follow-ups Due, Revenue at Risk), today's follow-ups, recent activity, a summary. Filter by staff member. |
+| Members | At-Risk Members | Every open flag in one table with filters (name, severity, flag type, staff). Click a row to open the member. |
+| Members | Member Detail | One member: Overview, Visits, Classes, Purchases and History tabs, notes, signals, Update status. With no member picked, a member search. |
+| Follow-ups | Owner Review | Escalations waiting for a decision, assigning follow-ups to staff, staff workload |
+| Follow-ups | All Follow-ups | Everyone's follow-up cards in four tabs: To do, Contacted, Escalated, Done |
+| Data | Upload CSVs | Drop CSV files, match unknown columns, import, then results and data coverage |
+| Admin | Settings | Plan prices, Flagging rules (and the AI switch), Staff accounts, Gym, Column mappings, Activity log (and Clear data) |
+| Admin | Help | The owner's guide |
+
+| Staff menu | Page | What it shows |
+|---|---|---|
+| Home | Dashboard | My Follow-ups Due, My High Risk, Contacted This Week, Done This Week, and today's follow-ups |
+| My Work | My Follow-ups | Only the follow-ups the owner assigned to them, in the same four tabs |
+| My Work | Member Detail | Only members with a follow-up assigned to them |
+| Help | Help | The staff guide: daily routine, buttons, statuses, rules. Nothing about uploads, prices or settings. |
+
+"Logged in as ... (role)" and **Log out** are at the bottom of the menu. The backend checks the role too:
+staff can only change follow-ups assigned to them, and only the owner can assign follow-ups or approve and
+decline requests.
 
 ## Run tests
 ```bash
@@ -114,7 +135,7 @@ at once). They're never loaded automatically.
 - Times are stored in the computer's local time.
 - Member data will come **only from CSV uploads** (the Upload CSVs page).
 - To start over, stop the app and delete `retention.db`. An empty one is rebuilt on the next run.
-  The owner can also use **Clear data** on the Owner Summary page, which keeps the login accounts and the activity log.
+  The owner can also use **Clear data** under **Settings > Activity log**, which keeps the login accounts and the activity log.
 - To use a different database file, set the `RETENTION_DB` environment variable,
   e.g. `RETENTION_DB=/path/to/other.db streamlit run app.py`.
 - `*.db` files are in `.gitignore`, so the database is never committed.
@@ -286,7 +307,8 @@ answer-key check (`tests/test_flagging.py`) first. The latest results are in
 ## AI explanations
 After each upload (and **Re-run flagging**) Gemini can rewrite the reason for every open **High** or
 **Medium** flag as one plain sentence, with 1-2 talking points for a friendly check-in and a suggested next
-step (Call this week, Say hello at their usual time, Send a check-in text from staff phone, or Needs owner).
+step (Call this week, Say hello at their usual time, Send a check-in text from staff phone, or Needs owner,
+which means use **Escalate**).
 The cards show it with **Source: AI (checked)** and a **Follow-up helper**; otherwise they show the template
 reason with **Source: Template**. The owner turns it on under **Settings > Flagging rules**. It's off until then.
 
@@ -307,7 +329,8 @@ refund, guarantee, % off...). Each rejection is logged with the check that faile
 **It always works without a key.** No key, a placeholder key, the switch off, a timeout, an error or bad
 JSON all mean the template reasons are used, and flagging still finishes. A flag is only sent again when
 its numbers change. Each run adds one line to the activity log, like "AI explanations: 12 written, 2 used
-template (1 rejected by checker, 1 policy overrides, 0 failed calls)".
+template (1 rejected by checker, 1 policy overrides, 0 failed calls)", or "AI explanations are off" when
+the switch is off.
 
 ## API key / secrets
 The key is never in GitHub: `.streamlit/secrets.toml` is in `.gitignore`.
@@ -324,50 +347,49 @@ Errors from Gemini are logged by type only (like `TimeoutError`).
 ## Following up on flags
 New flags start unassigned. On **Owner Review** the owner assigns each one to a staff member (one at a
 time in the table, or all unassigned ones at once) and sees each staff member's workload. Staff then
-work through their **My Follow-ups** list. The owner's **At-Risk Members** page shows everyone's
-follow-ups. Both pages use the same four tabs:
+work through **My Follow-ups**. The owner's **All Follow-ups** page shows everyone's. Both use the same
+four tabs, each ordered by severity, then revenue at risk (unknown last):
 
-| Tab | What's in it |
+| Tab | Statuses in it |
 |---|---|
-| To do | New flags nobody has followed up yet |
-| Followed up | Staff talked to the member |
-| Waiting on owner | Staff asked the owner for a discount, a freeze or something else |
-| Done | Not a concern, or closed as Re-engaged or Canceled |
+| To do | New, Confirmed |
+| Contacted | Contacted (staff talked to the member) |
+| Escalated | Escalated (waiting for the owner to decide) |
+| Done | Dismissed, or closed as Re-engaged or Canceled |
 
-Each tab is ordered by severity, then revenue at risk (Unknown last). **The app never contacts members**:
-staff call or talk to them outside the app and record it here. Only these moves are allowed
-(`ALLOWED_MOVES` in `backend/actions.py`). Anything else is refused and written to the activity log.
+**The app never contacts members**: staff call or talk to them outside the app and record it with
+**Update status** on the card (or on Member Detail). Only these moves are allowed (`ALLOWED_MOVES` in
+`backend/actions.py`). Anything else is refused by the backend and written to the activity log.
 
 | From | Can go to |
 |---|---|
-| New / Confirmed | Followed up (how + a note), Not a concern (reason), Needs owner (request + a note) |
-| Followed up | Followed up again, Needs owner, Re-engaged, Canceled |
-| Waiting on owner | Back to Followed up, only when the owner approves or declines |
+| New | Confirmed, Dismissed (reason) |
+| Confirmed | Contacted (how + a note), Escalated (request + a note), Dismissed (reason) |
+| Contacted | Contacted again, Escalated, Re-engaged, Canceled |
+| Escalated | Contacted, only when the owner approves or declines |
 
-Every change adds a row to `flag_history` (who, when, how, reason, request, decision, note) and a line
-to the activity log. Member Detail shows the same buttons and the member's follow-up history. The Dashboard and
-Owner Summary show the count in each tab, Re-engaged, Canceled, Dismissed, how many aren't assigned, and
-revenue at risk still open. Requests from staff wait for the owner at the top of **Owner Review**.
+A dismissed member isn't flagged again for 28 days unless they become High. Every change, and every note
+added on Member Detail, adds a row to `flag_history` (who, when, how, reason, request, decision, note) and
+a line to the activity log.
 
 ## Demo
 1. Run the app and log in as **owner** / owner123.
 2. Open **Upload CSVs** and upload `tests/test_files/01_clubready/plan_prices.csv` with the files in
    `2026-08/`, click Import, then do the same for `2026-09/`, `2026-10/` and `2026-11/`.
-3. After the November upload the page says **"Found N members at risk (H high, M medium, L low)"**.
-4. Click **Go to At-Risk Members**: High flags are at the top, biggest revenue first.
-5. Open a High member: read the reason, their profile (usual days and time, visits before vs now,
-   regular class) and the weekly visits chart with the baseline line.
-6. Open **Owner Review** and click **Give all ... unassigned follow-ups to staff**.
-7. Log out and log in as **staff** / staff123. Only **My Follow-ups** and Help are in the menu.
-   Click **Followed up** on the first member, pick Phone call, write a note and Save: they move to the
-   **Followed up** tab. Click **Needs owner** on another and ask for a Freeze.
-8. Log back in as the owner. **Owner Review** shows the freeze request at the top: Approve it.
-   **Owner Summary** has the activity log with the uploads, the "Flagging run" entries and each follow-up.
+3. After the November upload the **Members Flagged** card shows how many members are at risk.
+4. Click **At-Risk Members** (top right): High flags are at the top, biggest revenue first.
+5. Click a High member's row: read why they were flagged, their visits before vs now and the weekly
+   visits chart on the Visits tab.
+6. Open **Owner Review**, go to **Assign follow-ups** and click **Give all ... unassigned follow-ups to staff**.
+7. Log out and log in as **staff** / staff123. The menu only has Dashboard, My Follow-ups, Member Detail
+   and Help. On **My Follow-ups**, click **Update status** on the first member, pick **Confirm** and Save.
+   Then pick **Contacted**, Phone call, write a note and Save: they move to the **Contacted** tab.
+   On another member pick **Escalate** and ask for a Freeze.
+8. Log back in as the owner. **Owner Review** shows the freeze request under **Waiting for decision**:
+   approve it. **Settings > Activity log** lists the uploads, the flagging runs and each follow-up.
 
 ## Known limitations
-These parts show "Coming soon" for now:
-- Adding a member by hand (members come from uploaded CSVs)
-- Nothing sets the Confirmed status yet; Confirmed flags are shown in To do with New ones
+- Members can't be added by hand: they come from uploaded CSVs
 - A member marked Re-engaged who still matches a rule is flagged again on the next upload
 - A new flag for a member isn't given to the staff member who had their last one: the owner assigns it again
 - Staff accounts can be added but not removed, and passwords can't be changed from the app yet

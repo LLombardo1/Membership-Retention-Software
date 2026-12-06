@@ -11,21 +11,31 @@ def test_everything_works_on_an_empty_database(empty_db):
     assert queries.get_member("M1") is None
     assert queries.get_recent_activity().empty
     assert queries.count_members() == 0
-    assert queries.get_gym_numbers() == {"total": 0, "active": 0, "income": 0, "unpriced": 0, "visits_30_days": 0}
-    assert queries.get_plan_breakdown().empty
-    assert queries.get_income_by_month().empty
+    assert queries.get_visits("M1").empty
+    assert queries.get_classes("M1").empty
+    assert queries.get_purchases("M1").empty
 
 
-def test_gym_numbers_use_plan_prices_and_skip_inactive(empty_db):
-    execute("INSERT INTO plan_prices (plan, monthly_price) VALUES ('Basic', 30)")
-    execute("INSERT INTO members (member_id, name, plan, monthly_price, status) VALUES "
-            "('M1', 'A', 'Basic', NULL, 'active'), ('M2', 'B', 'Basic', 20, 'Active'), "
-            "('M3', 'C', 'Basic', NULL, 'inactive'), ('M4', 'D', 'VIP', NULL, NULL)")
-    numbers = queries.get_gym_numbers()
-    assert (numbers["total"], numbers["active"], numbers["income"], numbers["unpriced"]) == (4, 3, 50, 1)
-    plans = queries.get_plan_breakdown()
-    assert list(plans["Plan"]) == ["Basic", "VIP"]
-    assert list(plans["Active members"]) == [2, 1]
+def test_member_tables_newest_first(empty_db):
+    add_member("M1", "Test Member")
+    execute("INSERT INTO checkins (member_id, checkin_time) VALUES ('M1', '2026-11-01 09:00'), "
+            "('M1', '2026-11-03 09:00')")
+    execute("INSERT INTO class_bookings (member_id, class_name, class_time, attended) VALUES "
+            "('M1', 'Spin', '2026-11-02 18:00', 1)")
+    execute("INSERT INTO purchases (member_id, item, amount, purchase_date) VALUES "
+            "('M1', 'Protein Shake', 6, '2026-11-03 00:00:00')")
+    assert list(queries.get_visits("M1")["Check-in"]) == ["2026-11-03 09:00", "2026-11-01 09:00"]
+    assert list(queries.get_classes("M1")["Status"]) == ["Attended"]
+    assert list(queries.get_purchases("M1")["Amount"]) == [6]
+
+
+def test_staff_member_search_only_finds_their_members(empty_db):
+    add_member("M1", "Ana")
+    add_member("M2", "Ben")
+    execute("INSERT INTO flags (member_id, flag_type, assigned_to) VALUES ('M1', 'gone_silent', 'staff')")
+    assert list(queries.get_all_members()["name"]) == ["Ana", "Ben"]
+    assert list(queries.get_all_members(assigned_to="staff")["name"]) == ["Ana"]
+    assert queries.get_all_members("ben", assigned_to="staff").empty
 
 
 def test_search_with_special_characters(empty_db):
@@ -40,17 +50,3 @@ def test_log_action_shows_in_recent_activity(empty_db):
     queries.log_action("staff", "logged in")
     log = queries.get_recent_activity()
     assert list(log["action"]) == ["logged in"]
-
-
-def test_income_by_month_splits_membership_from_other_sales(empty_db):
-    execute("INSERT INTO plan_prices (plan, monthly_price) VALUES ('Basic Monthly', 29)")
-    add_member("M1", "Test Member")
-    execute("INSERT INTO purchases (member_id, item, amount, purchase_date) VALUES "
-            "('M1', 'Basic Monthly', 29, '2026-10-01 00:00:00'), "
-            "('M1', 'Monthly Dues - Premium', 59, '2026-11-01 00:00:00'), "
-            "('M1', 'Protein Shake', 6, '2026-11-03 00:00:00')")
-    income = queries.get_income_by_month()
-    assert list(income["Month"]) == ["2026-11", "2026-10"]
-    assert list(income["Membership"]) == [59, 29]
-    assert list(income["Other sales"]) == [6, 0]
-    assert list(income["Total"]) == [65, 29]

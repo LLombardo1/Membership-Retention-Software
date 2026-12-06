@@ -1,28 +1,21 @@
-"""The to-do item for one flag and its buttons. Used by My Follow-ups, At-Risk Members,
-Member Detail and Owner Review."""
+"""The card for one flag and its "Update status" form. Every flag card in the app comes from show_card():
+Dashboard, My Follow-ups / All Follow-ups and Owner Review. Member Detail reuses status_form() and show_reason()."""
 
 import json
 
 import streamlit as st
 
-from backend import actions
+from backend import actions, flags
 from backend.database import get_connection
 from page_helpers import money, open_member
 
-COLORS = {"High": "red", "Medium": "orange", "Low": "blue"}
 
-
-def show_message():
-    """The "Moved ... to ..." message saved before the page reloaded."""
-    if "action_message" in st.session_state:
-        st.success(st.session_state.pop("action_message"))
-
-
-def save(action, *args):
-    """Run one backend action. On success, reload the page so the item moves to its new tab."""
+def save(step, item, **fields):
+    """Run one status change. On success, reload the page so the card moves to its new tab."""
     conn = get_connection()
     try:
-        message = action(conn, *args)
+        message = actions.update_status(conn, item["flag_id"], st.session_state["username"],
+                                        st.session_state["role"], step, **fields)
     except (ValueError, actions.NotAllowed) as error:
         st.error(str(error))
         return
@@ -32,23 +25,31 @@ def save(action, *args):
     st.rerun()
 
 
-def show_card(item, key="", profile_button=True):
-    """One flag in a box: name, severity and revenue, why, details, then the buttons for its tab."""
+def show_card(item, key="", compact=False):
+    """One flag in a bordered box: name and SEVERITY, a grey details line, why, then the buttons.
+    compact: just the top lines and a View button (for the Dashboard)."""
     with st.container(border=True):
-        revenue = "Unknown" if item["revenue_at_risk"] is None else f"{money(item['revenue_at_risk'])}/yr"
-        st.markdown(f"**{item['name']}** &nbsp; :{COLORS[item['severity']]}-badge[{item['severity']}] "
-                    f"&nbsp; {revenue}")
-        show_reason(item)
-
-        days = item["days_since_last_visit"]
+        revenue = "price unknown" if item["revenue_at_risk"] is None else f"{money(item['revenue_at_risk'])}/yr"
+        st.markdown(f"**{item['name']}** &nbsp; :gray-badge[{item['severity'].upper()}] &nbsp; {revenue}")
         usual = " ".join(x for x in [item["usual_days"], item["usual_time_window"]] if x)
-        details = [item["plan"] or "No plan",
-                   "No visits yet" if days is None else f"{days} days since last visit",
-                   f"Usually {usual}" if usual else "No usual routine yet",
-                   f"Flagged {(item['created_at'] or '')[:10]}",
+        details = [flags.LABELS.get(item["flag_type"], item["flag_type"] or "Flag"),
+                   f"Usually {usual}" if usual else "No usual time yet",
                    f"Assigned to {item['assigned_to']}" if item["assigned_to"] else "Not assigned"]
+        if not compact:
+            details.append(f"Flagged {(item['created_at'] or '')[:10]}")
         st.caption(" | ".join(details))
-        show_buttons(item, key, profile_button)
+
+        if not compact:
+            show_reason(item)
+            show_last_update(item)
+
+        k = f"{key}{item['flag_id']}"
+        _, middle, right = st.columns([3, 1.2, 0.8])
+        if not compact and actions.next_steps(item["status"], item["outcome"], st.session_state["role"]):
+            with middle.popover("Update status", width="stretch"):
+                status_form(item, k)
+        if right.button("View", key=f"view_{k}", width="stretch"):
+            open_member(item["member_id"])
 
 
 def show_reason(item):
@@ -63,7 +64,7 @@ def show_reason(item):
                 st.markdown(f"- {point}")
             step = item["suggested_step"] or "Call this week"
             if step == "Needs owner":
-                step += " (discount/freeze requests go to the owner)"
+                step += " (use Escalate: discounts and freezes are the owner's call)"
             st.write(f"Suggested next step: {step}")
 
 
@@ -76,73 +77,41 @@ def last_change(item):
     return text + (f": {item['last_note']}" if item["last_note"] else "")
 
 
-def show_buttons(item, key="", profile_button=True):
-    """The buttons for the item's tab. key keeps widget names unique when a flag shows twice on a page."""
-    flag_id, user = item["flag_id"], st.session_state["username"]
-    k = f"{key}{flag_id}"
+def show_last_update(item):
+    """One grey line about what happened last, for flags that are past To do."""
     tab = actions.tab_of(item["status"], item["outcome"])
-
-    if tab == "To do":
-        col1, col2, col3, col4 = st.columns(4)
-        with col1.popover("Followed up"):
-            follow_up_form(flag_id, user, k)
-        with col2.popover("Not a concern"):
-            with st.form(f"dismiss_{k}"):
-                reason = st.selectbox("Reason", actions.DISMISS_REASONS, key=f"reason_{k}")
-                note = st.text_input("Note (required for Other)", key=f"dismiss_note_{k}")
-                if st.form_submit_button("Save"):
-                    save(actions.dismiss, flag_id, user, reason, note)
-        with col3.popover("Needs owner"):
-            escalate_form(flag_id, user, k)
-        if profile_button and col4.button("Open profile", key=f"profile_{k}"):
-            open_member(item["member_id"])
-
-    elif tab == "Followed up":
-        st.write(f"**Last update:** {last_change(item)}")
-        col1, col2, col3, col4, col5 = st.columns(5)
-        with col1.popover("Follow up again"):
-            follow_up_form(flag_id, user, k)
-        with col2.popover("Needs owner"):
-            escalate_form(flag_id, user, k)
-        if col3.button("Mark re-engaged", key=f"reengaged_{k}"):
-            save(actions.set_outcome, flag_id, user, "Re-engaged")
-        if col4.button("Mark canceled", key=f"canceled_{k}"):
-            save(actions.set_outcome, flag_id, user, "Canceled")
-        if profile_button and col5.button("Open profile", key=f"profile_{k}"):
-            open_member(item["member_id"])
-
-    elif tab == "Waiting on owner":
-        st.write(f"**Request:** {item['request_type'] or 'Other'} - {item['last_note'] or 'no note'} "
-                 f"(asked by {item['last_by'] or 'unknown'})")
-        if st.session_state["role"] == "Owner":
-            with st.form(f"decide_{k}"):
-                note = st.text_input("Note for staff", key=f"decide_note_{k}")
-                col1, col2 = st.columns(2)
-                if col1.form_submit_button("Approve"):
-                    save(actions.owner_decide, flag_id, user, "Owner", "Approved", note)
-                if col2.form_submit_button("Decline"):
-                    save(actions.owner_decide, flag_id, user, "Owner", "Declined", note)
-        else:
+    if tab == "Escalated":
+        st.caption(f"Request: {item['request_type'] or 'Other'} - {item['last_note'] or 'no note'} "
+                   f"(asked by {item['last_by'] or 'unknown'})")
+        if st.session_state["role"] != "Owner":
             st.caption("Waiting for the owner")
-        if profile_button and st.button("Open profile", key=f"profile_{k}"):
-            open_member(item["member_id"])
-
-    else:  # Done: read-only
+    elif tab == "Done":
         final = item["outcome"] if item["outcome"] != "Open" else "Dismissed"
-        st.write(f"**{final}.** {last_change(item)}")
+        st.caption(f"{final.upper()}. {last_change(item)}")
+    elif item["last_by"]:
+        st.caption(f"Last update: {last_change(item)}")
 
 
-def follow_up_form(flag_id, user, k):
-    with st.form(f"follow_{k}"):
-        how = st.selectbox("How", actions.HOW_OPTIONS, key=f"how_{k}")
-        note = st.text_area("Note", key=f"follow_note_{k}", placeholder="What did they say?")
-        if st.form_submit_button("Save"):
-            save(actions.follow_up, flag_id, user, how, note)
-
-
-def escalate_form(flag_id, user, k):
-    with st.form(f"escalate_{k}"):
-        request_type = st.selectbox("Request", actions.REQUEST_TYPES, key=f"request_{k}")
-        note = st.text_area("Note", key=f"escalate_note_{k}", placeholder="What are you asking the owner for?")
-        if st.form_submit_button("Save"):
-            save(actions.escalate, flag_id, user, request_type, note)
+def status_form(item, k):
+    """Pick the new status, fill in what it needs, Save. Only shows the steps this role may take."""
+    steps = actions.next_steps(item["status"], item["outcome"], st.session_state["role"])
+    if not steps:
+        st.caption("Nothing to update: waiting for the owner." if item["status"] == "Escalated" else "Closed.")
+        return
+    step = st.radio("New status", steps, key=f"step_{k}", horizontal=True)  # outside the form so the fields change
+    with st.form(f"status_{k}"):
+        fields = {}
+        if step == "Contacted":
+            fields["how"] = st.selectbox("How you reached them", actions.HOW_OPTIONS, key=f"how_{k}")
+        elif step == "Dismiss":
+            fields["reason"] = st.selectbox("Why it's not a concern", actions.DISMISS_REASONS, key=f"reason_{k}")
+        elif step == "Escalate":
+            fields["request_type"] = st.selectbox("What they're asking for", actions.REQUEST_TYPES, key=f"request_{k}")
+        if step in ("Contacted", "Escalate"):
+            label = "Note (required)"
+        else:
+            label = "Note (required for Other)" if step == "Dismiss" else "Note (optional)"
+        if step not in actions.OUTCOMES:
+            fields["note"] = st.text_area(label, key=f"note_{k}")
+        if st.form_submit_button("Save", type="primary"):
+            save(step, item, **fields)
