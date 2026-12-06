@@ -5,6 +5,7 @@ import streamlit as st
 from cryptography.fernet import Fernet
 from backend import actions, auth, database
 from csv_upload import upload
+from page_helpers import setup_database
 
 MEMBERS = "member_id,barcode,name,plan\nM1,0004821937,Ana Ruiz,Basic\n"
 CHECKINS = "barcode,checkin_time\n0004821937,2026-11-01 08:00\n0004821937,2026-11-03 08:00\n"
@@ -83,7 +84,7 @@ def test_old_default_accounts_are_renamed_and_staff_assignments_are_kept(empty_d
     database.execute("INSERT INTO flags (member_id, flag_type, assigned_to) "
                      "VALUES ('M1', 'declining_regular', 'staff')")
 
-    auth.create_default_users()
+    setup_database()
 
     assert auth.get_user("staff") is None and auth.get_user("owner") is None
     assert auth.check_login("Staff(Demo)", "123")["role"] == "Staff"

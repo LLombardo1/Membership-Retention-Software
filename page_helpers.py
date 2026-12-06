@@ -15,6 +15,7 @@ def setup_database():
     if not os.path.exists(path):
         create_database.clear()
     create_database(path)
+    auth.create_default_users()
 
 
 def require_login(owner_only=False):

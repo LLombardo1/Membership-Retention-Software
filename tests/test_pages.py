@@ -85,6 +85,16 @@ def test_login_and_logout(open_page):
     assert "username" not in app.session_state
 
 
+def test_demo_login_buttons(open_page):
+    for label, username, role in [
+        ("Log in as Owner (Demo)", "Owner(Demo)", "Owner"),
+        ("Log in as Staff (Demo)", "Staff(Demo)", "Staff"),
+    ]:
+        app = open_page("pages/login.py")
+        [button for button in app.button if button.label == label][0].click().run()
+        assert app.session_state["username"] == username
+        assert app.session_state["role"] == role
+
 def test_login_shows_reset_notice(open_page):
     message = "Everything was cleared. Sign in with the default owner or staff account."
     app = open_page("pages/login.py")
