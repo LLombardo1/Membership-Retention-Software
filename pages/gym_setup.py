@@ -1,7 +1,5 @@
 import io
-
 import streamlit as st
-
 from backend import auth, csv_reader, database, prices, queries
 from backend.csv_reader import TYPE_LABELS
 from page_helpers import page_header, require_login, show_message

@@ -1,5 +1,4 @@
 import io
-
 from backend import csv_import, prices, queries
 from backend.database import execute, fetch_value
 

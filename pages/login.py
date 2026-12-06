@@ -1,5 +1,4 @@
 import streamlit as st
-
 from backend import auth, queries
 
 if "username" in st.session_state:

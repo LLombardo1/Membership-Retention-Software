@@ -11,3 +11,4 @@ retention.db
 .streamlit/secrets.toml
 # Editor backups of it too (nano leaves secrets.toml.save)
 .streamlit/secrets.toml*
+!.streamlit/secrets.toml.example

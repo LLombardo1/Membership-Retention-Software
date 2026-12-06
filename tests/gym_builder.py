@@ -1,7 +1,4 @@
-"""Builds tiny, hand-made gyms for the pattern and flagging tests. "Today" is always 2026-11-30."""
-
 from datetime import date, timedelta
-
 from backend import patterns
 from backend.database import execute, get_connection
 

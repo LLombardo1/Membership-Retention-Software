@@ -1,5 +1,4 @@
 import io
-
 from backend import csv_import, csv_reader
 from backend.database import fetch_value
 

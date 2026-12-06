@@ -1,15 +1,11 @@
-"""Gemini explanations with a fake requests.post."""
-
 import json
 import os
 import sqlite3
 from pathlib import Path
 from types import SimpleNamespace
-
 import pytest
 import streamlit as st
 from streamlit.testing.v1 import AppTest
-
 from backend import csv_import, csv_reader, explain, flags, prices
 from backend.database import execute, fetch_one, fetch_value, get_db_path, run_query
 

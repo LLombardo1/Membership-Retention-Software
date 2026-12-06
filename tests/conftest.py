@@ -1,6 +1,5 @@
 import os
 from types import SimpleNamespace
-
 import pytest
 import streamlit as st
 from cryptography.fernet import Fernet

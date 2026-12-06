@@ -1,7 +1,5 @@
 from contextlib import closing
-
 import pytest
-
 from backend import actions, auth
 from backend.database import execute, fetch_one, fetch_value, get_connection
 

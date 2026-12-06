@@ -6,7 +6,6 @@ import sys
 import time
 from datetime import datetime
 from pathlib import Path
-
 from backend import csv_import, csv_reader, explain, flags, prices
 from backend.database import execute, fetch_one, fetch_value, get_connection
 from gym_builder import (DECLINING, STEADY, add_anchor, add_checkin, add_class, add_declined, add_member,

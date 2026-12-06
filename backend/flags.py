@@ -3,7 +3,6 @@
 import json
 from contextlib import closing
 from datetime import datetime, timedelta
-
 from backend import explain, patterns, prices, queries
 from backend.database import get_connection
 

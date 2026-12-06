@@ -1,5 +1,4 @@
 import os
-
 from backend import auth, flags, queries
 from backend.database import execute, fetch_value
 

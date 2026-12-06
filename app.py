@@ -1,7 +1,4 @@
-"""Member Retention Advisor. Run with: streamlit run app.py"""
-
 import streamlit as st
-
 from backend import auth, database, queries
 from page_helpers import setup_database
 
