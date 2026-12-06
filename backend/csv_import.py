@@ -6,9 +6,8 @@ from datetime import datetime
 
 import pandas as pd
 
-from backend import queries
-from backend.csv_columns import TYPE_LABELS
-from backend.csv_reader import find_column
+from backend import auth, queries
+from backend.csv_reader import TYPE_LABELS, find_column
 from backend.database import get_connection
 
 MAX_CELL_LENGTH = 1000
@@ -52,10 +51,13 @@ DATE_LABELS = {"checkins": "check-in", "class_bookings": "class", "purchases": "
 
 SAVE_SQL = {
     # Later uploads fill in member details, but never wipe out ones we already have
-    "members": """INSERT INTO members (member_id, barcode, name, join_date, plan, monthly_price, status)
-                  VALUES (:member_id, :barcode, COALESCE(:name, :member_id), :join_date, :plan, :monthly_price, :status)
-                  ON CONFLICT (member_id) DO UPDATE SET barcode = COALESCE(:barcode, barcode),
-                      name = COALESCE(:name, name), join_date = COALESCE(:join_date, join_date),
+    # Names and barcodes are encrypted (encrypt/hash_id come from backend/auth.py, see database.get_connection)
+    "members": """INSERT INTO members (member_id, barcode, barcode_hash, name, join_date, plan, monthly_price, status)
+                  VALUES (:member_id, encrypt(:barcode), hash_id(:barcode), encrypt(COALESCE(:name, :member_id)),
+                          :join_date, :plan, :monthly_price, :status)
+                  ON CONFLICT (member_id) DO UPDATE SET barcode = COALESCE(encrypt(:barcode), barcode),
+                      barcode_hash = COALESCE(hash_id(:barcode), barcode_hash),
+                      name = COALESCE(encrypt(:name), name), join_date = COALESCE(:join_date, join_date),
                       plan = COALESCE(:plan, plan), monthly_price = COALESCE(:monthly_price, monthly_price),
                       status = COALESCE(:status, status)""",
     # "OR IGNORE" + the unique indexes in schema.sql: a re-upload never adds duplicates
@@ -131,7 +133,7 @@ def parse_attended(value):
 
 
 def parse_status(value):
-    """Yes/No (ClubReady's "Active?") or Active/Inactive -> active/inactive. Other text is kept."""
+    """Yes/No (an "Active?" column) or Active/Inactive -> active/inactive. Other text is kept."""
     text = clean(value)
     if text and text.lower() in ("yes", "y", "true", "active"):
         return "active"
@@ -141,7 +143,7 @@ def parse_status(value):
 
 
 def full_name(name, first_name=None, last_name=None):
-    """"Last, First" (how ClubReady writes names) becomes "First Last"."""
+    """"Last, First" (how some exports write names) becomes "First Last"."""
     name = clean(name)
     if name and LAST_COMMA_FIRST.match(name):
         last, first = name.split(",", 1)
@@ -324,18 +326,18 @@ def import_files(prepared_files, username, progress=None):
                 names = names_in_file(job["item"])
                 created = 0
                 for member_id in sorted({r["member_id"] for r in job["rows"]["checkins"] if r["member_id"]}):
-                    created += conn.execute("INSERT OR IGNORE INTO members (member_id, name) VALUES (?, ?)",
+                    created += conn.execute("INSERT OR IGNORE INTO members (member_id, name) VALUES (?, encrypt(?))",
                                             (member_id, names.get(member_id, member_id))).rowcount
                 job["added"] += created
                 added["members"] += created
                 job["note"] = f"{created} member(s) created from check-ins (price unknown)" if created else ""
 
         known = {row[0] for row in conn.execute("SELECT member_id FROM members")}
-        by_barcode = dict(conn.execute("SELECT barcode, member_id FROM members WHERE barcode IS NOT NULL").fetchall())
+        by_barcode = dict(conn.execute("SELECT barcode_hash, member_id FROM members WHERE barcode_hash IS NOT NULL"))
         for job in jobs:
             for record_type in ["checkins", "class_bookings", "purchases"]:
                 for row in job["rows"].get(record_type, []):
-                    row["member_id"] = row["member_id"] or by_barcode.get(row["barcode"])
+                    row["member_id"] = row["member_id"] or by_barcode.get(auth.hash_id(row["barcode"]))
                     reason = None
                     if row["member_id"] not in known:
                         reason = "Member ID not found in members"
@@ -381,7 +383,7 @@ def import_files(prepared_files, username, progress=None):
 
 
 def names_in_file(item):
-    """{member_id: name} from a check-in file that also lists names, like ClubReady's export."""
+    """{member_id: name} from a check-in file that also lists names, like some gym software exports."""
     df, id_column = item["df"], item["types"]["checkins"].get("member_id")
     name_column = find_column(df.columns, "name")
     if not id_column or not name_column:

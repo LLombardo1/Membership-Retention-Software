@@ -4,24 +4,20 @@ import pandas as pd
 import streamlit as st
 
 from backend import auth, csv_reader, database, explain, flags, prices, queries
-from backend.csv_columns import TYPE_LABELS
+from backend.csv_reader import TYPE_LABELS
 from page_helpers import empty_state, page_header, require_login, show_message
 
 require_login(owner_only=True)
 username = st.session_state["username"]
 
-page_header("Settings", "Admin > Settings")
+page_header("Gym Setup", "Admin > Gym Setup")
 show_message()
 
 plans_tab, rules_tab, staff_tab, gym_tab, mappings_tab, log_tab = st.tabs(
     ["Plan prices", "Flagging rules", "Staff accounts", "Gym", "Column mappings", "Activity log"])
 
-with plans_tab, st.container(border=True):
-    st.subheader("Plan prices")
-    st.caption("The monthly price of each plan. Members without a price of their own use their plan's price. "
-               "Revenue at risk = monthly price x 12. Use 0 for plans that don't renew, like class packs. "
-               "Click a price to change it, add a plan in the empty bottom row, or select a row and press "
-               "Delete to remove it. Then click Save prices.")
+with plans_tab:
+    st.caption("Revenue at risk = monthly price x 12. Use 0 for plans that don't renew, like class packs.")
     plans = prices.get_plan_prices()
     # A new key after each save, so the table starts fresh from the database
     version = st.session_state.get("plan_table_version", 0)
@@ -55,30 +51,15 @@ with plans_tab, st.container(border=True):
             st.rerun()
 
 with rules_tab:
-    with st.container(border=True):
-        st.subheader("Flagging rules")
-        st.caption("Each member is compared with their own normal: the 8 weeks before the last 3 weeks. "
-                   "Only active members on a plan that renews are flagged. These thresholds are read-only: "
-                   "changing a rule means re-running the flagging tests first (NFR-07).")
-        st.dataframe(pd.DataFrame(flags.RULE_TABLE, columns=["Rule", "Flags a member when"]),
-                     hide_index=True, width="stretch")
-        st.dataframe(pd.DataFrame(flags.SEVERITY_TABLE, columns=["Severity", "When"]), hide_index=True,
-                     width="stretch")
-        st.caption("To check members again, click **Run report** at the top of At-Risk Members.")
+    st.caption("Each member is compared with their own last 8 weeks. The rules are read-only.")
+    st.dataframe(pd.DataFrame(flags.RULE_TABLE, columns=["Rule", "Flags a member when"]),
+                 hide_index=True, width="stretch")
+    st.dataframe(pd.DataFrame(flags.SEVERITY_TABLE, columns=["Severity", "When"]), hide_index=True,
+                 width="stretch")
+    key, _ = explain.get_ai_settings()
+    st.caption("AI explanations: on" if key else "AI explanations: off (no key set)")
 
-    with st.container(border=True):
-        st.subheader("AI explanations")
-        key, _ = explain.get_ai_settings()
-        # Always on: only a missing key means the template sentences are used
-        # AI is chosen each time in the Run report pop-up: only a missing key means it can't be used
-        st.caption("AI explanations: on (you can turn them off for one run in the Run report pop-up)" if key
-                   else "AI explanations: using templates (no key set)")
-        st.caption("Only numbers and signal names are sent to Gemini. Never names, IDs or contact details.")
-
-with staff_tab, st.container(border=True):
-    st.subheader("Staff accounts")
-    st.caption("Staff only see the follow-ups you assign them on Owner Review, and those members' details. "
-               "They can't upload files or change settings.")
+with staff_tab:
     st.dataframe(auth.list_users(), hide_index=True)
     with st.form("add_staff_form", clear_on_submit=True):
         new_user = st.text_input("New staff username")
@@ -92,8 +73,7 @@ with staff_tab, st.container(border=True):
                 st.session_state["action_message"] = f"Added staff account {new_user.strip().lower()}."
                 st.rerun()
 
-with gym_tab, st.container(border=True):
-    st.subheader("Gym")
+with gym_tab:
     with st.form("gym_form"):
         new_name = st.text_input("Gym name", value=queries.get_setting("gym_name"), placeholder="Your gym's name")
         if st.form_submit_button("Save", type="primary"):
@@ -101,11 +81,10 @@ with gym_tab, st.container(border=True):
             st.session_state["action_message"] = "Gym details saved."
             st.rerun()
 
-with mappings_tab, st.container(border=True):
-    st.subheader("Column mappings")
+with mappings_tab:
     mappings = csv_reader.list_mappings()
     if mappings.empty:
-        empty_state("No saved mappings yet. They're created when you match columns on the Upload CSVs page.")
+        empty_state("No saved mappings yet.")
     else:
         mappings["record_type"] = mappings["record_type"].map(TYPE_LABELS)
         mappings.columns = ["ID", "Type", "File headers", "Saved by", "Saved at"]
@@ -116,24 +95,19 @@ with mappings_tab, st.container(border=True):
             st.rerun()
 
 with log_tab:
-    with st.container(border=True):
-        st.subheader("Activity log")
-        st.caption("Every login, upload, status change, note, setting change and AI run, newest first.")
-        log = queries.get_recent_activity(200)
-        if log.empty:
-            empty_state("No activity yet.")
-        else:
-            log.columns = ["Date", "User", "Action", "Details"]
-            st.dataframe(log, hide_index=True, width="stretch", height=400)
+    log = queries.get_recent_activity(200)
+    if log.empty:
+        empty_state("No activity yet.")
+    else:
+        log.columns = ["Date", "User", "Action", "Details"]
+        st.dataframe(log, hide_index=True, width="stretch", height=400)
 
-    with st.container(border=True):
-        st.subheader("Clear data")
-        st.caption("Deletes all members, check-ins, flags and imports. Login accounts and this log are kept.")
-        confirmed = st.checkbox("Yes, I want to delete all member data")
-        if st.button("Clear data", disabled=not confirmed):
-            database.delete_all_data()
-            queries.log_action(username, "cleared all data")
-            for name in ["member_id", "import_result", "flag_result"]:
-                st.session_state.pop(name, None)
-            st.session_state["action_message"] = "All member data was deleted."
-            st.rerun()
+    st.subheader("Clear data")
+    confirmed = st.checkbox("Delete all members, check-ins, flags and imports (logins and this log are kept)")
+    if st.button("Clear data", disabled=not confirmed):
+        database.delete_all_data()
+        queries.log_action(username, "cleared all data")
+        for name in ["member_id", "import_result"]:
+            st.session_state.pop(name, None)
+        st.session_state["action_message"] = "All member data was deleted."
+        st.rerun()

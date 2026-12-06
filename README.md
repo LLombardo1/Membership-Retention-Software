@@ -11,48 +11,60 @@ members and follow up with them, and the owner approves escalations and tracks t
 - **Python 3** with **Streamlit** for the web interface (multi-page app in `pages/`)
 - **SQLite** (Python's built-in `sqlite3`) for the database
 - **pandas** for tables
-- **bcrypt** for password hashing
+- **bcrypt** for password hashing, **cryptography** (Fernet) for encrypting member data
 - **Gemini** (a plain `requests` call to its REST API) for AI explanations
 - **pytest** and Streamlit's `AppTest` for tests
 
 ## Project layout
 ```
-app.py              Start here: page setup, the menu for each role, the small CSS block
-page_helpers.py     Shared page pieces: require_login(), page_header(), stat_card(), empty_state()
+app.py              Start here: checks DB_KEY, then builds the menu for each role
+page_helpers.py     Shared page pieces: require_login(), page_header(), stat_row(), and the Run report pop-up
 flag_cards.py       show_card() for every flag card, and the "Update status" form
 
 pages/              One file per screen (only Streamlit code, no SQL)
     login.py         the login screen (the only page until you log in)
-    dashboard.py     both roles (staff see only their own numbers)
+    dashboard.py     both roles (staff see only their own numbers, never money)
     follow_ups.py    "My Follow-ups" for staff, "All Follow-ups" for the owner
     member_detail.py both roles (staff only members assigned to them)
     help.py          both roles, different help for each
-    at_risk.py  owner_review.py  upload.py  settings.py      (owner only)
+    at_risk.py  owner_review.py  upload.py  gym_setup.py      (owner only)
 
-backend/            All the logic (no Streamlit code)
+backend/            All the logic (no Streamlit pages)
     schema.sql      Every table, in plain SQL
-    database.py     Connecting and running SQL
-    auth.py         Passwords and logging in
+    database.py     Connecting and running SQL (registers encrypt/decrypt/hash_id for the SQL)
+    auth.py         Passwords (bcrypt), logging in, and encryption with DB_KEY
     queries.py      What the pages read from the database, and the activity log
-    csv_columns.py  The kinds of CSV data and the column names accepted for each
-    csv_reader.py   Reading a CSV and detecting what's in it, saved column mappings
+    csv_reader.py   The column names understood for each kind of data, reading a CSV, saved column mappings
     csv_import.py   Checking rows and saving them
-    coverage.py     The data coverage report shown after an import
-    prices.py       Plan prices (Settings > Plans and prices) and revenue at risk
-    patterns.py     C3 Pattern Builder: what is normal for each member
-    flags.py        C4 Flag Detector + Ranker: the flag rules and severity
-    explain.py      C5 Explanation Generator (Gemini) + C6 Explanation Checker
-    actions.py      C7 Staff Review Workspace + C8 Owner Decisions: follow-ups, assignments, counts
+    prices.py       Plan prices, revenue at risk, and the data coverage report
+    patterns.py     What is normal for each member
+    flags.py        The flag rules, severity, and run_all() (the Run report button)
+    explain.py      Gemini explanations and the checker
+    actions.py      Follow-ups, assignments, owner decisions, counts
 
-tests/              One test file per backend file, plus test_pages.py
+tests/              One test file per backend file, plus test_pages.py and test_security.py
     test_files/     4 folders of fake CSV exports to upload by hand
-    make_clubready.py   Makes the fake ClubReady exports in test_files/01_clubready, and the answer key
+    make_clubready.py   Makes the fake exports in test_files/01_clubready, and the answer key
+    gym_builder.py  Small helpers that build fake members for tests
     answer_key/     planted_cases.csv: who the generator planted (read only by test_answer_key, never by the app)
 docs/
-    validation_results.md   Recall, false flags and speed on the ClubReady files, written by test_answer_key
+    validation_results.md   Recall, false flags and speed on the sample files, written by test_answer_key
 .streamlit/
-    secrets.toml    Your Gemini key (local only, in .gitignore, never committed)
+    secrets.toml    DB_KEY and your Gemini key (local only, in .gitignore, never committed)
 ```
+
+## Components (C1-C9)
+| Component | Where |
+|---|---|
+| C1 Import and Validation | `backend/csv_reader.py`, `backend/csv_import.py`, `pages/upload.py` |
+| C2 Member Data Store | `backend/schema.sql`, `backend/database.py`, encryption in `backend/auth.py` |
+| C3 Pattern Builder | `backend/patterns.py` |
+| C4 Flag Detector + Ranker | `backend/flags.py` |
+| C5 Explanation Generator | `backend/explain.py` (the Gemini request) |
+| C6 Explanation Checker | `backend/explain.py` (`check()`) |
+| C7 Staff Review Workspace | `backend/actions.py`, `flag_cards.py`, `pages/follow_ups.py`, `pages/member_detail.py` |
+| C8 Owner View | `pages/dashboard.py`, `pages/at_risk.py`, `pages/owner_review.py`, `pages/gym_setup.py`, `backend/prices.py` |
+| C9 Access Control and Audit Log | `backend/auth.py`, `page_helpers.require_login()`, the `audit_log` table |
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) for how to work on the code.
 
@@ -63,6 +75,7 @@ python3 -m venv venv
 source venv/bin/activate
 pip install -r requirements.txt
 ```
+Then make `.streamlit/secrets.toml` (see [Secrets](#secrets)). The app won't start without `DB_KEY`.
 
 ## Run
 ```bash
@@ -77,7 +90,7 @@ The app opens at http://localhost:8501. Stop it with Ctrl + C.
 | staff | staff123 | Staff |
 | owner | owner123 | Owner |
 
-The role comes from the database. The owner can add more staff logins under **Settings > Staff accounts**.
+The role comes from the database. The owner can add more staff logins under **Gym Setup > Staff accounts**.
 
 ## Pages
 The menu only lists what each role can use. Every page also checks the role itself, so typing an owner
@@ -85,20 +98,20 @@ page's address as staff shows "Only the owner can view this page."
 
 | Owner menu | Page | What it shows |
 |---|---|---|
-| Home | Dashboard | 4 cards (Open Flags, High Risk, Follow-ups Due, Revenue at Risk), today's follow-ups, recent activity, a summary. Filter by staff member. |
+| Home | Dashboard | Open Flags, High, Follow-ups Due, Revenue at Risk; follow-ups due and recent activity. Filter by staff member. |
 | Members | At-Risk Members | **Run report** at the top (re-run without uploading), then every open flag in one table with filters (name, severity, flag type, staff). Click a row to open the member. |
-| Members | Member Detail | One member: Overview, Visits, Classes, Purchases and History tabs, notes, signals, Update status. With no member picked, a member search. |
-| Follow-ups | Owner Review | Escalations waiting for a decision, assigning follow-ups to staff, staff workload |
+| Members | Member Detail | One member: Overview, Visits, Classes, Purchases and History tabs, notes, Update status. With no member picked, a member search. |
+| Follow-ups | Owner Review | Escalated follow-ups to decide, assigning follow-ups to staff, staff workload |
 | Follow-ups | All Follow-ups | Everyone's follow-up cards in four tabs: To do, Contacted, Escalated, Done |
 | Data | Upload CSVs | Drop CSV files, match unknown columns, **Import files** (only saves rows), then **Run report**: a pop-up to choose AI on or off, and a progress screen (profiles, at-risk members, AI or templates) |
-| Admin | Settings | Plan prices, Flagging rules (and whether AI is on), Staff accounts, Gym, Column mappings, Activity log (and Clear data) |
+| Admin | Gym Setup | Plan prices, Flagging rules (and whether AI is on), Staff accounts, Gym, Column mappings, Activity log (and Clear data) |
 | Admin | Help | The owner's guide |
 
 | Staff menu | Page | What it shows |
 |---|---|---|
-| Home | Dashboard | My Follow-ups Due, My High Risk, Contacted This Week, Done This Week, and today's follow-ups |
+| Home | Dashboard | Follow-ups Due, High, Contacted This Week, Done This Week, and their follow-ups due |
 | My Work | My Follow-ups | Only the follow-ups the owner assigned to them, in the same four tabs |
-| My Work | Member Detail | Only members with a follow-up assigned to them |
+| My Work | Member Detail | Only members with a follow-up assigned to them (no prices or purchases) |
 | Help | Help | The staff guide: daily routine, buttons, statuses, rules. Nothing about uploads, prices or settings. |
 
 "Logged in as ... (role)" and **Log out** are at the bottom of the menu. The backend checks the role too:
@@ -111,7 +124,8 @@ source venv/bin/activate
 python -m pytest
 ```
 The tests use their own temporary database, so they never touch `retention.db`. They never call Gemini
-(the request is replaced by a fake) and they pass without a `secrets.toml`.
+(the request is replaced by a fake) and they pass without a `secrets.toml`: each run makes its own
+throwaway DB_KEY.
 
 To refresh `docs/validation_results.md` after changing a rule, run `WRITE_VALIDATION=1 python -m pytest
 tests/test_flagging.py`. A normal test run writes it to a temporary folder instead.
@@ -136,7 +150,7 @@ at once). They're never loaded automatically.
 - Times are stored in the computer's local time.
 - Member data will come **only from CSV uploads** (the Upload CSVs page).
 - To start over, stop the app and delete `retention.db`. An empty one is rebuilt on the next run.
-  The owner can also use **Clear data** under **Settings > Activity log**, which keeps the login accounts and the activity log.
+  The owner can also use **Clear data** under **Gym Setup > Activity log**, which keeps the login accounts and the activity log.
 - To use a different database file, set the `RETENTION_DB` environment variable,
   e.g. `RETENTION_DB=/path/to/other.db streamlit run app.py`.
 - `*.db` files are in `.gitignore`, so the database is never committed.
@@ -197,7 +211,7 @@ Excel files renamed to .csv are rejected with "This file couldn't be read: <reas
 Files over 50 MB or 250,000 rows are rejected too. Nothing is stored from a rejected file.
 
 **Plan prices.** Many exports (like ClubReady's) have no prices. The owner sets a monthly price per
-plan under **Settings > Plans and prices**, by typing them in or uploading a CSV with `Plan` and
+plan under **Gym Setup > Plan prices**, by typing them in or uploading a CSV with `Plan` and
 `Monthly Price` columns. A price CSV dropped in with the other files on the Upload page is saved too.
 A member's own price wins; otherwise their plan's price is used. Revenue at
 risk = monthly price x 12. In the table the owner can change a price, add a plan in the empty bottom
@@ -223,7 +237,7 @@ Members are always imported first, whatever the upload order.
 
 **Column mapping.** If a file's columns can't be recognized, the page shows a small form to match
 them, with a 5-row preview. The choice is saved, and the next file with the same headers uses it
-automatically ("Used saved mapping"). The owner can delete saved mappings on the **Settings** page.
+automatically ("Used saved mapping"). The owner can delete saved mappings on the **Gym Setup** page.
 
 **Skipped rows.** Rows with a missing member ID, an ID in scientific notation (4.82E+09), a missing,
 unreadable, future or pre-2000 date, a missing class name, a negative or non-numeric price/amount (a formula like `=SUM(A1:A9)` counts
@@ -303,7 +317,7 @@ severity, then revenue at risk, then the biggest drop in visits.
 - A member whose first check-in is in the first 2 weeks of the data isn't treated as new (they may be older).
 - Every run is written to the activity log ("Flagging run: N new, M updated").
 
-The rule thresholds are shown read-only under **Settings**. Changing one means re-running the tests
+The rule thresholds are shown read-only under **Gym Setup**. Changing one means re-running the tests
 (`tests/test_flagging.py::test_answer_key` scores flagging on the ClubReady files against the
 answer key: at least 85% recall, at most 15% false flags, the list in under 5 seconds) first. The latest results are in
 [docs/validation_results.md](docs/validation_results.md).
@@ -316,7 +330,7 @@ the reason for every open **High** or **Medium** flag as 2 sentences (up to 30 w
 suggested next step (Call this week, Say hello at their usual time, Send a check-in text from staff phone, or
 Needs owner, which means use **Escalate**). With AI off, or no key, Gemini isn't called and the template
 sentences are used. Members already explained with the same numbers are skipped, so re-running the report
-from At-Risk Members doesn't use up the AI limit. **Settings > Flagging rules** says whether a key is set.
+from At-Risk Members doesn't use up the AI limit. **Gym Setup > Flagging rules** says whether a key is set.
 
 **How the AI works**
 1. Rules in Python find members whose visits dropped.
@@ -327,8 +341,7 @@ from At-Risk Members doesn't use up the AI limit. **Settings > Flagging rules** 
 5. If anything fails, a template sentence is used instead.
 6. Answers are saved so the same member isn't sent again unless their numbers change.
 
-Every card shows the 2 sentences, then **Source: AI** or **Source: Template**, then
-**Suggested next step**. The template has the same shape (what changed + why check in), so cards look the
+Every card shows the 2 sentences, then one grey line: **Next step: ... | Source: AI** (or Template). The template has the same shape (what changed + why check in), so cards look the
 same either way.
 
 **What is sent.** Only the severity, the signal names and the numbers each rule used (visits a week before
@@ -340,7 +353,17 @@ should be used with it.
 
 **The request.** A `POST` to
 `https://generativelanguage.googleapis.com/v1beta/models/{LLM_MODEL}:generateContent` with the key in the
-`x-goog-api-key` header, temperature 0.2, JSON answers, a 90-second timeout (a batch of 10 can take about a minute) and up to 10 flags per request.
+`x-goog-api-key` header, temperature 0.2, JSON answers, a 180-second timeout and up to 20 flags per request.
+
+**Pacing for the free limit** (constants at the top of `backend/explain.py`): 20 members per request
+(`BATCH_SIZE`), at most 5 requests per run (`MAX_REQUESTS_PER_RUN`, so 100 members), sent one at a time with
+6 seconds between them (`SECONDS_BETWEEN_REQUESTS`). High members go first (biggest revenue at risk first),
+then Medium; Low is never sent. Members already explained with the same numbers are skipped, so a re-run only
+sends what changed. Whoever doesn't fit keeps the template and is sent on the next run.
+
+**When Gemini says no:** a 429 that asks to wait 30 seconds or less (`Retry-After`, or "retry in N s") is
+retried once after that wait; a timeout or 5xx is retried once after 5 seconds; a used-up daily quota stops
+at once. When a run stops early the report says how many were written and how many wait for the next run.
 
 **The checker (C6).** An answer is rejected, and the template kept, if it isn't exactly 2 sentences of at
 most 30 words each, if any number isn't in that member's facts (rounding to a whole number is fine, so
@@ -353,25 +376,43 @@ staff never see the AI suggest them, and the template is kept. A suggested step 
 
 **It always works.** No key, or AI off, means no request is made. A timeout, an error or bad JSON stops the
 calls for that run: the rest use templates, flagging still finishes, and they're tried again on the next
-run. If the daily limit is hit (`HTTP 429`) the report says "Daily AI limit reached; template sentences used
-for the rest." Each run adds one line to the activity log, like "AI explanations: 12
+run. If the daily limit is hit (`HTTP 429`) the report says "Daily AI limit reached, so template sentences
+were used for the rest." Each run adds one line to the activity log, like "AI explanations: 12
 written, 2 used template (1 rejected by checker, 1 policy overrides, 0 failed calls)".
 
 **No locked database.** The flags are read and the connection is closed before Gemini is asked; each
 batch's answers are saved with a new, short connection. Every connection waits up to 30 seconds for
 another one to finish writing (and the database uses WAL), so a slow Gemini answer never locks other pages.
 
-## API key / secrets
-The key is never in GitHub: `.streamlit/secrets.toml` is in `.gitignore`.
-- **Local:** put your key in `.streamlit/secrets.toml`:
-  ```toml
-  GEMINI_API_KEY = "your-key"
-  LLM_MODEL = "gemini-flash-latest"
-  ```
-- **Deployed:** Streamlit Community Cloud > your app > **Settings > Secrets**, paste the same two lines.
+## Secrets
+`.streamlit/secrets.toml` is in `.gitignore`, so the keys never reach GitHub.
+```toml
+DB_KEY = "..."            # required: make one with the command below, and keep it safe
+GEMINI_API_KEY = "..."    # optional: without it, template sentences are used
+LLM_MODEL = "gemini-flash-latest"
+```
+Make a DB_KEY with:
+```bash
+python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"
+```
+Deployed on Streamlit Community Cloud, paste the same lines under the app's **Settings > Secrets**.
+Losing DB_KEY makes the saved names, barcodes and notes unreadable (delete `retention.db` and import again).
 
-The app reads the key only in `backend/explain.py` (`get_ai_settings()`) and never shows or logs it.
-Errors from Gemini are logged by status code or type only (like `HTTP 429` or `Timeout`).
+## Security
+- **Encrypted** (Fernet, with DB_KEY): member names, barcodes and every note in `flag_history`. They are
+  encrypted before saving and decrypted only in the backend's SQL (`encrypt()` / `decrypt()` registered in
+  `database.get_connection()`). `member_id` stays plain because it's the internal key that joins the tables.
+- **Hashed:** passwords (bcrypt). Barcodes also get an HMAC-SHA256 (`members.barcode_hash`, keyed from
+  DB_KEY) so an upload can still match a check-in's barcode to its member without decrypting every row.
+- **Never stored:** email, phone and date of birth columns are dropped when a file is read.
+- **Never shown or logged:** DB_KEY and the Gemini key (read only from `st.secrets`), password hashes,
+  encrypted values and tracebacks. The activity log names members by flag number, never by name, and
+  never copies note text. Gemini errors are logged by status code or type only (like `HTTP 429`).
+- **Missing key:** without DB_KEY the app shows "Encryption key missing: add DB_KEY to secrets" and stops.
+- **Roles:** staff never see revenue, prices, Upload CSVs, Gym Setup, Owner Review, other staff's
+  follow-ups or the activity log. Every owner page checks the role itself, so a typed URL is refused
+  (and logged), and the backend refuses status changes staff aren't allowed to make.
+- **Sent to Gemini:** only numbers and signal names (see [AI explanations](#ai-explanations)).
 
 ## Following up on flags
 New flags start unassigned. On **Owner Review** the owner assigns each one to a staff member (one at a
@@ -406,18 +447,18 @@ a line to the activity log.
 2. Open **Upload CSVs** and upload `tests/test_files/01_clubready/plan_prices.csv` with the files in
    `2026-08/`, click **Import files**, then do the same for `2026-09/`, `2026-10/` and `2026-11/`.
 3. After the November import click **Run report**, choose AI on or off, and click **Run**. The
-   **Members Flagged** card shows how many members are at risk. (To run it again later, use **Run report**
+   **Flagged** number shows how many members are at risk. (To run it again later, use **Run report**
    at the top of At-Risk Members.)
-4. Click **At-Risk Members** (top right): High flags are at the top, biggest revenue first.
+4. Open **At-Risk Members**: High flags are at the top, biggest revenue first.
 5. Click a High member's row: read why they were flagged, their visits before vs now and the weekly
    visits chart on the Visits tab.
-6. Open **Owner Review**, go to **Assign follow-ups** and click **Give all ... unassigned follow-ups to staff**.
+6. Open **Owner Review**, go to **Assign** and click **Give all ... unassigned follow-ups to staff**.
 7. Log out and log in as **staff** / staff123. The menu only has Dashboard, My Follow-ups, Member Detail
    and Help. On **My Follow-ups**, click **Update status** on the first member, pick **Confirm** and Save.
    Then pick **Contacted**, Phone call, write a note and Save: they move to the **Contacted** tab.
    On another member pick **Escalate** and ask for a Freeze.
-8. Log back in as the owner. **Owner Review** shows the freeze request under **Waiting for decision**:
-   approve it. **Settings > Activity log** lists the uploads, the flagging runs and each follow-up.
+8. Log back in as the owner. **Owner Review** shows the freeze request under **Escalated**:
+   approve it. **Gym Setup > Activity log** lists the uploads, the flagging runs and each follow-up.
 
 ## Known limitations
 - Members can't be added by hand: they come from uploaded CSVs

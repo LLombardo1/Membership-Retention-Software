@@ -2,28 +2,18 @@ import io
 
 import streamlit as st
 
-from backend import coverage, csv_import, csv_reader, prices
-from backend.csv_columns import FIELDS, REQUIRED, TYPE_LABELS, format_help_table
-from page_helpers import page_header, require_login, stat_row
-from report import run_report_button, show_report
+from backend import csv_import, csv_reader, prices
+from backend.csv_reader import FIELDS, REQUIRED, TYPE_LABELS, format_help_table
+from page_helpers import page_header, require_login, run_report_button, show_report, stat_row
 
 require_login(owner_only=True)
 
 
 def show_csv_format_help():
     with st.expander("CSV format"):
-        st.write("Only **check-ins** are required (a member ID and a date/time for each visit). "
-                 "Everything else is optional but unlocks more checks.")
+        st.write("Only check-ins are required: a member ID and a date for each visit. "
+                 "Unknown columns can be matched by hand once. Email, phone and date of birth are ignored.")
         st.dataframe(format_help_table(), hide_index=True, width="stretch")
-        st.write("- Headers are matched ignoring capitals, spaces and dashes (`Visit-Date` = `visit_date`).")
-        st.write("- One file can hold several kinds of data, like member details "
-                 "**and** a check-in time on each row.")
-        st.write("- Dates can look like 2026-11-30, 11/30/2026 or 11/30/26, with or without a time. "
-                 "Separate date and time columns are joined.")
-        st.write("- Names written \"Last, First\" are stored as \"First Last\". "
-                 "Email, phone and date of birth columns are ignored.")
-        st.write("- Prices can include $ and commas, like $1,234.50.")
-        st.write("- If a file's columns aren't recognized, you match them once and the app remembers.")
 
 
 def bullet(entry, filename):
@@ -52,7 +42,6 @@ def show_found_files(files):
 def show_mapping_form(number, file):
     """Let the user match the columns of a file we couldn't recognize."""
     st.subheader(f"Match the columns in {file['name']}")
-    st.write("Here are the first 5 rows. Our best guesses are filled in below.")
     st.dataframe(file["df"].head(5), hide_index=True)
 
     types = list(TYPE_LABELS)
@@ -83,14 +72,10 @@ def show_results(result):
     summary = result["summary"]
     skipped = result["skipped"]
     saved = sum(outcome["saved"] for _, outcome in st.session_state.get("price_results", []))
-    stat_row([("Files", len(summary), f"{saved} plan prices saved" if saved else "imported"),
-              ("Rows Loaded", f"{int(summary['Records added'].sum()):,}",
-               f"{int(summary['Already imported'].sum()):,} already imported"),
-              ("Rows Skipped", f"{len(skipped):,}", "see Skipped rows below")])
-
-    with st.container(border=True):
-        st.subheader("Import summary")
-        st.dataframe(summary, hide_index=True, width="stretch")
+    stat_row([("Files", len(summary)), ("Rows Loaded", f"{int(summary['Records added'].sum()):,}"),
+              ("Already Imported", f"{int(summary['Already imported'].sum()):,}"),
+              ("Rows Skipped", f"{len(skipped):,}"), ("Plan Prices", saved)])
+    st.dataframe(summary, hide_index=True, width="stretch")
 
     notes = [bullet(entry, entry["File"]) for entry in result["messages"]]
     notes += [f"- **{name}**: {problem}" for name, outcome in st.session_state.get("price_results", [])
@@ -104,7 +89,7 @@ def show_results(result):
                                    csv_import.spreadsheet_safe(skipped).to_csv(index=False),
                                    file_name="skipped_rows.csv", mime="text/csv")
 
-    table, warnings = coverage.get_coverage()
+    table, warnings = prices.get_coverage()
     with st.expander("Data coverage" + (f" ({len(warnings)} gaps)" if warnings else "")):
         st.dataframe(table, hide_index=True, width="stretch")
         for warning in warnings:
@@ -138,36 +123,27 @@ def run_import(files, price_lists):
             result = csv_import.import_files(files, username, progress)
         except Exception as error:  # never show a traceback to the owner
             box.update(label="The import stopped", state="error")
-            st.error(f"The import stopped: {error}.\n\nNo rows from these files were saved. How to fix: check "
-                     "the files and upload them again.")
+            st.error(f"The import stopped: {error}. Nothing was saved, so check the files and try again.")
             return
         st.session_state["import_result"] = result
         bar.progress(1.0)
         box.update(label=f"Done: {len(result['summary'])} files imported, "
-                         f"{int(result['summary']['Records added'].sum()):,} rows loaded", state="complete")
+                         f"{int(result['summary']['Records added'].sum()):,} rows loaded", state="complete",
+                   expanded=False)
 
 
-page_header("Upload CSVs", "Data > Upload CSVs", ("At-Risk Members", "pages/at_risk.py"))
-
-with st.container(border=True):
-    st.subheader("Drop your CSV files here")
-    st.caption("Member and check-in exports from your gym software. You can drop several files at once, "
-               "and file names don't matter.")
-    uploads = st.file_uploader("Choose CSV files", type=["csv"], accept_multiple_files=True,
-                               label_visibility="collapsed")
-    show_csv_format_help()
+page_header("Upload CSVs", "Data > Upload CSVs")
+uploads = st.file_uploader("Member and check-in exports (CSV)", type=["csv"], accept_multiple_files=True)
+show_csv_format_help()
 
 if uploads:
     files = [csv_reader.prepare_file(upload.name, io.BytesIO(upload.getvalue())) for upload in uploads]
-    with st.container(border=True):
-        st.subheader("What we found")
-        show_found_files(files)
+    show_found_files(files)
 
     for number, file in enumerate(files):
         # A plan price list is read by its own code, so it never needs the members column form
         if not file["error"] and not file["types"] and file["how"] != "Plan price list":
-            with st.container(border=True):
-                show_mapping_form(number, file)
+            show_mapping_form(number, file)
 
     price_lists = [file for file in files if file["how"] == "Plan price list"]
     ready = [file for file in files if file["types"]] + price_lists
@@ -175,12 +151,11 @@ if uploads:
     if st.button("Import files", type="primary", disabled=not ready):
         run_import(files, price_lists)
 
-# Kept in session_state so the results stay on screen after reruns (like downloading)
-if "import_result" in st.session_state:
-    show_results(st.session_state["import_result"])
-    # Step 2: the report (flagging, and AI if the owner wants it) is its own button
-    with st.container(border=True):
-        text, button = st.columns([3, 1], vertical_alignment="center")
-        text.write("Files imported. Click Run report to find at-risk members.")
-        run_report_button(button)
+# Step 2, finding at-risk members, is its own button. Its results replace the import results.
+if "report_ai" in st.session_state:
+    st.session_state.pop("import_result", None)
     show_report()
+elif "import_result" in st.session_state:  # kept so the results stay on screen after reruns
+    show_results(st.session_state["import_result"])
+    st.write("Next, run the report to find at-risk members.")
+    run_report_button(st.columns(4)[0])

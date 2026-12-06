@@ -12,7 +12,7 @@ require_login(owner_only=True)
 st.session_state["back_to"] = ("pages/owner_review.py", "Owner Review")  # Member Detail's Back button
 username = st.session_state["username"]
 
-page_header("Owner Review", "Follow-ups > Owner Review", ("All Follow-ups", "pages/follow_ups.py"))
+page_header("Owner Review", "Follow-ups > Owner Review")
 show_message()
 
 with closing(get_connection()) as conn:
@@ -22,24 +22,21 @@ with closing(get_connection()) as conn:
 staff = auth.list_staff()
 unassigned = [item for item in open_items if not item["assigned_to"]]
 
-stat_row([("Waiting for Decision", len(waiting), "Escalated by staff"),
-          ("Not Assigned", len(unassigned), f"of {len(open_items)} open follow-ups"),
-          ("Staff Accounts", len(staff), "Add more under Settings")])
+stat_row([("Escalated", len(waiting)), ("Not Assigned", len(unassigned)), ("Open Follow-ups", len(open_items))])
 
-decide_tab, assign_tab, workload_tab = st.tabs(
-    [f"Waiting for decision ({len(waiting)})", f"Assign follow-ups ({len(unassigned)})", "Staff workload"])
+decide_tab, assign_tab, workload_tab = st.tabs(["Escalated", "Assign", "Staff workload"])
 
 # 1. Requests from staff (discounts, freezes) that need an answer
 with decide_tab:
     if not waiting:
-        empty_state("Nothing waiting for a decision.")
+        empty_state("Nothing escalated.")
     for item in waiting:
         show_card(item, key="review_")
 
 # 2. Who follows up with whom
-with assign_tab, st.container(border=True):
+with assign_tab:
     if not staff:
-        empty_state("No staff accounts yet. Add one under Settings > Staff accounts.")
+        empty_state("No staff accounts yet. Add one under Gym Setup > Staff accounts.")
     elif not open_items:
         empty_state("No open follow-ups to assign.")
     else:
@@ -65,7 +62,6 @@ with assign_tab, st.container(border=True):
         } for item in shown], columns=["flag_id", "Member", "Severity", "Revenue at risk", "Status", "Why",
                                        "Assigned to"])
 
-        st.caption("Pick a staff member in the Assigned to column, then click Save assignments.")
         version = st.session_state.get("assign_table_version", 0)
         edited = st.data_editor(
             table,
@@ -91,7 +87,7 @@ with assign_tab, st.container(border=True):
             st.rerun()
 
 # 3. How much each staff member has on their list
-with workload_tab, st.container(border=True):
+with workload_tab:
     if workload.empty:
         empty_state("No staff accounts yet.")
     else:

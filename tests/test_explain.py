@@ -22,13 +22,14 @@ GOOD = "Visits dropped from about 3 to 0.7 a week over the last 3 weeks. They we
 
 
 def set_key(monkeypatch, key=FAKE_KEY):
-    monkeypatch.setattr(st, "secrets", {"GEMINI_API_KEY": key, "LLM_MODEL": "gemini-test"})
+    st.secrets.update({"GEMINI_API_KEY": key, "LLM_MODEL": "gemini-test"})
 
 
 def fake_gemini(monkeypatch, reply):
     """
     Replace requests.post. reply(items) returns the text Gemini would send, an int (an HTTP error code like 429),
-    a dict (the whole answer body, for odd shapes), or raises (like a timeout). Returns the list of calls.
+    a dict (the whole answer body, for odd shapes), a tuple (status, error body, headers), or raises (like a
+    timeout). Returns the list of calls.
     """
     calls = []
 
@@ -40,6 +41,9 @@ def fake_gemini(monkeypatch, reply):
             return SimpleNamespace(status_code=text, json=lambda: {"error": {"message": f"bad key {FAKE_KEY}"}})
         if isinstance(text, dict):
             return SimpleNamespace(status_code=200, json=lambda: text)
+        if isinstance(text, tuple):
+            status, body, headers = text
+            return SimpleNamespace(status_code=status, json=lambda: body, headers=headers)
         return SimpleNamespace(status_code=200,
                                json=lambda: {"candidates": [{"content": {"parts": [{"text": text}]}}]})
     monkeypatch.setattr(explain.requests, "post", post)
@@ -94,16 +98,15 @@ def test_success_saves_two_sentences_and_the_card_uses_them(empty_db, monkeypatc
     assert saved["explanation_source"] == "ai"
     assert saved["explanation"] == GOOD
     assert saved["suggested_step"] == "Call this week"
-    assert saved["talking_points"] is None  # no talking points any more
     assert saved["explained_evidence"] == explain.evidence_hash(saved["flag_evidence"])
     assert saved["reason"].startswith("Went from about 3")  # the template is kept as the fallback
-    assert audit("AI explanations: 1 written, 0 used template (0 rejected by checker, 0 policy overrides, "
-                 "0 failed calls)") == [""]
+    assert audit("AI explanations: 1 written, 0 used template (0 rejected by checker, 0 policy overrides).") \
+        == [""]
 
-    # The request: the REST endpoint, the key in a header (never in the body), JSON answers, 90 s timeout
+    # The request: the REST endpoint, the key in a header (never in the body), JSON answers, 180 s timeout
     call = calls[0]
     assert call["url"] == "https://generativelanguage.googleapis.com/v1beta/models/gemini-test:generateContent"
-    assert call["headers"]["x-goog-api-key"] == FAKE_KEY and call["timeout"] == 90
+    assert call["headers"]["x-goog-api-key"] == FAKE_KEY and call["timeout"] == 180
     assert call["body"]["generationConfig"] == {"temperature": 0.2, "responseMimeType": "application/json"}
     assert FAKE_KEY not in json.dumps(call["body"])
     assert "exactly 2 sentences" in call["body"]["systemInstruction"]["parts"][0]["text"]
@@ -114,7 +117,7 @@ def test_success_saves_two_sentences_and_the_card_uses_them(empty_db, monkeypatc
     assert not app.exception
     assert GOOD in [m.value for m in app.markdown]
     captions = [c.value for c in app.caption]
-    assert "Source: AI" in captions and "Suggested next step: Call this week" in captions
+    assert "Next step: Call this week | Source: AI" in captions
     assert not app.expander  # no "Follow-up helper" any more
     key_is_nowhere(app)
 
@@ -123,11 +126,11 @@ def test_success_saves_two_sentences_and_the_card_uses_them(empty_db, monkeypatc
     app.session_state["member_id"] = "M1"
     app.run()
     assert not app.exception
-    assert [c.value for c in app.caption].count("Source: AI") == 1
+    assert [c.value for c in app.caption].count("Next step: Call this week | Source: AI") == 1
 
 
 def test_default_model_is_gemini_flash_latest(monkeypatch):
-    monkeypatch.setattr(st, "secrets", {"GEMINI_API_KEY": FAKE_KEY})
+    st.secrets.update({"GEMINI_API_KEY": FAKE_KEY})
     assert explain.get_ai_settings() == (FAKE_KEY, "gemini-flash-latest")
 
 
@@ -137,7 +140,7 @@ def test_template_card_has_two_sentences_too(empty_db):
     app.session_state["username"], app.session_state["role"] = "staff", "Staff"
     app.run()
     captions = [c.value for c in app.caption]
-    assert "Source: Template" in captions and "Suggested next step: Call this week" in captions
+    assert "Next step: Call this week | Source: Template" in captions
     reason = ("Went from about 3 to 0.7 visits a week. They were a steady regular, so a quick hello could catch "
               "a problem early.")
     assert reason in [m.value for m in app.markdown]
@@ -153,20 +156,23 @@ def test_every_template_is_two_short_sentences(rule):
 
 # ---------- failures keep the templates ----------
 
-@pytest.mark.parametrize("problem, logged", [
-    (lambda items: 429, "HTTP 429"),  # over the free limit
-    (lambda items: 500, "HTTP 500"),
-    (lambda items: (_ for _ in ()).throw(requests.Timeout(f"timed out, key={FAKE_KEY}")), "Timeout"),
-    (lambda items: (_ for _ in ()).throw(requests.ConnectionError(f"no internet {FAKE_KEY}")), "ConnectionError"),
-    (lambda items: "Sure! Here are the explanations: ...", "JSONDecodeError"),
+@pytest.mark.parametrize("problem, logged, tries, waits", [
+    (lambda items: 429, "HTTP 429", 1, []),  # over the limit with no "retry in": stop
+    (lambda items: 500, "HTTP 500", 2, [5]),  # busy: retried once after 5 seconds
+    (lambda items: (_ for _ in ()).throw(requests.Timeout(f"timed out, key={FAKE_KEY}")), "Timeout", 2, [5]),
+    (lambda items: (_ for _ in ()).throw(requests.ConnectionError(f"no internet {FAKE_KEY}")), "ConnectionError",
+     1, []),
+    (lambda items: "Sure! Here are the explanations: ...", "JSONDecodeError", 1, []),
 ])
-def test_errors_stop_the_run_keep_templates_and_retry_next_run(empty_db, monkeypatch, problem, logged):
+def test_errors_stop_the_run_keep_templates_and_retry_next_run(empty_db, monkeypatch, never_call_gemini, problem,
+                                                               logged, tries, waits):
     set_key(monkeypatch)
     calls = fake_gemini(monkeypatch, problem)
-    ids = [make_flag(f"M{i}", f"Person Number{i}") for i in range(23)]  # 3 batches
+    ids = [make_flag(f"M{i}", f"Person Number{i}") for i in range(23)]  # 2 requests (20 + 3)
     counts = explain.explain_open_flags("owner")
-    assert len(calls) == 1  # stopped calling after the first failure
-    assert (counts["failed"], counts["template"], counts["written"]) == (1, 23, 0)
+    assert len(calls) == tries  # stopped calling after the first failure (and its one retry, if any)
+    assert never_call_gemini == waits
+    assert (counts["failed"], counts["left"], counts["written"], counts["stopped"]) == (1, 23, 0, True)
     assert all(flag(i)["explanation_source"] == "template" and flag(i)["explained_evidence"] is None for i in ids)
     assert audit("AI call failed") == [logged]  # the status code or the type, never the message
     key_is_nowhere()
@@ -174,7 +180,7 @@ def test_errors_stop_the_run_keep_templates_and_retry_next_run(empty_db, monkeyp
     # Next run: tried again, and this time it works
     calls = fake_gemini(monkeypatch, answer())
     counts = explain.explain_open_flags("owner")
-    assert len(calls) == 3 and counts["written"] == 23
+    assert len(calls) == 2 and counts["written"] == 23
 
 
 def test_api_failure_never_stops_flagging(empty_db, monkeypatch):
@@ -187,18 +193,20 @@ def test_api_failure_never_stops_flagging(empty_db, monkeypatch):
     fake_gemini(monkeypatch, lambda items: 429)
     result = flags.run_all("owner")
     assert result["new"] == 1 and result["counts"]["Medium"] == 1
-    assert (result["ai"]["failed"], result["ai"]["template"], result["ai"]["written"]) == (1, 1, 0)
-    assert explain.summary(result["ai"]).endswith(
-        "(0 rejected by checker, 0 policy overrides, 1 failed calls). Templates were used because over the free "
-        "limit for now (HTTP 429); they are tried again on the next run.")
+    assert (result["ai"]["failed"], result["ai"]["left"], result["ai"]["written"]) == (1, 1, 0)
+    assert explain.summary(result["ai"]) == ("AI limit reached: 0 written, 1 will be written next run. "
+                                             "Over the free per-minute limit (HTTP 429).")
 
 
 @pytest.mark.parametrize("problem, reason", [
     ("HTTP 503", "Gemini was busy"), ("ReadTimeout", "Gemini took too long to answer"),
-    ("HTTP 400", "Gemini refused the key or the model name"), ("ConnectionError", "the call to Gemini failed"),
+    ("HTTP 400", "Gemini refused the key or the model name"), ("ConnectionError", "The call to Gemini failed"),
+    ("HTTP 429 (daily quota)", "The daily AI quota is used up"),
 ])
 def test_summary_says_why_it_failed(problem, reason):
-    counts = {"enabled": True, "written": 0, "template": 5, "rejected": 0, "policy": 0, "failed": 1, "error": problem}
+    counts = {"enabled": True, "written": 3, "template": 0, "left": 5, "rejected": 0, "policy": 0, "failed": 1,
+              "stopped": True, "error": problem}
+    assert explain.summary(counts).startswith("AI limit reached: 3 written, 5 will be written next run.")
     assert reason in explain.summary(counts) and f"({problem})" in explain.summary(counts)
 
 
@@ -225,7 +233,7 @@ def test_missing_item_uses_template(empty_db, monkeypatch):
                                                                   "suggested_step": "Call this week"}]}))
     first, second = make_flag("M1"), make_flag("M2", "Ben Ode")
     counts = explain.explain_open_flags("owner")
-    assert (counts["written"], counts["template"]) == (1, 1)
+    assert (counts["written"], counts["left"]) == (1, 1)  # the missing one is tried again next run
     assert (flag(first)["explanation_source"], flag(second)["explanation_source"]) == ("ai", "template")
 
 
@@ -352,8 +360,7 @@ def test_needs_owner_step_shows_the_note(empty_db, monkeypatch):
     app = AppTest.from_file(os.path.join(ROOT, "pages/follow_ups.py"), default_timeout=30)
     app.session_state["username"], app.session_state["role"] = "staff", "Staff"
     app.run()
-    assert ("Suggested next step: Needs owner (use Escalate: discounts and freezes are the owner's call)"
-            in [c.value for c in app.caption])
+    assert "Next step: Needs owner (Escalate it) | Source: AI" in [c.value for c in app.caption]
 
 
 # ---------- no key: no request ----------
@@ -361,7 +368,7 @@ def test_needs_owner_step_shows_the_note(empty_db, monkeypatch):
 @pytest.mark.parametrize("secrets", [{}, {"GEMINI_API_KEY": ""}, {"GEMINI_API_KEY": "PASTE_KEY_HERE"},
                                      {"GEMINI_API_KEY": "paste-your-key-here"}])
 def test_no_request_without_a_key(empty_db, monkeypatch, secrets):
-    monkeypatch.setattr(st, "secrets", secrets)
+    st.secrets.update(secrets)
     calls = fake_gemini(monkeypatch, answer())
     flag_id = make_flag()
     seen = []
@@ -386,27 +393,19 @@ def test_secrets_that_cant_be_read_mean_no_key(monkeypatch):
 
 def test_no_switch_any_more(empty_db, monkeypatch):
     """AI is always on: there's no toggle, no setting, and only the key decides."""
-    app = AppTest.from_file(os.path.join(ROOT, "pages/settings.py"), default_timeout=30)
+    app = AppTest.from_file(os.path.join(ROOT, "pages/gym_setup.py"), default_timeout=30)
     app.session_state["username"], app.session_state["role"] = "owner", "Owner"
     app.run()
     assert not app.exception
     assert not app.toggle
-    assert "AI explanations: using templates (no key set)" in [c.value for c in app.caption]
-    assert fetch_value("SELECT COUNT(*) FROM app_settings WHERE key = 'ai_explanations'") == 0
+    assert "AI explanations: off (no key set)" in [c.value for c in app.caption]
 
-    app = AppTest.from_file(os.path.join(ROOT, "pages/settings.py"), default_timeout=30)
-    app.secrets["GEMINI_API_KEY"] = FAKE_KEY
+    app = AppTest.from_file(os.path.join(ROOT, "pages/gym_setup.py"), default_timeout=30)
+    app.secrets.update(st.secrets, GEMINI_API_KEY=FAKE_KEY)
     app.session_state["username"], app.session_state["role"] = "owner", "Owner"
     app.run()
     assert any(c.value.startswith("AI explanations: on") for c in app.caption)
     key_is_nowhere(app)
-
-
-def test_old_switch_setting_is_removed(empty_db):
-    from backend import database
-    execute("INSERT INTO app_settings (key, value) VALUES ('ai_explanations', 'off')")
-    database.create_tables()
-    assert fetch_value("SELECT COUNT(*) FROM app_settings WHERE key = 'ai_explanations'") == 0
 
 
 # ---------- caching and batching ----------
@@ -425,7 +424,7 @@ def test_no_recall_unless_the_evidence_changed(empty_db, monkeypatch):
     assert len(calls) == 2
 
 
-def test_only_open_high_and_medium_in_batches_of_10(empty_db, monkeypatch):
+def test_only_open_high_and_medium_in_batches_of_20(empty_db, monkeypatch):
     set_key(monkeypatch)
     calls = fake_gemini(monkeypatch, answer())
     for i in range(23):
@@ -434,11 +433,12 @@ def test_only_open_high_and_medium_in_batches_of_10(empty_db, monkeypatch):
     dismissed = make_flag("D1", "Gone Person", status="Dismissed")
     seen = []
     explain.explain_open_flags("owner", lambda step, text: seen.append(text))
-    assert [len(call["items"]) for call in calls] == [10, 10, 3]
-    assert [item["n"] for item in calls[0]["items"]] == list(range(1, 11))  # local numbers, never flag IDs
+    assert [len(call["items"]) for call in calls] == [20, 3]
+    assert [item["n"] for item in calls[0]["items"]] == list(range(1, 21))  # local numbers, never flag IDs
     assert flag(low)["explanation_source"] == flag(dismissed)["explanation_source"] == "template"
     assert fetch_value("SELECT COUNT(*) FROM flags WHERE explanation_source = 'ai'") == 23
-    assert "Writing AI explanations (batch 3 of 3)" in seen
+    assert ("Writing AI explanations: request 2 of 2 (waiting a few seconds between requests to respect the free "
+            "limit)") in seen
 
 
 # ---------- privacy ----------
@@ -485,7 +485,8 @@ def test_key_never_appears_in_the_log_or_on_screen(empty_db, monkeypatch):
     app = report_page("pages/at_risk.py", key=FAKE_KEY)
     run_report(app, use_ai=True)
     assert not app.exception
-    assert any("1 failed calls" in caption.value for caption in app.caption)
+    assert any(caption.value.startswith("AI limit reached: 0 written, 1 will be written next run.")
+               for caption in app.caption)
     assert audit("AI call failed") == ["HTTP 400"]
     key_is_nowhere(app)
 
@@ -507,7 +508,7 @@ def report_page(path, key=None):
     app = AppTest.from_file(os.path.join(ROOT, path), default_timeout=120)
     app.session_state["username"], app.session_state["role"] = "owner", "Owner"
     if key:
-        app.secrets["GEMINI_API_KEY"] = key
+        app.secrets.update(st.secrets, GEMINI_API_KEY=key)
     return app.run()
 
 
@@ -562,7 +563,7 @@ def test_progress_is_called_for_each_step(empty_db, monkeypatch):
     assert any(t.startswith("Importing rows (") and "check-ins" in t for t in texts)
     assert "Building member profiles" in texts
     assert any(t.startswith("Finding at-risk members (") and " high, " in t for t in texts)
-    assert any(t.startswith("Writing AI explanations (batch 1 of") for t in texts)
+    assert any(t.startswith("Writing AI explanations: request 1 of") for t in texts)
     assert result["added"]["checkins"] > 0
 
 
@@ -576,8 +577,8 @@ def test_import_alone_creates_no_flags(empty_db):
     assert [m.value for m in box.markdown][0] == "1. Reading files (file 5 of 5)"
     assert fetch_value("SELECT COUNT(*) FROM flags") == 0
     assert fetch_value("SELECT COUNT(*) FROM member_profiles") == 0
-    assert [m.label for m in app.metric] == ["Files", "Rows Loaded", "Rows Skipped"]
-    assert "Files imported. Click Run report to find at-risk members." in [m.value for m in app.markdown]
+    assert [m.label for m in app.metric] == ["Files", "Rows Loaded", "Already Imported", "Rows Skipped", "Plan Prices"]
+    assert "Next, run the report to find at-risk members." in [m.value for m in app.markdown]
     assert app.button(key="run_report").label == "Run report"
 
 
@@ -591,9 +592,8 @@ def test_run_report_with_ai_off(empty_db, monkeypatch):
     lines = [m.value for m in app.status[-1].markdown]
     assert lines == [lines[0], lines[1], "3. Using template sentences (AI off)"]
     cards = {m.label: m.value for m in app.metric}
-    assert list(cards)[3:] == ["Members Flagged", "High", "Medium", "Low", "AI Explanations Written",
-                               "Templates Used"]
-    assert cards["AI Explanations Written"] == "0" and cards["Templates Used"] == cards["Members Flagged"]
+    assert list(cards) == ["Flagged", "High", "Medium", "Low", "AI Explanations"]
+    assert cards["AI Explanations"] == "0"
     assert audit("Report run (AI off) by owner") == [""]
     key_is_nowhere(app)
 
@@ -609,9 +609,8 @@ def test_run_report_with_ai_on_only_sends_high_and_medium(empty_db, monkeypatch)
     assert sum(len(call["items"]) for call in calls) == counts["High"] + counts["Medium"]
     assert fetch_value("SELECT COUNT(*) FROM flags WHERE severity = 'Low' AND explanation_source = 'ai'") == 0
     cards = {m.label: m.value for m in app.metric}
-    assert int(cards["AI Explanations Written"]) == counts["High"] + counts["Medium"]
-    assert int(cards["Templates Used"]) == counts["Low"]
-    assert [m.value for m in app.status[-1].markdown][-1].startswith("3. Writing AI explanations (batch ")
+    assert int(cards["AI Explanations"]) == counts["High"] + counts["Medium"]
+    assert [m.value for m in app.status[-1].markdown][-1].startswith("3. Writing AI explanations: request ")
     assert audit("Report run (AI on) by owner") == [""]
     key_is_nowhere(app)
 
@@ -619,7 +618,7 @@ def test_run_report_with_ai_on_only_sends_high_and_medium(empty_db, monkeypatch)
     app = run_report(report_page("pages/at_risk.py", key=FAKE_KEY))
     assert not app.exception
     assert sum(len(call["items"]) for call in calls) == counts["High"] + counts["Medium"]
-    assert {m.label: m.value for m in app.metric}["AI Explanations Written"] == "0"
+    assert {m.label: m.value for m in app.metric}["AI Explanations"] == "0"
 
 
 def test_daily_limit_mid_run_finishes_with_templates(empty_db, monkeypatch):
@@ -634,11 +633,12 @@ def test_daily_limit_mid_run_finishes_with_templates(empty_db, monkeypatch):
     assert not app.exception and not app.error
     assert len(calls) == 2  # stopped calling after the 429
     counts = open_counts()
-    assert fetch_value("SELECT COUNT(*) FROM flags WHERE explanation_source = 'ai'") == 10
-    assert {m.label: m.value for m in app.metric}["Templates Used"] == str(sum(counts.values()) - 10)
+    assert fetch_value("SELECT COUNT(*) FROM flags WHERE explanation_source = 'ai'") == 20
+    assert {m.label: m.value for m in app.metric}["AI Explanations"] == "20"
+    assert counts["High"] + counts["Medium"] > 20  # the rest are left for the next run
     assert [i.value for i in app.info] == [
-        "Daily AI limit reached; template sentences used for the rest. They'll be AI-written next time you run "
-        "the report."]
+        "Daily AI limit reached, so template sentences were used for the rest. They'll be AI-written next time "
+        "you run the report."]
     assert audit("AI call failed") == ["HTTP 429"]
     key_is_nowhere(app)
 
@@ -648,8 +648,8 @@ def test_no_key_toggle_is_off_and_disabled(empty_db, monkeypatch):
     app = upload(report_page("pages/upload.py"), NOVEMBER)
     app.button(key="run_report").click().run()
     toggle = app.toggle[0]
-    assert (toggle.label, toggle.value, toggle.disabled) == ("Use AI to write explanations (Gemini)", False, True)
-    assert "No AI key set: template sentences will be used." in [c.value for c in app.caption]
+    assert (toggle.label, toggle.value, toggle.disabled) == ("Write explanations with AI", False, True)
+    assert "No AI key set, so template sentences are used." in [c.value for c in app.caption]
     [b for b in app.button if b.label == "Run"][0].click().run()
     assert not app.exception and calls == []
     assert [m.value for m in app.status[-1].markdown][-1] == "3. Using template sentences (AI off)"
@@ -661,10 +661,8 @@ def test_with_a_key_the_toggle_starts_on(empty_db):
     app.button(key="run_report").click().run()
     toggle = app.toggle[0]
     assert (toggle.value, toggle.disabled) == (True, False)
-    assert ("AI writes 2 short sentences per High/Medium member. Only numbers are sent, never names. If off, or "
-            "if the daily AI limit is reached, template sentences are used.") in [c.value for c in app.caption]
-    [b for b in app.button if b.label == "Cancel"][0].click().run()
-    assert not app.toggle and not app.status  # closed, nothing run
+    assert "Only numbers are sent to the AI, never names." in [c.value for c in app.caption]
+    assert not app.status  # nothing runs until Run is clicked
 
 
 def test_run_all_with_ai_off_never_calls_gemini(empty_db, monkeypatch):
@@ -731,8 +729,118 @@ def test_empty_or_blocked_answer_uses_the_template(empty_db, monkeypatch):
     fake_gemini(monkeypatch, lambda items: {"candidates": []})
     flag_id = make_flag()
     counts = explain.explain_open_flags("owner")
-    assert (counts["failed"], counts["template"], counts["written"]) == (1, 1, 0)
+    assert (counts["failed"], counts["left"], counts["written"]) == (1, 1, 0)
     assert flag(flag_id)["explanation_source"] == "template"
     assert flag(flag_id)["explained_evidence"] is None  # tried again next run
     assert audit("AI call failed") == ["empty answer"]
     assert "empty or blocked answer" in explain.summary(counts)
+
+
+# ---------- pacing: fewer requests, one at a time, never all at once ----------
+
+def paced_gemini(monkeypatch, reply):
+    """fake_gemini, plus one list of everything in order: ("request", members) and ("sleep", seconds)."""
+    events = []
+    calls = fake_gemini(monkeypatch, lambda items: events.append(("request", len(items))) or reply(items))
+    monkeypatch.setattr(explain, "time", SimpleNamespace(sleep=lambda seconds: events.append(("sleep", seconds))))
+    return calls, events
+
+
+def test_45_members_are_3_requests_one_at_a_time(empty_db, monkeypatch):
+    set_key(monkeypatch)
+    calls, events = paced_gemini(monkeypatch, answer())
+    for i in range(45):
+        make_flag(f"M{i}", f"Person Number{i}", severity="High" if i % 2 else "Medium")
+    counts = explain.explain_open_flags("owner")
+    assert events == [("request", 20), ("sleep", 6), ("request", 20), ("sleep", 6), ("request", 5)]
+    assert (counts["written"], counts["left"], counts["stopped"]) == (45, 0, False)
+
+
+def test_150_members_only_5_requests_the_rest_next_run(empty_db, monkeypatch):
+    set_key(monkeypatch)
+    calls, events = paced_gemini(monkeypatch, answer())
+    ids = [make_flag(f"M{i}", f"Person Number{i}") for i in range(150)]
+    counts = explain.explain_open_flags("owner")
+    assert len(calls) == explain.MAX_REQUESTS_PER_RUN == 5
+    assert (counts["written"], counts["left"], counts["stopped"]) == (100, 50, True)
+    assert sum(flag(i)["explanation_source"] == "template" for i in ids) == 50
+    assert explain.summary(counts) == "AI limit reached: 100 written, 50 will be written next run."
+
+    counts = explain.explain_open_flags("owner")  # next run: only the 50 that are left
+    assert [len(call["items"]) for call in calls[5:]] == [20, 20, 10]
+    assert (counts["written"], counts["left"]) == (50, 0)
+    assert fetch_value("SELECT COUNT(*) FROM flags WHERE explanation_source = 'ai'") == 150
+
+
+def test_429_with_retry_after_waits_and_retries_once(empty_db, monkeypatch):
+    set_key(monkeypatch)
+    tries = []
+
+    def limit_then_ok(items):
+        tries.append(1)
+        if len(tries) == 1:
+            return 429, {"error": {"message": "Resource has been exhausted (e.g. check quota)."}}, {"Retry-After": "10"}
+        return answer()(items)
+    calls, events = paced_gemini(monkeypatch, limit_then_ok)
+    flag_id = make_flag()
+    counts = explain.explain_open_flags("owner")
+    assert events == [("request", 1), ("sleep", 10.0), ("request", 1)]
+    assert counts["written"] == 1 and counts["failed"] == 0 and flag(flag_id)["explanation_source"] == "ai"
+
+
+@pytest.mark.parametrize("error, wait", [
+    ({"message": "Quota exceeded for metric generate_content_free_tier_requests. Please retry in 12.5s."}, 12.5),
+    ({"message": "Quota exceeded.", "details": [{"@type": "type.googleapis.com/google.rpc.RetryInfo",
+                                                 "retryDelay": "8s"}]}, 8.0),
+])
+def test_429_wait_can_be_in_the_error_text(empty_db, monkeypatch, error, wait):
+    set_key(monkeypatch)
+    tries = []
+
+    def limit_then_ok(items):
+        tries.append(1)
+        return (429, {"error": error}, {}) if len(tries) == 1 else answer()(items)
+    calls, events = paced_gemini(monkeypatch, limit_then_ok)
+    make_flag()
+    assert explain.explain_open_flags("owner")["written"] == 1
+    assert ("sleep", wait) in events
+
+
+def test_429_asking_for_a_long_wait_stops(empty_db, monkeypatch):
+    set_key(monkeypatch)
+    calls, events = paced_gemini(monkeypatch, lambda items: (429, {"error": {"message": "x"}}, {"Retry-After": "45"}))
+    make_flag()
+    counts = explain.explain_open_flags("owner")
+    assert events == [("request", 1)]  # no 45-second wait, no retry
+    assert counts["stopped"] and counts["left"] == 1
+
+
+def test_daily_quota_stops_at_once(empty_db, monkeypatch):
+    set_key(monkeypatch)
+    daily = {"error": {"message": "Quota exceeded for metric: generate_content_free_tier_requests, limit: 50. "
+                                  "quotaId: GenerateRequestsPerDayPerProjectPerModel-FreeTier. Please retry in 5s."}}
+    calls, events = paced_gemini(monkeypatch, lambda items: (429, daily, {}))
+    ids = [make_flag(f"M{i}", f"Person Number{i}") for i in range(45)]
+    counts = explain.explain_open_flags("owner")
+    assert events == [("request", 20)]  # no retry and no waiting, even though it says "retry in 5s"
+    assert (counts["written"], counts["left"], counts["error"]) == (0, 45, "HTTP 429 (daily quota)")
+    assert all(flag(i)["explanation_source"] == "template" for i in ids)
+    assert audit("AI call failed") == ["HTTP 429 (daily quota)"]
+    assert explain.summary(counts) == ("AI limit reached: 0 written, 45 will be written next run. "
+                                       "The daily AI quota is used up (HTTP 429 (daily quota)).")
+    key_is_nowhere()
+
+
+def test_high_members_are_sent_before_medium(empty_db, monkeypatch):
+    set_key(monkeypatch)
+    calls, _ = paced_gemini(monkeypatch, answer())
+    for i in range(25):
+        make_flag(f"M{i}", f"Medium Person{i}", severity="Medium")
+    high = [make_flag(f"H{i}", f"High Person{i}", severity="High") for i in range(5)]
+    execute("UPDATE flags SET revenue_at_risk = 1200 WHERE id = ?", (high[3],))  # the biggest High goes first
+    order = [flag["id"] for flag in explain.read_todo()]
+    assert order[0] == high[3] and set(order[:5]) == set(high)
+
+    explain.explain_open_flags("owner")
+    severities = [item["facts"]["severity"] for item in calls[0]["items"]]
+    assert severities == ["High"] * 5 + ["Medium"] * 15

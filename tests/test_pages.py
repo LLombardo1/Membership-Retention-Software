@@ -5,8 +5,8 @@ from streamlit.testing.v1 import AppTest
 from backend.database import execute
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-PAGES = ["dashboard", "at_risk", "member_detail", "follow_ups", "owner_review", "upload", "settings", "help"]
-OWNER_PAGES = ["at_risk", "owner_review", "upload", "settings"]
+PAGES = ["dashboard", "at_risk", "member_detail", "follow_ups", "owner_review", "upload", "gym_setup", "help"]
+OWNER_PAGES = ["at_risk", "owner_review", "upload", "gym_setup"]
 STAFF_PAGES = [page for page in PAGES if page not in OWNER_PAGES]
 
 
@@ -47,18 +47,19 @@ def test_every_page_renders_with_data_for_both_roles(empty_db):
 
 def test_dashboard_cards(empty_db):
     app = load("pages/dashboard.py", "owner", "Owner")
-    assert app.title[0].value == "Hey, owner"
-    assert [metric.label for metric in app.metric] == ["Open Flags", "High Risk", "Follow-ups Due", "Revenue at Risk"]
+    assert app.title[0].value == "Dashboard"
+    assert [metric.label for metric in app.metric] == ["Open Flags", "High", "Follow-ups Due", "Revenue at Risk"]
     assert [metric.value for metric in app.metric] == ["0", "0", "0", "$0"]
-    assert any("No members yet. Upload CSVs to get started." in caption.value for caption in app.caption)
+    assert any("No members yet. Upload CSVs to get started." in info.value for info in app.info)
 
     add_flagged_member()
     app = load("pages/dashboard.py", "owner", "Owner")
     assert [metric.value for metric in app.metric] == ["1", "1", "0", "$474"]
     app = load("pages/dashboard.py", "staff", "Staff")
-    assert [metric.label for metric in app.metric] == ["My Follow-ups Due", "My High Risk", "Contacted This Week",
+    assert [metric.label for metric in app.metric] == ["Follow-ups Due", "High", "Contacted This Week",
                                                        "Done This Week"]
-    assert [box.label for box in app.selectbox] == ["Period"]  # no staff filter for staff
+    assert not app.selectbox  # no staff filter for staff
+    assert "$" not in " ".join([m.value for m in app.metric] + [m.value for m in app.markdown])  # no money for staff
 
 
 def test_staff_cant_open_owner_pages_directly(empty_db):
@@ -85,7 +86,7 @@ def test_staff_help_only_talks_about_staff_work(empty_db):
     app = load("pages/help.py", "staff", "Staff")
     text = " ".join(e.value for kind in ["markdown", "caption", "title"] for e in getattr(app, kind)).lower()
     text += " ".join(expander.label.lower() for expander in app.expander)
-    for word in ["upload", "settings", "price", "api", "key", "approve", "assign"]:
+    for word in ["upload", "gym setup", "settings", "price", "api", "key", "approve", "assign"]:
         assert word not in text, word
     assert "questions? ask the owner." in text
     assert "escalate" in text and "28 days" in text
@@ -109,8 +110,8 @@ def test_logged_out_shows_only_login_screen(empty_db):
 
 
 def test_both_roles_start_on_the_dashboard(empty_db):
-    assert load("app.py", "staff", "Staff").title[0].value == "Hey, staff"
-    assert load("app.py", "owner", "Owner").title[0].value == "Hey, owner"
+    assert load("app.py", "staff", "Staff").title[0].value == "Dashboard"
+    assert load("app.py", "owner", "Owner").title[0].value == "Dashboard"
 
 
 def test_login_form(empty_db):
@@ -124,7 +125,7 @@ def test_login_form(empty_db):
     app.text_input[1].input("owner123")
     app.button[0].click().run()
     assert app.session_state["role"] == "Owner"
-    assert app.title[0].value == "Hey, owner"
+    assert app.title[0].value == "Dashboard"
 
 
 def test_sidebar_shows_who_is_logged_in_and_logs_out(empty_db):
@@ -149,7 +150,7 @@ def test_pages_after_a_flagging_run(empty_db):
 
     app = load("pages/at_risk.py", "owner", "Owner")
     assert not app.exception
-    assert [metric.value for metric in app.metric] == ["0", "1", "0"]  # High, Medium, Low
+    assert [metric.value for metric in app.metric] == ["1", "0", "1", "0"]  # Open, High, Medium, Low
     table = app.dataframe[0].value
     assert list(table["Name"]) == ["Member DOWN"]
     assert table["Visits/wk"][0] == "3 -> 0.7"
@@ -158,7 +159,7 @@ def test_pages_after_a_flagging_run(empty_db):
     app = load("pages/follow_ups.py", "owner", "Owner")
     assert app.title[0].value == "All Follow-ups"
     assert app.tabs[0].label == "To do (1)"
-    assert any(":gray-badge[MEDIUM]" in text.value and "$708/yr" in text.value for text in app.markdown)
+    assert any(":gray-badge[Medium]" in text.value and "$708/yr" in text.value for text in app.markdown)
 
     app = load("pages/member_detail.py", "owner", "Owner", member="DOWN")
     assert not app.exception
@@ -174,8 +175,8 @@ def test_pages_after_a_flagging_run(empty_db):
     app.button(key="run_report").click().run()
     [b for b in app.button if b.label == "Run"][0].click().run()
     assert not app.exception
-    assert any("Flagging run: 0 new, 0 updated" in text.value for text in app.caption)
-    assert [b.label for b in app.button if b.label == "Re-run flagging"] == []  # gone from Settings
+    assert app.status[0].label == "Done: 1 members flagged"
+    assert [b.label for b in app.button if b.label == "Re-run flagging"] == []  # gone from Gym Setup
 
 
 def test_at_risk_filters(empty_db):
@@ -191,7 +192,7 @@ def test_at_risk_filters(empty_db):
     assert list(app.dataframe[0].value["Name"]) == ["Cal Diaz"]
     app.text_input[0].input("nobody").run()
     assert not app.dataframe
-    assert any("No open flags match these filters." in caption.value for caption in app.caption)
+    assert any("No open flags match these filters." in info.value for info in app.info)
 
 
 def test_member_search_when_nobody_is_picked(empty_db):
@@ -204,10 +205,10 @@ def test_member_search_when_nobody_is_picked(empty_db):
     assert list(app.dataframe[0].value["Name"]) == ["Ben Cho"]
 
 
-def test_settings_gym_name_saves(empty_db):
+def test_gym_setup_gym_name_saves(empty_db):
     from backend import queries
 
-    app = load("pages/settings.py", "owner", "Owner")
+    app = load("pages/gym_setup.py", "owner", "Owner")
     assert [tab.label for tab in app.tabs] == ["Plan prices", "Flagging rules", "Staff accounts", "Gym",
                                               "Column mappings", "Activity log"]
     [box for box in app.text_input if box.label == "Gym name"][0].input("Iron Oak Fitness")
@@ -217,10 +218,10 @@ def test_settings_gym_name_saves(empty_db):
     assert app.toast[0].value == "Gym details saved."
 
 
-def test_settings_adds_a_staff_account(empty_db):
+def test_gym_setup_adds_a_staff_account(empty_db):
     from backend import auth
 
-    app = load("pages/settings.py", "owner", "Owner")
+    app = load("pages/gym_setup.py", "owner", "Owner")
     [box for box in app.text_input if box.label == "New staff username"][0].input("sam")
     [box for box in app.text_input if box.label.startswith("Password")][0].input("password1")
     [button for button in app.button if button.label == "Add staff account"][0].click().run()
@@ -229,12 +230,12 @@ def test_settings_adds_a_staff_account(empty_db):
     assert auth.check_login("sam", "password1")["role"] == "Staff"
 
 
-def test_settings_activity_log_and_clear_data(empty_db):
+def test_gym_setup_activity_log_and_clear_data(empty_db):
     from backend import queries
 
     add_flagged_member()
     queries.log_action("owner", "logged in")
-    app = load("pages/settings.py", "owner", "Owner")
+    app = load("pages/gym_setup.py", "owner", "Owner")
     assert "logged in" in list(app.dataframe[-1].value["Action"])
     app.checkbox[0].check().run()
     [button for button in app.button if button.label == "Clear data"][0].click().run()
@@ -286,17 +287,6 @@ def test_plan_price_file_alone_shows_no_column_form(empty_db):
     assert not app.exception
     assert not [s for s in app.subheader if s.value.startswith("Match the columns")]
     assert [b for b in app.button if b.label == "Import files"][0].disabled is False
-
-
-def test_dashboard_summary_this_month_says_new_members(empty_db):
-    app = AppTest.from_file(os.path.join(ROOT, "pages/dashboard.py"), default_timeout=30)
-    app.session_state["username"], app.session_state["role"] = "owner", "Owner"
-    app.run()
-    labels = [m.value for m in app.markdown]
-    assert "New members this month" in labels and "Members" not in labels
-    [box for box in app.selectbox if box.label == "Period"][0].select("All time").run()
-    labels = [m.value for m in app.markdown]
-    assert "Members" in labels and "New members this month" not in labels
 
 
 def test_staff_never_see_upload_or_run_report(empty_db):

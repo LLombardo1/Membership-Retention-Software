@@ -10,6 +10,8 @@ from contextlib import closing
 
 import pandas as pd
 
+from backend import auth
+
 BACKEND_DIR = os.path.dirname(os.path.abspath(__file__))
 PROJECT_DIR = os.path.dirname(BACKEND_DIR)
 SCHEMA_FILE = os.path.join(BACKEND_DIR, "schema.sql")
@@ -17,7 +19,6 @@ SCHEMA_FILE = os.path.join(BACKEND_DIR, "schema.sql")
 # Tables holding gym data. Child tables come first so deleting doesn't break foreign keys.
 DATA_TABLES = ["flag_history", "flags", "profile_history", "member_profiles", "declined_payments",
                "purchases", "class_bookings", "checkins", "members", "imports"]
-OLD_FLAG_CHECK = "flag_type IN ('declining_regular', 'new_no_routine')"
 
 
 def get_db_path():
@@ -35,6 +36,10 @@ def get_connection():
     conn.execute("PRAGMA journal_mode=WAL")
     conn.execute("PRAGMA busy_timeout=30000")
     conn.execute("PRAGMA foreign_keys = ON")
+    # So SQL can say encrypt(:name) / decrypt(m.name) / hash_id(:barcode): names never leave the backend unencrypted
+    conn.create_function("encrypt", 1, auth.encrypt)
+    conn.create_function("decrypt", 1, auth.decrypt)
+    conn.create_function("hash_id", 1, auth.hash_id)
     return conn
 
 
@@ -43,11 +48,8 @@ def create_tables():
     with open(SCHEMA_FILE) as file:
         schema = file.read()
     with closing(get_connection()) as conn:
-        rebuild_old_flags_table(conn, schema)
         add_missing_columns(conn, schema)
         conn.executescript(schema)
-        # The old AI on/off switch: AI is always on now (only a missing key means templates)
-        conn.execute("DELETE FROM app_settings WHERE key = 'ai_explanations'")
         conn.commit()
 
 
@@ -70,27 +72,6 @@ def add_missing_columns(conn, schema):
                 conn.execute(f"ALTER TABLE {table} ADD COLUMN {column} {column_type}")
     conn.commit()
     expected.close()
-
-
-def rebuild_old_flags_table(conn, schema):
-    """
-    Older databases only allowed two flag types. SQLite can't change a CHECK,
-    so the flags table is renamed, created again from schema.sql, and its rows copied over.
-    """
-    row = conn.execute("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'flags'").fetchone()
-    if not row or OLD_FLAG_CHECK not in row[0]:
-        return
-    conn.commit()
-    conn.execute("PRAGMA foreign_keys = OFF")
-    conn.execute("PRAGMA legacy_alter_table = ON")  # keeps flag_history pointing at "flags"
-    conn.execute("ALTER TABLE flags RENAME TO old_flags")
-    conn.executescript(schema)
-    columns = ", ".join(column for column in table_columns(conn, "old_flags") if column in table_columns(conn, "flags"))
-    conn.execute(f"INSERT INTO flags ({columns}) SELECT {columns} FROM old_flags")
-    conn.execute("DROP TABLE old_flags")
-    conn.commit()
-    conn.execute("PRAGMA legacy_alter_table = OFF")
-    conn.execute("PRAGMA foreign_keys = ON")
 
 
 def delete_all_data():

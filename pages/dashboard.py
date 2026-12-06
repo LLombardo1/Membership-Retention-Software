@@ -12,15 +12,14 @@ username, role = st.session_state["username"], st.session_state["role"]
 st.session_state["back_to"] = ("pages/dashboard.py", "Dashboard")  # Member Detail's Back button
 
 button = ("Upload CSVs", "pages/upload.py") if role == "Owner" else None
-middle, _ = page_header(f"Hey, {username}", "Here's today's retention status.", button)
+middle, _ = page_header("Dashboard", "Home > Dashboard", button)
 show_message()
 
-# The owner can look at one staff member's follow-ups. Staff always see only their own.
+# The owner can look at one staff member's follow-ups. Staff only ever see their own.
+staff = username
 if role == "Owner":
     picked = middle.selectbox("Staff", ["All staff"] + auth.list_staff(), label_visibility="collapsed")
     staff = None if picked == "All staff" else picked
-else:
-    staff = username
 
 with closing(get_connection()) as conn:
     counts = actions.get_counts(conn, staff)
@@ -28,45 +27,29 @@ with closing(get_connection()) as conn:
     recent = actions.get_recent_changes(conn, 10, staff if role != "Owner" else None)
 
 if role == "Owner":
-    stat_row([("Open Flags", counts["open"], "Not dismissed or closed"),
-              ("High Risk", counts["high"], "Open flags marked High"),
-              ("Follow-ups Due", counts["To do"], f"{counts['Unassigned']} not assigned yet"),
-              ("Revenue at Risk", money(counts["revenue_open"]), "Monthly price x 12, open flags")])
+    stat_row([("Open Flags", counts["open"]), ("High", counts["high"]), ("Follow-ups Due", counts["To do"]),
+              ("Revenue at Risk", money(counts["revenue_open"]))])
 else:
-    stat_row([("My Follow-ups Due", counts["To do"], "New or Confirmed"),
-              ("My High Risk", counts["high"], "Open and marked High"),
-              ("Contacted This Week", counts["contacted_week"], "Follow-ups you recorded"),
-              ("Done This Week", counts["done_week"], "Dismissed, re-engaged or canceled")])
+    stat_row([("Follow-ups Due", counts["To do"]), ("High", counts["high"]),
+              ("Contacted This Week", counts["contacted_week"]), ("Done This Week", counts["done_week"])])
 
-left, middle, right = st.columns([2, 1.3, 1])
+left, right = st.columns([2, 1], gap="large")
 
-with left.container(border=True):
-    st.subheader("Today's Follow-ups")
+with left:
+    st.subheader("Follow-ups due")
     if queries.count_members() == 0:
         empty_state("No members yet. Upload CSVs to get started.")
     elif not due:
-        empty_state("Nothing due. You're all caught up." if role != "Owner" else "No follow-ups due.")
+        empty_state("Nothing due.")
     for item in due[:5]:
         show_card(item, key="dash_", compact=True)
     if len(due) > 5 and st.button(f"See all {len(due)}"):
         st.switch_page("pages/follow_ups.py")
 
-with middle.container(border=True):
-    st.subheader(f"Recent Activity ({len(recent)})")
+with right:
+    st.subheader("Recent activity")
     if not recent:
-        empty_state("No status changes yet.")
-    for n, change in enumerate(recent):
-        if n:
-            st.divider()
-        st.markdown(f"**{change['name']}** &nbsp; {change['status'].upper()}")
-        st.caption(f"by {change['username']} at {change['changed_at'][:16]}")
-
-with right.container(border=True):
-    st.subheader("Summary")
-    period = st.selectbox("Period", ["This month", "All time"], label_visibility="collapsed")
-    with closing(get_connection()) as conn:
-        summary = actions.get_status_summary(conn, this_month=period == "This month")
-    for label, number in summary.items():
-        name, value = st.columns([3, 1])
-        name.write(label)
-        value.write(f"**{number}**")
+        st.caption("No status changes yet.")
+    for change in recent:
+        st.markdown(f"**{change['name']}**: {change['status']}  \n"
+                    f":gray[{change['username']}, {change['changed_at'][:16]}]")

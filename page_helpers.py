@@ -4,7 +4,7 @@ import os
 
 import streamlit as st
 
-from backend import auth, database, queries
+from backend import auth, database, explain, flags, queries
 
 
 @st.cache_resource
@@ -61,24 +61,14 @@ def page_header(title, breadcrumb="", button=None):
     return middle, right
 
 
-def stat_card(label, value, sub=""):
-    """A bordered box: small grey label, big number, grey line under it."""
-    with st.container(border=True):
-        st.metric(label, value)
-        st.caption(sub or "&nbsp;")
-
-
 def stat_row(cards):
-    """stat_card()s side by side. cards is a list of (label, value, sub)."""
-    for column, card in zip(st.columns(len(cards)), cards):
-        with column:
-            stat_card(*card)
+    """Numbers side by side. cards is a list of (label, value)."""
+    for column, (label, value) in zip(st.columns(len(cards)), cards):
+        column.metric(label, value)
 
 
 def empty_state(text):
-    """What a list or table shows when there's nothing in it."""
-    with st.container(border=True):
-        st.caption(text)
+    st.info(text)
 
 
 def show_message():
@@ -98,3 +88,58 @@ def money(amount):
     if amount == int(amount):
         return f"${amount:,.0f}"
     return f"${amount:,.2f}"
+
+
+# ---------- the Run report button and pop-up (Upload CSVs and At-Risk Members, owner only) ----------
+
+STEPS = 3  # building profiles, finding at-risk members, explanations
+
+
+@st.dialog("Run report")
+def report_dialog():
+    """Run saves the choice and reloads the page, which closes the pop-up and starts the report."""
+    key, _ = explain.get_ai_settings()
+    use_ai = st.toggle("Write explanations with AI", value=bool(key), disabled=not key)
+    st.caption("Only numbers are sent to the AI, never names." if key else "No AI key set, so template sentences are used.")
+    if st.button("Run", type="primary"):
+        st.session_state["report_ai"] = use_ai and bool(key)  # this run only
+        st.rerun()
+
+
+def run_report_button(where=st):
+    if where.button("Run report", type="primary", width="stretch", key="run_report"):
+        report_dialog()
+
+
+def show_report():
+    """If Run was just clicked, run the report with a progress box and show what it found."""
+    if "report_ai" not in st.session_state:
+        return
+    use_ai = st.session_state.pop("report_ai")
+    with st.status("Running the report...", expanded=True) as box:
+        bar = st.progress(0.0)
+        lines = {}
+
+        def progress(step, text):
+            # one line per step, updated in place (like "request 2 of 5")
+            if step not in lines:
+                lines[step] = st.empty()
+            lines[step].write(f"{step}. {text}")
+            bar.progress((step - 1) / STEPS)
+
+        try:
+            result = flags.run_all(st.session_state["username"], use_ai, progress)
+        except Exception as error:  # never show a traceback
+            box.update(label="The report stopped", state="error")
+            st.error(f"The report stopped: {error}. Your imported data is safe, so you can run it again.")
+            return
+        counts, ai = result["counts"], result["ai"]
+        box.update(label=f"Done: {sum(counts.values())} members flagged", state="complete", expanded=False)
+
+    stat_row([("Flagged", sum(counts.values())), ("High", counts["High"]), ("Medium", counts["Medium"]),
+              ("Low", counts["Low"]), ("AI Explanations", ai["written"] if ai else 0)])
+    if ai and (ai["error"] or "").startswith("HTTP 429"):
+        st.info("Daily AI limit reached, so template sentences were used for the rest. "
+                "They'll be AI-written next time you run the report.")
+    elif ai and ai["stopped"]:
+        st.caption(explain.summary(ai))

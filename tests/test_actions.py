@@ -33,7 +33,9 @@ def flag(flag_id):
 
 
 def last_history(flag_id):
-    return fetch_one("SELECT * FROM flag_history WHERE flag_id = ? ORDER BY id DESC LIMIT 1", (flag_id,))
+    row = fetch_one("SELECT * FROM flag_history WHERE flag_id = ? ORDER BY id DESC LIMIT 1", (flag_id,))
+    row["note"] = auth.decrypt(row["note"])  # notes are saved encrypted
+    return row
 
 
 # Every allowed move: (starting status, action, its arguments, status after, outcome after)
@@ -59,7 +61,7 @@ def test_each_allowed_move_writes_history_and_audit_log(empty_db, start, action,
     history = last_history(flag_id)
     assert (history["username"], history["old_status"], history["new_status"]) == ("staff", start, status)
     assert history["changed_at"]
-    assert fetch_value("SELECT COUNT(*) FROM audit_log WHERE username = 'staff' AND details LIKE 'Member M1%'") == 1
+    assert fetch_value("SELECT COUNT(*) FROM audit_log WHERE username = 'staff' AND details LIKE ?", (f"flag {flag_id}%",)) == 1
 
 
 def test_owner_decision_moves_escalated_to_contacted(empty_db):
@@ -77,10 +79,10 @@ def test_owner_decision_moves_escalated_to_contacted(empty_db):
 def test_staff_cant_approve_or_decline(empty_db):
     flag_id = make_flag("M1", "Escalated")
     for decision in actions.DECISIONS:
-        with pytest.raises(actions.NotAllowed):
+        with pytest.raises(PermissionError):
             run(actions.owner_decide, flag_id, "staff", "Staff", decision, "")
     # Staff can't skip the owner with a follow-up either
-    with pytest.raises(actions.NotAllowed):
+    with pytest.raises(PermissionError):
         run(actions.follow_up, flag_id, "staff", "Phone call", "Called")
     assert flag(flag_id)["status"] == "Escalated"
     assert fetch_value("SELECT COUNT(*) FROM flag_history") == 0
@@ -101,7 +103,7 @@ def test_staff_cant_approve_or_decline(empty_db):
 ])
 def test_disallowed_moves_raise_and_are_logged(empty_db, start, outcome, action, args):
     flag_id = make_flag("M1", start, outcome=outcome)
-    with pytest.raises(actions.NotAllowed):
+    with pytest.raises(PermissionError):
         run(action, flag_id, "staff", *args)
     assert (flag(flag_id)["status"], flag(flag_id)["outcome"]) == (start, outcome)
     assert fetch_value("SELECT COUNT(*) FROM flag_history") == 0
@@ -204,7 +206,6 @@ def test_my_followups_shows_each_tab_for_staff(empty_db):
     assert not app.exception
     assert app.title[0].value == "My Follow-ups"
     assert [tab.label for tab in app.tabs] == ["To do (1)", "Contacted (1)", "Escalated (1)", "Done (1)"]
-    assert any(caption.value == "Waiting for the owner" for caption in app.caption)
     assert not [radio for radio in app.radio if "Approve" in radio.options]  # staff can never decide
 
     # Record a follow-up: the item moves from To do to Contacted
@@ -242,7 +243,7 @@ def test_staff_can_only_change_their_own_follow_ups(empty_db):
     mine, other, nobody = make_flag("A", "Confirmed"), make_flag("B", assigned_to="sam"), make_flag("C", assigned_to=None)
     run(actions.follow_up, mine, "staff", "Phone call", "Called")
     for flag_id in [other, nobody]:
-        with pytest.raises(actions.NotAllowed, match="isn't assigned to staff"):
+        with pytest.raises(PermissionError, match="isn't assigned to staff"):
             run(actions.follow_up, flag_id, "staff", "Phone call", "Called")
     # The owner can act on any flag
     run(actions.dismiss, nobody, "owner", "Moved", "")
@@ -269,7 +270,7 @@ def test_owner_assigns_and_reassigns(empty_db):
 
 def test_assignment_rules(empty_db):
     flag_id = make_flag("A", assigned_to=None)
-    with pytest.raises(actions.NotAllowed):
+    with pytest.raises(PermissionError):
         run(actions.assign, flag_id, "staff", "Staff", "staff")  # staff can't assign
     with pytest.raises(ValueError, match="isn't a staff account"):
         run(actions.assign, flag_id, "owner", "Owner", "owner")
@@ -335,7 +336,7 @@ def test_update_status_runs_each_step(empty_db):
     run(actions.update_status, flag_id, "staff", "Staff", "Confirm")
     run(actions.update_status, flag_id, "staff", "Staff", "Contacted", "Called", "Phone call")
     run(actions.update_status, flag_id, "staff", "Staff", "Escalate", "Wants a freeze", None, None, "Freeze")
-    with pytest.raises(actions.NotAllowed):
+    with pytest.raises(PermissionError):
         run(actions.update_status, flag_id, "staff", "Staff", "Approve")
     run(actions.update_status, flag_id, "owner", "Owner", "Decline", "Not this month")
     run(actions.update_status, flag_id, "staff", "Staff", "Re-engaged")
@@ -349,7 +350,7 @@ def test_notes_are_saved_logged_and_only_on_your_own_follow_ups(empty_db):
     flag_id = make_flag("A")
     assert run(actions.add_note, flag_id, "staff", "Left a voicemail") == "Added a note for Member A"
     assert flag(flag_id)["status"] == "New"  # a note doesn't change the status
-    with pytest.raises(actions.NotAllowed):
+    with pytest.raises(PermissionError):
         run(actions.add_note, flag_id, "sam", "Not mine")
     with pytest.raises(ValueError):
         run(actions.add_note, flag_id, "staff", "  ")
@@ -370,16 +371,11 @@ def test_dashboard_numbers_for_owner_and_staff(empty_db):
     everyone = actions.get_counts(conn)
     mine = actions.get_counts(conn, "staff")
     recent = actions.get_recent_changes(conn)
-    summary = actions.get_status_summary(conn)
-    month = actions.get_status_summary(conn, this_month=True)
     open_flags = [item["member_id"] for item in actions.get_open_flags(conn)]
     conn.close()
     assert (everyone["open"], everyone["high"], everyone["To do"], everyone["revenue_open"]) == (3, 2, 2, 400)
     assert (mine["open"], mine["high"], mine["To do"], mine["contacted_week"], mine["done_week"]) == (1, 1, 0, 1, 0)
     assert [(r["name"], r["status"], r["username"]) for r in recent] == [("Member A", "Contacted", "staff")]
-    assert summary == {"Members": 3, "Open flags": 3, "Confirmed": 0, "Contacted": 1, "Escalated": 0,
-                       "Dismissed": 0}
-    assert list(month)[0] == "New members this month" and "Members" not in month
     assert open_flags == ["A", "C", "B"]  # High first, then revenue with unknown last
 
 

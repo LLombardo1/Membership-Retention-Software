@@ -41,23 +41,24 @@ def get_all_members(search="", assigned_to=None):
     # Escape LIKE's wildcards so "%" and "_" are searched for as normal characters
     search = search.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
     return run_query("""
-        SELECT m.member_id, m.name, m.plan, COALESCE(m.monthly_price, p.monthly_price) AS monthly_price,
+        SELECT m.member_id, decrypt(m.name) AS name, m.plan, COALESCE(m.monthly_price, p.monthly_price) AS monthly_price,
                m.join_date, m.status,
                (SELECT MAX(checkin_time) FROM checkins c WHERE c.member_id = m.member_id) AS last_visit,
                (SELECT severity FROM flags f WHERE f.member_id = m.member_id AND f.outcome = 'Open'
                 AND f.status != 'Dismissed' ORDER BY f.id DESC LIMIT 1) AS at_risk
         FROM members m
         LEFT JOIN plan_prices p ON p.plan = m.plan
-        WHERE m.name LIKE ? ESCAPE '\\'
+        WHERE decrypt(m.name) LIKE ? ESCAPE '\\'
           AND (? IS NULL OR m.member_id IN (SELECT member_id FROM flags WHERE assigned_to = ?))
-        ORDER BY m.name
+        ORDER BY name
     """, ("%" + search + "%", assigned_to, assigned_to))
 
 
 def get_member(member_id):
     """One member with their plan's price, last visit and latest flag, or None if not found."""
     member = fetch_one("""
-        SELECT m.*, p.monthly_price AS plan_price
+        SELECT m.member_id, decrypt(m.name) AS name, decrypt(m.barcode) AS barcode, m.join_date, m.plan,
+               m.monthly_price, m.status, p.monthly_price AS plan_price
         FROM members m LEFT JOIN plan_prices p ON p.plan = m.plan
         WHERE m.member_id = ?
     """, (member_id,))

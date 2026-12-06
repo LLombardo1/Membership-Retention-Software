@@ -1,6 +1,6 @@
 import io
 
-from backend import coverage, prices, queries
+from backend import prices, queries
 from backend.database import execute, fetch_value
 
 
@@ -27,8 +27,8 @@ def test_missing_plans_are_reported(empty_db):
     add_member("M2", "Corporate Plan")
     prices.set_plan_price("Basic Monthly", 29, "owner")
     assert prices.unpriced_plans() == ["Corporate Plan"]
-    warnings = coverage.get_coverage()[1]
-    assert any("Corporate Plan" in w and "Settings > Plan prices" in w for w in warnings)
+    warnings = prices.get_coverage()[1]
+    assert any("Corporate Plan" in w and "Gym Setup > Plan prices" in w for w in warnings)
 
 
 def test_saving_prices_is_logged(empty_db):

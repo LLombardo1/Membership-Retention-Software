@@ -252,7 +252,7 @@ def test_re_engaged_outcome(empty_db):
     assert fetch_value("SELECT outcome FROM flags WHERE member_id = 'DOWN'") == "Re-engaged"
     assert result["new"] == 0
     # The Done tab can show who closed it
-    assert fetch_value("SELECT note FROM flag_history WHERE outcome = 'Re-engaged'") == "Closed by the flagging run"
+    assert fetch_value("SELECT decrypt(note) FROM flag_history WHERE outcome = 'Re-engaged'") == "Closed by the flagging run"
 
 
 def test_canceled_outcome(empty_db):

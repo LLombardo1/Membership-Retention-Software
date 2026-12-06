@@ -63,40 +63,31 @@ def owner_help():
     with st.expander("2. Which CSV files to upload"):
         st.write("- **Check-ins** (required): member ID and the date/time of each visit.")
         st.write("- **Members** (recommended): member ID, name, join date, plan and monthly price.")
-        st.write("- **Class bookings** (optional): unlocks the class drop-off check.")
-        st.write("- **Purchases** (optional): unlocks the spending check and declined payments.")
+        st.write("- **Class bookings** (optional): adds the class drop-off check.")
+        st.write("- **Purchases** (optional): adds the spending check and declined payments.")
         st.write("Column names don't have to match exactly. If a file isn't recognized, you match its columns "
                  "once and the app remembers. Uploading the same file twice doesn't add anything twice.")
 
     with st.expander("3. Plan prices"):
         st.write("Revenue at risk is the monthly price x 12. Members without their own price use their plan's "
-                 "price from **Settings > Plan prices**. Use 0 for plans that don't renew, like class packs.")
+                 "price from **Gym Setup > Plan prices**. Use 0 for plans that don't renew, like class packs.")
 
     with st.expander("4. Flagging rules and AI"):
-        st.write("Each member is compared with their own normal: the 8 weeks before the last 3 weeks. The rules "
-                 "are listed under **Settings > Flagging rules** and need 11 weeks of check-ins.")
-        st.write("**How the AI works.** You choose AI on or off each time you click **Run report** (it can only "
-                 "be on when a key is set). With AI off, template sentences are used.")
-        st.write("1. Rules in Python find members whose visits dropped.")
-        st.write("2. Only numbers and signal names are sent to Gemini; never names, IDs or contact details.")
-        st.write("3. Gemini writes 2 sentences: what changed and why to check in.")
-        st.write("4. A checker confirms the numbers match, the length is right and there's no personal info, "
-                 "promises or discount/freeze ideas (those are your call: the step becomes \"Needs owner\").")
-        st.write("5. If anything fails, a template sentence is used instead.")
-        st.write("6. Answers are saved so the same member isn't sent again unless their numbers change, so "
-                 "re-running the report doesn't use up the daily AI limit. If the limit is reached, the rest get "
-                 "template sentences and are AI-written next time.")
-        st.write("The key lives in `.streamlit/secrets.toml` on your computer (never uploaded to GitHub), and in "
-                 "**Settings > Secrets** on Streamlit Cloud when the app is deployed. Each card says "
-                 "**Source: AI** or **Source: Template**.")
+        st.write("Each member is compared with their own last 8 weeks. The rules are under "
+                 "**Gym Setup > Flagging rules** and need 11 weeks of check-ins.")
+        st.write("With AI on, Gemini writes the 2 sentences on each High and Medium card. Only numbers are sent, "
+                 "never names or IDs. A checker makes sure the numbers match and nothing is promised; if it fails, "
+                 "a template sentence is used. Each card says **Source: AI** or **Source: Template**.")
+        st.write("The keys go in `.streamlit/secrets.toml` (never on GitHub), or in the app's secrets on "
+                 "Streamlit Cloud.")
 
-    with st.expander("5. Data that is never stored"):
-        st.write("Email, phone and date of birth columns are ignored when you upload. The app never contacts "
-                 "members.")
+    with st.expander("5. Privacy"):
+        st.write("Member names, barcodes and notes are encrypted in the database. Email, phone and date of birth "
+                 "are never stored. The app never contacts members.")
 
     with st.expander("6. Activity log"):
         st.write("Every login, upload, status change, note, setting change and AI run is written to the "
-                 "activity log under **Settings > Activity log**. **Clear data** on that tab deletes member data "
+                 "activity log under **Gym Setup > Activity log**. **Clear data** on that tab deletes member data "
                  "but keeps the logins and the log.")
 
 

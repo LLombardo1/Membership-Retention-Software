@@ -9,17 +9,15 @@ the pages that person's role can use (each page checks the role again too, and d
 
 import streamlit as st
 
+from backend import auth
 from page_helpers import setup_database
 
 st.set_page_config(page_title="Member Retention Advisor", layout="wide")
+# Names, barcodes and notes are encrypted with DB_KEY, so nothing works without it
+if auth.get_db_key() is None:
+    st.error("Encryption key missing: add DB_KEY to secrets")
+    st.stop()
 setup_database()
-
-# The only custom style: rounded, light grey borders on the bordered boxes
-st.markdown("""<style>
-div[data-testid="stVerticalBlockBorderWrapper"] { border-radius: 10px; border-color: #e3e3e3; }
-div[data-testid="stMetricValue"] { font-size: 1.9rem; }
-</style>""", unsafe_allow_html=True)
-
 
 # Log out switches to the login page, so it's in every menu (hidden once logged in)
 if "username" not in st.session_state:
@@ -39,7 +37,7 @@ if role == "Owner":
         "Follow-ups": [st.Page("pages/owner_review.py", title="Owner Review"),
                        st.Page("pages/follow_ups.py", title="All Follow-ups")],
         "Data": [st.Page("pages/upload.py", title="Upload CSVs")],
-        "Admin": [st.Page("pages/settings.py", title="Settings"), help_page],
+        "Admin": [st.Page("pages/gym_setup.py", title="Gym Setup"), help_page],
     })
 else:
     menu = st.navigation({

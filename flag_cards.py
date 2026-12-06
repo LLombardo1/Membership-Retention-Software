@@ -16,7 +16,7 @@ def save(step, item, **fields):
         with closing(get_connection()) as conn:
             message = actions.update_status(conn, item["flag_id"], st.session_state["username"],
                                             st.session_state["role"], step, **fields)
-    except (ValueError, actions.NotAllowed) as error:
+    except (ValueError, PermissionError) as error:
         st.error(str(error))
         return
     st.session_state["action_message"] = message
@@ -27,8 +27,11 @@ def show_card(item, key="", compact=False):
     """One flag in a bordered box: name and SEVERITY, a grey details line, why, then the buttons.
     compact: just the top lines and a View button (for the Dashboard)."""
     with st.container(border=True):
-        revenue = "price unknown" if item["revenue_at_risk"] is None else f"{money(item['revenue_at_risk'])}/yr"
-        st.markdown(f"**{item['name']}** &nbsp; :gray-badge[{item['severity'].upper()}] &nbsp; {revenue}")
+        top = f"**{item['name']}** &nbsp; :gray-badge[{item['severity']}]"
+        if st.session_state["role"] == "Owner":  # staff never see prices or revenue
+            top += " &nbsp; " + ("price unknown" if item["revenue_at_risk"] is None
+                                 else f"{money(item['revenue_at_risk'])}/yr")
+        st.markdown(top)
         usual = " ".join(x for x in [item["usual_days"], item["usual_time_window"]] if x)
         details = [flags.LABELS.get(item["flag_type"], item["flag_type"] or "Flag"),
                    f"Usually {usual}" if usual else "No usual time yet",
@@ -57,9 +60,8 @@ def show_reason(item):
     st.write(item["explanation"] if ai else (item["reason"] or "No reason recorded."))
     step = (item["suggested_step"] if ai else None) or flags.template_step(item["flag_type"])
     if step == "Needs owner":
-        step += " (use Escalate: discounts and freezes are the owner's call)"
-    st.caption("Source: AI" if ai else "Source: Template")
-    st.caption(f"Suggested next step: {step}")
+        step += " (Escalate it)"
+    st.caption(f"Next step: {step} | Source: {'AI' if ai else 'Template'}")
 
 
 def last_change(item):
@@ -77,11 +79,9 @@ def show_last_update(item):
     if tab == "Escalated":
         st.caption(f"Request: {item['request_type'] or 'Other'} - {item['last_note'] or 'no note'} "
                    f"(asked by {item['last_by'] or 'unknown'})")
-        if st.session_state["role"] != "Owner":
-            st.caption("Waiting for the owner")
     elif tab == "Done":
         final = item["outcome"] if item["outcome"] != "Open" else "Dismissed"
-        st.caption(f"{final.upper()}. {last_change(item)}")
+        st.caption(f"{final}. {last_change(item)}")
     elif item["last_by"]:
         st.caption(f"Last update: {last_change(item)}")
 

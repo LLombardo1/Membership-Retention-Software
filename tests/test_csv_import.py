@@ -42,7 +42,7 @@ def test_two_checkin_files_merge_without_duplicates(empty_db):
 
 def test_checkins_only_creates_members_with_unknown_price(empty_db):
     result = upload(("visits.csv", CHECKINS))
-    members = run_query("SELECT * FROM members ORDER BY member_id")
+    members = run_query("SELECT member_id, decrypt(name) AS name, decrypt(barcode) AS barcode, join_date, plan, monthly_price, status FROM members ORDER BY member_id")
     assert list(members["member_id"]) == ["M1", "M2"]
     assert members["monthly_price"].isna().all()
     assert count("checkins") == 3
@@ -53,7 +53,7 @@ def test_members_are_imported_first_whatever_the_order(empty_db):
     result = upload(("visits.csv", CHECKINS), ("members.csv", MEMBERS))
     assert count("checkins") == 3
     assert result["skipped"].empty
-    assert fetch_value("SELECT name FROM members WHERE member_id = 'M1'") == "Ana Ruiz"
+    assert fetch_value("SELECT decrypt(name) FROM members WHERE member_id = 'M1'") == "Ana Ruiz"
 
 
 def test_bad_rows_are_skipped_with_reasons(empty_db):
@@ -97,7 +97,7 @@ def test_messy_dates_and_prices(empty_db):
                 "M1,2026-11-27T09:05:00\n")
     upload(("m.csv", members), ("c.csv", checkins))
 
-    member = fetch_one("SELECT * FROM members")
+    member = fetch_one("SELECT member_id, decrypt(name) AS name, decrypt(barcode) AS barcode, join_date, plan, monthly_price, status FROM members")
     assert member["monthly_price"] == 1234.5
     assert member["join_date"] == "2026-03-05"
     times = run_query("SELECT checkin_time FROM checkins ORDER BY checkin_time")["checkin_time"].tolist()
@@ -139,7 +139,7 @@ def test_reimporting_adds_zero_rows(empty_db):
 def test_reimport_keeps_known_details(empty_db):
     upload(("m.csv", MEMBERS))
     upload(("c.csv", CHECKINS))
-    member = fetch_one("SELECT * FROM members WHERE member_id = 'M1'")
+    member = fetch_one("SELECT member_id, decrypt(name) AS name, decrypt(barcode) AS barcode, join_date, plan, monthly_price, status FROM members WHERE member_id = 'M1'")
     assert member["name"] == "Ana Ruiz"
     assert member["monthly_price"] == 40
 
@@ -174,7 +174,7 @@ def test_clubready_style_names_and_dates(empty_db):
                 '11/29/2026,7:15 AM,,No,"Peña, José",0004821937\n'
                 '11/28/2026,7:15 AM,101,Yes,"Peña, José",0004821937\n')
     result = upload(("m.csv", members), ("c.csv", checkins))
-    member = fetch_one("SELECT * FROM members")
+    member = fetch_one("SELECT member_id, decrypt(name) AS name, decrypt(barcode) AS barcode, join_date, plan, monthly_price, status FROM members")
     assert (member["name"], member["barcode"], member["status"]) == ("José Peña", "0004821937", "active")
     times = run_query("SELECT checkin_time FROM checkins ORDER BY checkin_time")["checkin_time"].tolist()
     assert times == ["2026-11-29 07:15:00", "2026-11-30 18:30:00"]  # 2nd row found by barcode

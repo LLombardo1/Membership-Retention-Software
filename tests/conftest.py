@@ -1,6 +1,11 @@
+from types import SimpleNamespace
+
 import pytest
+from cryptography.fernet import Fernet
 
 from backend import auth, database
+
+TEST_DB_KEY = Fernet.generate_key().decode()  # made fresh for every test run, never saved
 
 
 @pytest.fixture
@@ -24,5 +29,9 @@ def never_call_gemini(monkeypatch):
         # pytest.fail can't be caught by explain's "except Exception", so the test really fails
         pytest.fail("A test tried to send a real request to Gemini")
     monkeypatch.setattr(explain.requests, "post", blocked)
-    # Tests never see the real key: they start with no secrets (tests that need a key set a fake one)
-    monkeypatch.setattr(st, "secrets", {})
+    # Tests never see the real keys: they only get a throwaway database key (tests that need an AI key add a fake one)
+    monkeypatch.setattr(st, "secrets", {"DB_KEY": TEST_DB_KEY})
+    # ...and never really wait between Gemini requests: every sleep is just written down
+    sleeps = []
+    monkeypatch.setattr(explain, "time", SimpleNamespace(sleep=sleeps.append))
+    return sleeps

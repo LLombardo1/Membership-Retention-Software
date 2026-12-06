@@ -39,10 +39,6 @@ TABS = {
 OPEN = "f.outcome = 'Open' AND f.status != 'Dismissed'"
 
 
-class NotAllowed(Exception):
-    """A move that ALLOWED_MOVES doesn't allow, or staff trying to make the owner's decision."""
-
-
 def tab_of(status, outcome):
     """Which tab a flag belongs in."""
     if outcome != "Open" or status == "Dismissed":
@@ -61,7 +57,7 @@ def refuse(conn, username, text):
     """Log a blocked change, then stop with an error."""
     log(conn, username, "blocked flag change", text)
     conn.commit()
-    raise NotAllowed(text)
+    raise PermissionError(text)
 
 
 def role_of(conn, username):
@@ -90,7 +86,7 @@ def move(conn, flag_id, username, to, note="", **details):
     """
     flag = get_flag_row(conn, flag_id)
     if role_of(conn, username) != "Owner" and flag["assigned_to"] != username:
-        refuse(conn, username, f"{flag['name']} isn't assigned to {username} (flag {flag_id})")
+        refuse(conn, username, f"flag {flag_id} isn't assigned to {username}")
     old = flag["status"]
     now = old if flag["outcome"] == "Open" else flag["outcome"]
     if flag["outcome"] != "Open" or to not in ALLOWED_MOVES.get(old, []):
@@ -104,17 +100,17 @@ def move(conn, flag_id, username, to, note="", **details):
                  "updated_at = datetime('now', 'localtime') WHERE id = ?",
                  (new, outcome or "Open", details.get("request_type"), flag_id))
     conn.execute("INSERT INTO flag_history (flag_id, username, old_status, new_status, outcome, note, how, reason, "
-                 "request_type, decision) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                 "request_type, decision) VALUES (?, ?, ?, ?, ?, encrypt(?), ?, ?, ?, ?)",
                  (flag_id, username, old, new, outcome, note, details.get("how"), details.get("reason"),
                   details.get("request_type"), details.get("decision")))
     extra = " / ".join(value for value in details.values() if value)
-    log(conn, username, f"flag {old} -> {to}", f"{flag['name']} (flag {flag_id}). {extra} {note}".strip())
+    log(conn, username, f"flag {old} -> {to}", f"flag {flag_id} {extra}".strip())  # no names or notes in the log
     conn.commit()
     return f"Moved {flag['name']} to {outcome or new}"  # the status word, like Confirmed
 
 
 def get_flag_row(conn, flag_id):
-    flag = conn.execute("SELECT f.status, f.outcome, f.assigned_to, m.name FROM flags f "
+    flag = conn.execute("SELECT f.status, f.outcome, f.assigned_to, f.member_id, decrypt(m.name) AS name FROM flags f "
                         "JOIN members m ON m.member_id = f.member_id WHERE f.id = ?", (flag_id,)).fetchone()
     if flag is None:
         raise ValueError(f"Flag {flag_id} doesn't exist.")
@@ -137,9 +133,9 @@ def assign(conn, flag_id, username, role, staff):
                  (staff, flag_id))
     # assigned_to is never NULL on an assignment row ("" = taken back), so the cards can skip these rows
     conn.execute("INSERT INTO flag_history (flag_id, username, old_status, new_status, assigned_to, note) "
-                 "VALUES (?, ?, ?, ?, ?, ?)", (flag_id, username, flag["status"], flag["status"], staff or "",
+                 "VALUES (?, ?, ?, ?, ?, encrypt(?))", (flag_id, username, flag["status"], flag["status"], staff or "",
                                                f"Assigned to {staff}" if staff else "Unassigned"))
-    log(conn, username, "assigned follow-up", f"{flag['name']} (flag {flag_id}) -> {staff or 'nobody'}")
+    log(conn, username, "assigned follow-up", f"flag {flag_id} -> {staff or 'nobody'}")
     conn.commit()
     return f"Assigned {flag['name']} to {staff}" if staff else f"Unassigned {flag['name']}"
 
@@ -189,10 +185,10 @@ def add_note(conn, flag_id, username, note):
     note = check_note(note)
     flag = get_flag_row(conn, flag_id)
     if role_of(conn, username) != "Owner" and flag["assigned_to"] != username:
-        refuse(conn, username, f"{flag['name']} isn't assigned to {username} (flag {flag_id})")
-    conn.execute("INSERT INTO flag_history (flag_id, username, old_status, new_status, note) VALUES (?, ?, ?, ?, ?)",
+        refuse(conn, username, f"flag {flag_id} isn't assigned to {username}")
+    conn.execute("INSERT INTO flag_history (flag_id, username, old_status, new_status, note) VALUES (?, ?, ?, ?, encrypt(?))",
                  (flag_id, username, flag["status"], flag["status"], note))
-    log(conn, username, "added note", f"{flag['name']} (flag {flag_id}). {note}")
+    log(conn, username, "added note", f"flag {flag_id}")
     conn.commit()
     return f"Added a note for {flag['name']}"
 
@@ -227,13 +223,13 @@ def update_status(conn, flag_id, username, role, step, note="", how=None, reason
 
 # One row per flag, with the member's profile and the flag's newest history row
 ITEM_SQL = """
-    SELECT f.id AS flag_id, f.member_id, m.name, m.plan, COALESCE(f.severity, 'Low') AS severity, f.reason,
+    SELECT f.id AS flag_id, f.member_id, decrypt(m.name) AS name, m.plan, COALESCE(f.severity, 'Low') AS severity, f.reason,
            f.flag_type, f.signals, f.flag_evidence, f.revenue_at_risk, f.status, f.outcome, f.request_type,
            f.assigned_to, f.created_at, f.explanation, f.explanation_source, f.suggested_step,
            p.days_since_last_visit, p.usual_days, p.usual_time_window, p.last_visit,
            p.baseline_visits_per_week, p.recent_visits_per_week,
            h.username AS last_by, h.changed_at AS last_at, h.how AS last_how, h.reason AS last_reason,
-           h.decision AS last_decision, h.note AS last_note
+           h.decision AS last_decision, decrypt(h.note) AS last_note
     FROM flags f
     JOIN members m ON m.member_id = f.member_id
     LEFT JOIN member_profiles p ON p.member_id = f.member_id
@@ -242,7 +238,7 @@ ITEM_SQL = """
 """
 # Severity first, then revenue at risk (unknown last)
 ORDER = """ORDER BY CASE COALESCE(f.severity, 'Low') WHEN 'High' THEN 1 WHEN 'Medium' THEN 2 ELSE 3 END,
-                    f.revenue_at_risk IS NULL, f.revenue_at_risk DESC, f.visit_drop IS NULL, f.visit_drop DESC, m.name"""
+                    f.revenue_at_risk IS NULL, f.revenue_at_risk DESC, f.visit_drop IS NULL, f.visit_drop DESC, name"""
 
 
 def get_tab(conn, tab, severities=SEVERITIES, search="", assigned_to=None):
@@ -252,7 +248,7 @@ def get_tab(conn, tab, severities=SEVERITIES, search="", assigned_to=None):
     """
     severities = list(severities) or [""]
     sql = (f"{ITEM_SQL} WHERE {TABS[tab]} AND COALESCE(f.severity, 'Low') IN ({', '.join('?' * len(severities))}) "
-           "AND instr(lower(m.name), lower(?)) > 0")
+           "AND instr(lower(decrypt(m.name)), lower(?)) > 0")
     params = severities + [search.strip()]
     if assigned_to:
         sql += " AND f.assigned_to = ?"
@@ -282,7 +278,6 @@ def get_counts(conn, staff=None):
     counts["high"] = count(f"{OPEN} AND f.severity = 'High'")
     counts["revenue_open"] = count(OPEN, "COALESCE(SUM(f.revenue_at_risk), 0)")
     counts["Unassigned"] = count(f"{OPEN} AND f.assigned_to IS NULL")
-    counts["new_this_week"] = count("f.created_at >= datetime('now', 'localtime', '-7 days')")
 
     # What this person (or everyone) did in the last 7 days, from the history
     week = "h.changed_at >= datetime('now', 'localtime', '-7 days') AND h.assigned_to IS NULL"
@@ -296,27 +291,11 @@ def get_counts(conn, staff=None):
     return counts
 
 
-def get_status_summary(conn, this_month=False):
-    """For the Dashboard's Summary box: members, open flags and flags in each status.
-    this_month: only members who joined and flags created this calendar month."""
-    month = "strftime('%Y-%m', {}) = strftime('%Y-%m', 'now', 'localtime')"
-    flags_when = f" AND {month.format('f.created_at')}" if this_month else ""
-    members_when = f" WHERE {month.format('join_date')}" if this_month else ""
-    # "Members 0" next to 102 open flags looked broken, so this month's row says what it counts
-    members_label = "New members this month" if this_month else "Members"
-    rows = {members_label: conn.execute(f"SELECT COUNT(*) FROM members{members_when}").fetchone()[0],
-            "Open flags": conn.execute(f"SELECT COUNT(*) FROM flags f WHERE {OPEN}{flags_when}").fetchone()[0]}
-    for status in ["Confirmed", "Contacted", "Escalated", "Dismissed"]:
-        rows[status] = conn.execute(f"SELECT COUNT(*) FROM flags f WHERE f.status = ?{flags_when}",
-                                    (status,)).fetchone()[0]
-    return rows
-
-
 def get_recent_changes(conn, limit=10, staff=None):
     """The newest status changes (not assignments or notes): name, new status, who and when."""
     mine = " AND f.assigned_to = ?" if staff else ""
     rows = conn.execute(f"""
-        SELECT m.name, f.member_id, COALESCE(h.outcome, h.new_status) AS status, h.username, h.changed_at
+        SELECT decrypt(m.name) AS name, f.member_id, COALESCE(h.outcome, h.new_status) AS status, h.username, h.changed_at
         FROM flag_history h JOIN flags f ON f.id = h.flag_id JOIN members m ON m.member_id = f.member_id
         WHERE h.assigned_to IS NULL AND (h.old_status != h.new_status OR h.outcome IS NOT NULL
                                          OR h.decision IS NOT NULL OR h.how IS NOT NULL){mine}
@@ -332,11 +311,10 @@ def get_open_flags(conn):
 def get_notes(conn, member_id, limit=3):
     """The newest notes written on a member's flags."""
     rows = conn.execute("""
-        SELECT h.note, h.username, h.changed_at FROM flag_history h JOIN flags f ON f.id = h.flag_id
-        WHERE f.member_id = ? AND h.assigned_to IS NULL AND COALESCE(h.note, '') != ''
-              AND h.note != 'Closed by the flagging run'
-        ORDER BY h.id DESC LIMIT ?""", (member_id, limit))
-    return [dict(row) for row in rows]
+        SELECT decrypt(h.note) AS note, h.username, h.changed_at FROM flag_history h JOIN flags f ON f.id = h.flag_id
+        WHERE f.member_id = ? AND h.assigned_to IS NULL AND h.note IS NOT NULL ORDER BY h.id DESC""", (member_id,))
+    notes = [dict(row) for row in rows if row["note"] and row["note"] != "Closed by the flagging run"]
+    return notes[:limit]
 
 
 def can_open_member(conn, username, role, member_id):
@@ -361,7 +339,7 @@ def get_workload(conn):
 HISTORY_SQL = """
     SELECT h.changed_at AS "When", h.username AS "Who", h.old_status AS "From",
            COALESCE(h.outcome, h.new_status) AS "To", h.how AS "How", h.reason AS "Reason",
-           h.request_type AS "Request", h.decision AS "Decision", h.note AS "Note",
+           h.request_type AS "Request", h.decision AS "Decision", decrypt(h.note) AS "Note",
            NULLIF(h.assigned_to, '') AS "Assigned to"
     FROM flag_history h JOIN flags f ON f.id = h.flag_id
 """

@@ -7,7 +7,6 @@ if "username" in st.session_state:
     st.switch_page("pages/dashboard.py")
 
 st.title("Member Retention Advisor")
-st.caption("Spot gym members who are quietly fading out before they cancel.")
 left, _ = st.columns([1, 1.5])
 with left.form("login_form"):
     username = st.text_input("Username")

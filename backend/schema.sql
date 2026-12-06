@@ -10,8 +10,9 @@ CREATE TABLE IF NOT EXISTS users (
 
 CREATE TABLE IF NOT EXISTS members (
     member_id TEXT PRIMARY KEY,
-    barcode TEXT,
-    name TEXT NOT NULL,
+    barcode TEXT,  -- encrypted
+    barcode_hash TEXT,  -- HMAC of the barcode, so imports can match it
+    name TEXT NOT NULL,  -- encrypted
     join_date TEXT,
     plan TEXT,
     monthly_price REAL,
@@ -136,7 +137,6 @@ CREATE TABLE IF NOT EXISTS flags (
     assigned_to TEXT,  -- the staff username the owner gave this follow-up to (NULL = not assigned yet)
     -- Written by backend/explain.py (Gemini) after the checker passes it. NULL = use the template reason.
     explanation TEXT,
-    talking_points TEXT,      -- no longer used (the AI writes 2 sentences instead); kept for older databases
     suggested_step TEXT,
     explained_evidence TEXT,  -- hash of the flag_evidence that was explained, so it isn't asked twice
     explained_at TEXT,
@@ -157,7 +157,7 @@ CREATE TABLE IF NOT EXISTS flag_history (
     decision TEXT,      -- the owner's answer (Approved, Declined)
     outcome TEXT,       -- Re-engaged or Canceled, when the change closed the flag
     assigned_to TEXT,   -- who the owner assigned it to
-    note TEXT,
+    note TEXT,  -- encrypted
     changed_at TEXT DEFAULT (datetime('now', 'localtime'))
 );
 
@@ -171,7 +171,7 @@ CREATE TABLE IF NOT EXISTS imports (
     imported_at TEXT DEFAULT (datetime('now', 'localtime'))
 );
 
--- Monthly price per plan, entered by the owner under Settings > Plan prices.
+-- Monthly price per plan, entered by the owner under Gym Setup > Plan prices.
 -- Members without their own price use their plan's price.
 CREATE TABLE IF NOT EXISTS plan_prices (
     plan TEXT PRIMARY KEY COLLATE NOCASE,
@@ -190,7 +190,7 @@ CREATE TABLE IF NOT EXISTS column_mappings (
     created_at TEXT DEFAULT (datetime('now', 'localtime'))
 );
 
--- Simple settings saved from the Settings page, like the gym's name
+-- Simple settings saved from the Gym Setup page, like the gym's name
 CREATE TABLE IF NOT EXISTS app_settings (
     key TEXT PRIMARY KEY,
     value TEXT,

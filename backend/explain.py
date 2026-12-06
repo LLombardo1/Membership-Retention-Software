@@ -72,15 +72,6 @@ POLICY = re.compile(r"discount|freeze|pause|cancel(lation)? fee|\bprice|\bdeal\b
 URL = re.compile(r"https?://|www\.|\.(com|net|org|io)\b", re.IGNORECASE)
 
 
-class GeminiError(Exception):
-    """A non-200 or empty answer. The message is only the status code or "empty answer", so it's safe to log.
-    wait: the seconds Gemini asked us to wait (or None). daily: the daily quota is used up."""
-
-    def __init__(self, message, status=None, wait=None, daily=False):
-        super().__init__(message)
-        self.status, self.wait, self.daily = status, wait, daily
-
-
 # ---------- settings ----------
 
 def get_ai_settings():
@@ -228,7 +219,8 @@ def limit_details(response):
 
 
 def ask(key, model, facts_list):
-    """One request for up to 20 flags, numbered 1, 2, 3... Returns {number: answer}. Raises on any problem."""
+    """One request for up to 20 flags, numbered 1, 2, 3... Returns ({number: answer}, None) or (None, problem).
+    problem: {"error": safe to log (just the status), "status", "wait": seconds Gemini asked for, "daily"}."""
     items = [{"n": n, "facts": facts} for n, facts in enumerate(facts_list, start=1)]
     body = {
         "systemInstruction": {"parts": [{"text": PROMPT}]},
@@ -239,37 +231,41 @@ def ask(key, model, facts_list):
                              headers={"x-goog-api-key": key, "Content-Type": "application/json"})
     if response.status_code == 429:  # over the free limit: per minute (wait a bit) or per day (stop)
         wait, daily = limit_details(response)
-        raise GeminiError("HTTP 429 (daily quota)" if daily else "HTTP 429", 429, wait, daily)
+        return None, {"error": "HTTP 429 (daily quota)" if daily else "HTTP 429", "status": 429, "wait": wait,
+                      "daily": daily}
     if response.status_code != 200:
-        raise GeminiError(f"HTTP {response.status_code}", response.status_code)
+        return None, {"error": f"HTTP {response.status_code}", "status": response.status_code}
     # Every text part: newer models can put a "thought" part first, and a blocked answer has no content at all
     candidates = response.json().get("candidates") or []
     parts = candidates[0].get("content", {}).get("parts", []) if candidates else []
     text = "".join(part.get("text", "") for part in parts if not part.get("thought")).strip()
     if not text:
-        raise GeminiError("empty answer")  # blocked or empty: template, tried again next run
+        return None, {"error": "empty answer", "status": None}  # blocked: template, tried again next run
     text = re.sub(r"^```(json)?|```$", "", text).strip()  # some models wrap JSON in a code block
     answers = {}
     for answer in json.loads(text)["items"]:
         if isinstance(answer, dict) and str(answer.get("n", "")).isdigit():
             answers[int(answer["n"])] = answer
-    return answers
+    return answers, None
 
 
 def ask_with_one_retry(key, model, facts_list):
     """ask(), tried once more only when waiting can help: a 429 asking for a short wait (30 s or less),
     or a timeout / 5xx after 5 seconds. A used-up daily quota is never retried."""
     try:
-        return ask(key, model, facts_list)
-    except GeminiError as error:
-        if error.status == 429 and not error.daily and error.wait is not None and error.wait <= MAX_RETRY_WAIT:
-            time.sleep(error.wait)
-        elif error.status and error.status >= 500:
-            time.sleep(5)
-        else:
-            raise
+        answers, problem = ask(key, model, facts_list)
     except requests.Timeout:
         time.sleep(5)
+        return ask(key, model, facts_list)
+    if problem is None:
+        return answers, None
+    status, wait = problem["status"], problem.get("wait")
+    if status == 429 and not problem["daily"] and wait is not None and wait <= MAX_RETRY_WAIT:
+        time.sleep(wait)
+    elif status and status >= 500:
+        time.sleep(5)
+    else:
+        return None, problem
     return ask(key, model, facts_list)  # the one retry: if this fails too, the run stops
 
 
@@ -282,13 +278,13 @@ def log(conn, username, action, details=""):
 
 def save_template(conn, flag_id, evidence=None):
     """Back to the template reason. evidence = the hash when it was checked and rejected (so it isn't re-asked)."""
-    conn.execute("UPDATE flags SET explanation = NULL, talking_points = NULL, suggested_step = NULL, "
+    conn.execute("UPDATE flags SET explanation = NULL, suggested_step = NULL, "
                  "explanation_source = 'template', explained_evidence = ?, explained_at = datetime('now', 'localtime') "
                  "WHERE id = ?", (evidence, flag_id))
 
 
 def save_ai(conn, flag_id, explanation, step, evidence):
-    conn.execute("UPDATE flags SET explanation = ?, talking_points = NULL, suggested_step = ?, "
+    conn.execute("UPDATE flags SET explanation = ?, suggested_step = ?, "
                  "explanation_source = 'ai', explained_evidence = ?, explained_at = datetime('now', 'localtime') "
                  "WHERE id = ?", (explanation, step, evidence, flag_id))
 
@@ -298,7 +294,8 @@ def read_todo():
     High first (biggest revenue at risk first), then Medium. The connection is closed before any call to Gemini."""
     with closing(get_connection()) as conn:
         rows = conn.execute("""
-            SELECT f.id, f.member_id, f.severity, f.flag_evidence, f.explained_evidence, m.name
+            SELECT f.id, f.member_id, f.severity, f.flag_evidence, f.explained_evidence,
+                   decrypt(m.name) AS name  -- only so the checker can reject a sentence that names them
             FROM flags f JOIN members m ON m.member_id = f.member_id
             WHERE f.outcome = 'Open' AND f.status != 'Dismissed' AND f.severity IN ('High', 'Medium')
             ORDER BY f.severity = 'Medium', f.revenue_at_risk IS NULL, f.revenue_at_risk DESC, f.id
@@ -345,9 +342,9 @@ def explain_open_flags(username, progress=None):
         if number > 1:
             time.sleep(SECONDS_BETWEEN_REQUESTS)  # one at a time, never all at once
         try:
-            answers = ask_with_one_retry(key, model, [flag["facts"] for flag in batch])  # no connection open
-        except GeminiError as error:
-            counts["error"] = str(error)
+            answers, problem = ask_with_one_retry(key, model, [flag["facts"] for flag in batch])  # no connection open
+            if problem:
+                counts["error"] = problem["error"]
         except Exception as error:  # timeout, no internet, bad JSON. Only the type: never the key
             counts["error"] = type(error).__name__
         if counts["error"]:

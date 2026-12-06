@@ -3,7 +3,7 @@ C4 Flag Detector + Ranker: compares each member's recent weeks with their own pr
 (backend/patterns.py) and keeps one open flag per member, with a severity and a plain-English reason.
 
 Each rule returns None, or (a sentence using the real numbers, the numbers it used).
-Its docstring is the plain-English rule shown on the Settings page.
+Its docstring is the plain-English rule shown on the Gym Setup page.
 """
 
 import json
@@ -201,7 +201,7 @@ def update_outcomes(conn, username, still_flagged=()):
             conn.execute("UPDATE flags SET outcome = ?, updated_at = datetime('now', 'localtime') WHERE id = ?",
                          (outcome, flag["id"]))
             conn.execute("INSERT INTO flag_history (flag_id, username, old_status, new_status, outcome, note) "
-                         "VALUES (?, ?, ?, ?, ?, 'Closed by the flagging run')",
+                         "VALUES (?, ?, ?, ?, ?, encrypt('Closed by the flagging run'))",
                          (flag["id"], username, flag["status"], flag["status"], outcome))
             done[outcome] += 1
     return done
@@ -215,7 +215,7 @@ def save_flag(conn, p, evidence, severity, flag_id=None):
     if flag_id:
         # New evidence: the old AI explanation no longer fits, so go back to the template until explain runs
         conn.execute("UPDATE flags SET flag_type = ?, signals = ?, severity = ?, flag_evidence = ?, visit_drop = ?, "
-                     "reason = ?, revenue_at_risk = ?, explanation = NULL, talking_points = NULL, "
+                     "reason = ?, revenue_at_risk = ?, explanation = NULL, "
                      "suggested_step = NULL, explanation_source = 'template', "
                      "updated_at = datetime('now', 'localtime') WHERE id = ?", values + (flag_id,))
     else:

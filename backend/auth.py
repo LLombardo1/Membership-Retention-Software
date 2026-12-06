@@ -1,10 +1,14 @@
-"""Passwords and logging in."""
+"""Passwords, logging in, and encrypting member data (names, barcodes, notes) with the DB_KEY secret."""
 
-import bcrypt
-
+import hashlib
+import hmac
 import re
 
-from backend.database import execute, fetch_one, run_query
+import bcrypt
+import streamlit as st
+from cryptography.fernet import Fernet, InvalidToken
+
+from backend import database
 
 DEFAULT_USERS = [
     ("staff", "staff123", "Staff"),
@@ -24,23 +28,23 @@ def check_password(password, password_hash):
 
 
 def get_user(username):
-    return fetch_one("SELECT * FROM users WHERE username = ?", (username,))
+    return database.fetch_one("SELECT * FROM users WHERE username = ?", (username,))
 
 
 def create_default_users():
     for username, password, role in DEFAULT_USERS:
         if get_user(username) is None:
-            execute("INSERT INTO users (username, password_hash, role) VALUES (?, ?, ?)",
+            database.execute("INSERT INTO users (username, password_hash, role) VALUES (?, ?, ?)",
                     (username, hash_password(password), role))
 
 
 def list_users():
-    return run_query("SELECT username AS Username, role AS Role, created_at AS Added FROM users ORDER BY role, username")
+    return database.run_query("SELECT username AS Username, role AS Role, created_at AS Added FROM users ORDER BY role, username")
 
 
 def list_staff():
     """Usernames the owner can assign follow-ups to."""
-    return run_query("SELECT username FROM users WHERE role = 'Staff' ORDER BY username")["username"].tolist()
+    return database.run_query("SELECT username FROM users WHERE role = 'Staff' ORDER BY username")["username"].tolist()
 
 
 def add_staff(username, password):
@@ -52,7 +56,7 @@ def add_staff(username, password):
         return f"There is already a user called {username}."
     if len(password or "") < 8 or len(password.encode("utf-8")) > 72:
         return "Passwords need 8 to 72 characters."
-    execute("INSERT INTO users (username, password_hash, role) VALUES (?, ?, 'Staff')",
+    database.execute("INSERT INTO users (username, password_hash, role) VALUES (?, ?, 'Staff')",
             (username, hash_password(password)))
     return None
 
@@ -63,3 +67,44 @@ def check_login(username, password):
     if user and check_password(password, user["password_hash"]):
         return user
     return None
+
+
+# ---------- encryption (the key only ever comes from st.secrets and is never shown or logged) ----------
+
+def get_db_key():
+    """The DB_KEY secret, or None if it's missing or not a valid Fernet key."""
+    try:
+        key = st.secrets["DB_KEY"]
+        Fernet(key)
+    except Exception:  # no secrets.toml, no DB_KEY in it, or not a real key
+        return None
+    return key
+
+
+def need_key():
+    key = get_db_key()
+    if key is None:
+        raise RuntimeError("Encryption key missing: add DB_KEY to secrets")
+    return key
+
+
+def encrypt(text):
+    if text is None:
+        return None
+    return Fernet(need_key()).encrypt(str(text).encode("utf-8")).decode("utf-8")
+
+
+def decrypt(token):
+    if token is None:
+        return None
+    try:
+        return Fernet(need_key()).decrypt(token.encode("utf-8")).decode("utf-8")
+    except InvalidToken:  # saved before encryption was added: it's still plain text
+        return token
+
+
+def hash_id(text):
+    """HMAC-SHA256 of a barcode, so imports can still match it without storing it in the clear."""
+    if text is None:
+        return None
+    return hmac.new(need_key().encode("utf-8"), str(text).encode("utf-8"), hashlib.sha256).hexdigest()
