@@ -19,7 +19,6 @@ SCIENTIFIC_NUMBER = re.compile(r"^\d+(\.\d+)?[eE][+-]?\d+$")
 LAST_COMMA_FIRST = re.compile(r"^[^\W\d][\w '.\-]*,[\w '.\-]+$")
 FORMULA_START = ("=", "+", "-", "@", "\t", "\r")
 
-# What the owner should do about each reason a row is skipped (None = nothing to do)
 HOW_TO_FIX = {
     "Missing member ID": "Fill in the member ID for these rows, then upload the file again.",
     "Member ID is in scientific notation": "Excel turned long IDs into numbers like 4.82E+09. Export straight "
@@ -71,19 +70,19 @@ SAVE_SQL = {
 
 
 def clean(value):
-    """Trimmed text, or None if it's empty."""
+    """Trim text and turn empty values into None."""
     value = str(value).strip() if value is not None else ""
     return value or None
 
 
 def is_day_first(values):
-    """True when some date starts with a number over 12 (like 25/11/2026) and none has one second."""
+    """Use day-first dates when only the first number can exceed 12."""
     matches = [m for m in (NUMERIC_DATE.match(clean(v) or "") for v in values) if m]
     return any(int(m[1]) > 12 for m in matches) and not any(int(m[2]) > 12 for m in matches)
 
 
 def parse_dates(values, with_time=True):
-    """Any common format -> 'YYYY-MM-DD HH:MM:SS'. Bad dates become None."""
+    """Convert common date formats to the database format."""
     dates = pd.to_datetime(pd.Series(values, dtype="object"), errors="coerce", format="mixed",
                            dayfirst=is_day_first(values), utc=True).dt.tz_localize(None)
     date_format = "%Y-%m-%d %H:%M:%S" if with_time else "%Y-%m-%d"
@@ -99,16 +98,16 @@ def date_problem(text):
 
 
 def parse_money(value):
-    """'$1,234.50', '49,00 EUR' or '1.234,50' -> (number, None), or (None, problem)."""
+    """Read common currency formats as a number."""
     text = clean(value)
     if text is None:
         return None, None
     if re.search(r"[^\w\s$€£,.\-]", text):
-        return None, "not a number"  # a formula like =SUM(A1:A9)
+        return None, "not a number"  # Spreadsheet formulas are not prices.
     text = re.sub(r"[^\d,.\-]", "", text)
-    if "," in text and "." in text:  # whichever comes last is the decimal point
+    if "," in text and "." in text:  # The last separator marks the decimal point.
         text = text.replace(".", "").replace(",", ".") if text.rfind(",") > text.rfind(".") else text.replace(",", "")
-    elif "," in text:  # 49,00 is a decimal comma, 1,234 is a thousands separator
+    elif "," in text:  # Three trailing digits mark a thousands separator.
         whole, _, decimals = text.rpartition(",")
         text = f"{whole}.{decimals}" if len(decimals) != 3 else whole + decimals
     try:
@@ -119,7 +118,7 @@ def parse_money(value):
 
 
 def parse_attended(value):
-    """Yes/No, or a class status like "Attended" / "No Show" -> 1 / 0 (None if unknown)."""
+    """Convert attendance text to 1, 0, or None."""
     text = (clean(value) or "").lower()
     if text in ("yes", "y", "true", "1", "attended"):
         return 1
@@ -129,7 +128,7 @@ def parse_attended(value):
 
 
 def parse_status(value):
-    """Yes/No (an "Active?" column) or Active/Inactive -> active/inactive. Other text is kept."""
+    """Normalize active and inactive status values."""
     text = clean(value)
     if text and text.lower() in ("yes", "y", "true", "active"):
         return "active"
@@ -139,7 +138,7 @@ def parse_status(value):
 
 
 def full_name(name, first_name=None, last_name=None):
-    """"Last, First" (how some exports write names) becomes "First Last"."""
+    """Join first and last names and fix Last, First order."""
     name = clean(name)
     if name and LAST_COMMA_FIRST.match(name):
         last, first = name.split(",", 1)
@@ -216,23 +215,23 @@ def _read_row(record_type, row, value, date, date_name):
 
 
 def spreadsheet_safe(df):
-    """A copy for downloading where cells that start like a formula get a ' in front (Excel shows them as text)."""
+    """Prefix formula-like cells before spreadsheet export."""
     return df.map(lambda value: "'" + str(value) if str(value).startswith(FORMULA_START) else value)
 
 
 def skipped_row(item, record_type, index, reason, field):
-    """One line for the "skipped rows" list. Only the columns we use are shown (no emails or phones)."""
+    """Format one skipped CSV row for the results page."""
     df, mapping = item["df"], item["types"][record_type]
     headers = df.attrs.get("original_headers", {})
     values = df.iloc[index]
     column = mapping.get(field) or (mapping.get("barcode") if field == "member_id" else None)
-    return {"File": item["name"], "Row": int(df.index[index]) + 2,  # Convert to a one-based row number.
+    return {"File": item["name"], "Row": int(df.index[index]) + 2,  # Include the header in the CSV line number.
             "Type": TYPE_LABELS[record_type], "Column": headers.get(column, column or ""), "Reason": reason,
             "Row data": ", ".join(f"{headers.get(c, c)}={values[c][:100]}" for c in mapping.values() if values[c])}
 
 
 def make_messages(jobs, skipped):
-    """A note for each day/month/year date column, then one message per file and skip reason."""
+    """Make messages for date formats and skipped rows."""
     messages = []
     for job in jobs:
         item = job["item"]
@@ -257,12 +256,12 @@ def make_messages(jobs, skipped):
 
 
 def remove_duplicates(jobs, skipped):
-    """Keep the first copy of a row seen in any file. Members are then merged into one row per ID."""
+    """Drop duplicate rows and merge repeated member details."""
     for record_type in TYPE_LABELS:
         seen = {}
         for number, job in enumerate(jobs):
             rows = job["rows"].get(record_type, [])
-            combined = record_type == "members" and len(job["item"]["types"]) > 1  # Combined files repeat member details.
+            combined = record_type == "members" and len(job["item"]["types"]) > 1
             unique = []
             for row in rows:
                 key = tuple(v for k, v in row.items() if k != "row")
@@ -376,7 +375,7 @@ def import_files(prepared_files, username, progress=None):
 
 
 def names_in_file(item):
-    """{member_id: name} from a check-in file that also lists names, like some gym software exports."""
+    """Get member names from a combined check-in file."""
     df, id_column = item["df"], item["types"]["checkins"].get("member_id")
     name_column = find_column(df.columns, "name")
     if not id_column or not name_column:
@@ -393,7 +392,7 @@ DATA_TYPES = [
 
 
 def get_coverage():
-    """(a table with one row per kind of data, a list of warnings)"""
+    """Return the data coverage table and warnings."""
     table, stats = [], {}
     for label, table_name, date_column, enables in DATA_TYPES:
         row = fetch_one(f"SELECT COUNT(*) AS total, MIN({date_column}) AS first, MAX({date_column}) AS last "
@@ -435,7 +434,7 @@ def get_warnings(stats):
 
 
 def load_sample_gym(folder, username, progress=None):
-    """Clear the member data, then import plan prices and one month at a time, like an owner would."""
+    """Clear member data and load a sample gym month by month."""
     gym = os.path.join(SAMPLE_DIR, folder)
     months = sorted(name for name in os.listdir(gym) if os.path.isdir(os.path.join(gym, name)))
     delete_all_data()

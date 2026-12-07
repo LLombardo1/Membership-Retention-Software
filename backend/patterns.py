@@ -8,7 +8,7 @@ from datetime import datetime
 
 import pandas as pd
 
-WEEKS_NEEDED = 11  # Compare an 8-week baseline with 3 recent weeks.
+WEEKS_NEEDED = 11  # Use an 8-week baseline and 3 recent weeks.
 DAY_NAMES = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
 CATEGORIES = {"PT session": ["training", "pt ", "session", "coach"],
               "smoothie-food": ["shake", "smoothie", "protein", "bar", "water", "drink", "snack", "pre-workout"],
@@ -32,7 +32,7 @@ def is_baseline(as_of, when):
 
 
 def time_window(hour):
-    """7.2 -> '6-8 AM', 12 -> '11 AM-1 PM'"""
+    """Return a two-hour time window."""
     def label(h):
         return f"{(h - 1) % 12 + 1} {'AM' if h % 24 < 12 else 'PM'}"
     start, end = label(round(hour) - 1), label(round(hour) + 1)
@@ -88,7 +88,7 @@ def visit_stats(visits, as_of, start):
         stats["usual_day_hits_before"] = round(len({v.date() for v in baseline if v.weekday() in usual}) / weeks * 3, 1)
     stats["days_per_week_pattern"] = round(len({v.date() for v in baseline}) / weeks, 1)
 
-    # Midnight timestamps come from date-only uploads.
+    # Date-only uploads have midnight timestamps.
     hours = [v.hour + v.minute / 60 for v in baseline if (v.hour, v.minute) != (0, 0)]
     if len(hours) >= 3:
         usual_hour = statistics.median(hours)
@@ -108,7 +108,7 @@ def visit_stats(visits, as_of, start):
 
 
 def class_stats(bookings, as_of):
-    """bookings: the member's class rows, or None if no class file was ever uploaded."""
+    """Summarize class attendance."""
     fields = ["classes_attended_baseline", "classes_attended_recent", "favorite_class", "regular_class",
               "attended_regular_class_recent", "no_shows_recent", "late_cancels_recent", "attendance_rate"]
     if bookings is None:
@@ -141,12 +141,12 @@ def category(item):
 
 
 def purchase_stats(purchases, as_of, plans, weeks):
-    """purchases: the member's payments, or None if no payment file. Membership dues are left out."""
+    """Summarize optional purchases, excluding membership dues."""
     fields = ["purchases_baseline", "purchases_recent", "spend_baseline_per_month", "spend_recent_per_month",
               "top_purchase_category", "recurring_purchase", "last_purchase_date"]
     if purchases is None:
         return dict.fromkeys(fields)
-    # Exclude membership fees from optional spending.
+    # Membership fees are not optional purchases.
     bought = [p for p in purchases if (p["item"] or "").lower() not in plans
               and not any(word in (p["item"] or "").lower() for word in ["dues", "membership"])]
     baseline = [p for p in bought if is_baseline(as_of, p["when"])]
@@ -164,14 +164,14 @@ def purchase_stats(purchases, as_of, plans, weeks):
 
 
 def membership_stats(member, first_visit, declined, as_of, data_start):
-    """member: the members row plus plan_price. declined: declined payment dates, or None if no payment file."""
+    """Summarize plan, join date, and declined payments."""
     price = member["monthly_price"] if member["monthly_price"] is not None else member["plan_price"]
     if member["join_date"]:
         join_date, source = member["join_date"], "members file"
     elif first_visit is not None:
         join_date, source = str(first_visit)[:10], "first check-in"
         if (to_date(join_date) - data_start).days < 14:
-            source = "unknown (visited since the data starts)"  # The file doesn't show when they joined.
+            source = "unknown (visited since the data starts)"  # The file cannot show an earlier join date.
     else:
         join_date, source = None, None
     return {
@@ -186,7 +186,7 @@ def membership_stats(member, first_visit, declined, as_of, data_start):
 
 
 def read_rows(conn, sql, date_column):
-    """{member_id: [rows oldest first, each with a "when" timestamp]}"""
+    """Group dated database rows by member."""
     df = pd.read_sql_query(sql, conn)
     df["when"] = pd.to_datetime(df[date_column], errors="coerce")
     groups = {}

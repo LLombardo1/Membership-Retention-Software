@@ -12,7 +12,7 @@ CHECKINS = "barcode,checkin_time\n0004821937,2026-11-01 08:00\n0004821937,2026-1
 
 
 def raw_dump(path):
-    """Every value in every table, read with plain sqlite3 (no decrypt function)."""
+    """Read stored values without the app's decrypt function."""
     with closing(sqlite3.connect(path)) as conn:
         tables = [row[0] for row in conn.execute("SELECT name FROM sqlite_master WHERE type = 'table'")]
         return " ".join(str(row) for table in tables for row in conn.execute(f"SELECT * FROM {table}"))
@@ -25,7 +25,7 @@ def test_raw_database_never_has_names_barcodes_or_notes(empty_db):
     with closing(database.get_connection()) as conn:
         actions.record(conn, 1, "staff", "Note only", "Said her knee hurts")
     raw = raw_dump(empty_db)
-    assert "M1" in raw  # member_id stays plain: it's only an internal key
+    assert "M1" in raw  # Member IDs are the table join keys.
     for secret in ["Ana Ruiz", "0004821937", "knee hurts"]:
         assert secret not in raw
 
@@ -57,7 +57,7 @@ def test_a_different_key_raises_instead_of_showing_gibberish(open_page, monkeypa
     monkeypatch.setitem(st.secrets, "DB_KEY", Fernet.generate_key().decode())
     with pytest.raises(RuntimeError, match="DB_KEY doesn't match this database"):
         auth.decrypt(saved_name)
-    assert auth.decrypt("Plain Name") == "Plain Name"  # text saved before encryption still reads
+    assert auth.decrypt("Plain Name") == "Plain Name"  # Support rows saved before encryption was added.
 
     app = open_page("app.py")
     assert [e.value for e in app.error] == ["This database was saved with a different DB_KEY. Put the old key "

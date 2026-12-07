@@ -12,7 +12,7 @@ OUT = os.path.join(HERE, "test_files", "01_clubready")
 ANSWER_KEY = os.path.join(HERE, "answer_key", "planted_cases.csv")
 AS_OF = date(2026, 11, 30)
 WEEKS = 14
-START = AS_OF - timedelta(days=WEEKS * 7 - 1)  # first day of week 1
+START = AS_OF - timedelta(days=WEEKS * 7 - 1)
 BASELINE_WEEKS = 11
 
 MEMBER_COLUMNS = ["User ID", "Name", "Barcode", "Active?", "Email", "Cell Phone", "Phone",
@@ -37,8 +37,8 @@ LAST_NAMES = ["Abbott", "Barnes", "Castillo", "Duran", "Ellis", "Foster", "Garza
               "Delgado", "Easton", "Fuller", "Gentry", "Holt", "Irwin", "Juarez", "Kemp", "Lyons",
               "Mendez", "Nash", "Osborne", "Park", "Rowe", "Salinas", "Tate", "Valdez", "Wolfe"]
 
-# Package name -> monthly price. ClubReady exports don't include prices, so these go in plan_prices.csv.
-# Annual Paid In Full is the monthly equivalent of a $540 year; a class pack has no monthly price.
+# ClubReady exports omit prices, so the sample has a separate price file.
+# Annual dues are divided by 12; class packs do not renew monthly.
 PACKAGES = {"Basic Monthly": 29, "Premium Monthly": 59, "Family Monthly": 99,
             "Student Monthly": 24, "Annual Paid In Full": 45, "10 Class Pack": 0}
 ANNUAL_PAYMENT = 540
@@ -48,7 +48,6 @@ CLASSES = {"Spin": "Coach Rivera", "Yoga": "Coach Lindqvist", "HIIT": "Coach Oka
            "Pilates": "Coach Brandt", "Bootcamp": "Coach Mbeki"}
 RETAIL = {"Protein Shake": 6.50, "Bottled Water": 2.00, "Gym T-Shirt": 25.00, "Pre-Workout": 39.99}
 
-# How many of each planted case the 350-member file gets
 PLANTED = {"declining_regular": 45, "new_no_routine": 20, "gone_silent": 4, "routine_break": 4,
            "class_dropoff": 4, "spending_stop": 4, "payment_problem": 4,
            "decoy_dip": 7, "decoy_low": 7, "decoy_new": 6}
@@ -104,7 +103,7 @@ def make_members(count, planted):
             "note": "",
         })
 
-    # Planted cases go to random active members on a plan that renews (class packs are never flagged)
+    # Plant cases only on active plans that renew.
     active = [m for m in members if m["active"] and PACKAGES[m["package"]] > 0]
     chosen = random.sample(active, sum(planted.values()))
     for case, how_many in planted.items():
@@ -118,15 +117,15 @@ def make_members(count, planted):
             member["rate"] = random.uniform(2.5, 4.5)
             member["days"] = random.sample(range(7), math.ceil(member["rate"]) + 1)
         if case == "routine_break":
-            # Three fixed days at a fixed hour, then a different schedule for the last 3 weeks
+            # Keep the baseline schedule distinct from the last 3 weeks.
             member["rate"] = 3
             member["days"] = random.sample(range(7), 3)
             member["hour"] = random.choice([6, 7, 17, 18])
             member["new_hour"] = member["hour"] + 5 if member["hour"] < 12 else member["hour"] - 6
         if case == "payment_problem" and not member["package"].endswith("Monthly"):
-            member["package"] = "Basic Monthly"  # so they have a monthly payment to decline
+            member["package"] = "Basic Monthly"  # Payment cases need monthly dues.
 
-    # About 40% of the established members have a regular weekly class
+    # Give about 40% of established members a regular weekly class.
     for member in members:
         is_new = member["case"] in ("new_no_routine", "decoy_new")
         wants_class = member["case"] == "class_dropoff" or random.random() < 0.4
@@ -140,7 +139,7 @@ def make_members(count, planted):
 
 
 def steady_weeks(rate):
-    """Visits per week that average out to `rate`, with a little noise."""
+    """Make weekly counts that average near the given rate."""
     counts = []
     carry = random.random()
     for _ in range(WEEKS):
@@ -158,12 +157,12 @@ def average(numbers):
 
 
 def weekly_counts(member):
-    """How many times the member visits in each of the 14 weeks."""
+    """Make 14 weekly visit counts for one synthetic member."""
     case = member["case"]
     if case == "decoy_dip":
         usual = random.randint(2, 5)
         counts = [usual] * WEEKS
-        counts[12] = 0  # one bad week, then back to normal
+        counts[12] = 0  # Decoys have one low week before returning to normal.
         member["note"] = f"decoy: {usual}/wk, skipped week 13 only, back to normal in week 14"
         return counts
     if case == "decoy_low":
@@ -184,7 +183,6 @@ def weekly_counts(member):
             member["stopped_class"] = True
             member["note"] += f"; stopped going to {member['class']}"
         return counts
-    # Normal members: keep trying until the last 3 weeks look like their usual weeks
     while True:
         counts = steady_weeks(member["rate"])
         before, after = average(counts[:BASELINE_WEEKS]), average(counts[BASELINE_WEEKS:])
@@ -193,17 +191,17 @@ def weekly_counts(member):
 
 
 def pick_days(member, week, visits):
-    """Which days of a week the member comes in."""
+    """Choose visit days for one week."""
     week_start = START + timedelta(days=7 * week)
     usual = [week_start + timedelta(days=d) for d in range(7)
              if (week_start + timedelta(days=d)).weekday() in member["days"]]
     others = [week_start + timedelta(days=d) for d in range(7)
               if week_start + timedelta(days=d) not in usual]
     if member["case"] == "routine_break" and week >= BASELINE_WEEKS:
-        usual, others = others, usual  # the last 3 weeks are on other days
+        usual, others = others, usual  # Put recent visits on different days.
     days = random.sample(usual, min(visits, len(usual)))
     days += random.sample(others, visits - len(days))
-    # Regular class-goers come in on class day when they come at all
+    # Keep class attendance on the member's usual class day.
     keeps_class = member["class"] and not (member["stopped_class"] and week >= BASELINE_WEEKS)
     class_day = [d for d in usual if d.weekday() == member.get("class_day")]
     if keeps_class and visits and class_day and class_day[0] not in days:
@@ -212,7 +210,7 @@ def pick_days(member, week, visits):
 
 
 def new_member_days(member):
-    """Visit days for members whose first check-in is in the last 6 weeks."""
+    """Make visit days for a recently joined member."""
     first = AS_OF - timedelta(days=random.randint(15, 40))
     if member["case"] == "new_no_routine":
         days = [first]
@@ -280,18 +278,18 @@ def make_checkins(members, messy):
         for day in member["visits"]:
             rows.append(checkin_row(member, day))
 
-    # About 1% denied check-ins (not visits), on top of the real visits
+    # Add denied check-ins so the importer can skip them.
     for _ in range(len(rows) // 100):
         member = random.choice(members)
         rows.append(checkin_row(member, START + timedelta(days=random.randint(0, WEEKS * 7 - 1)), "Yes"))
 
     rows.sort(key=lambda row: (row[1].split("/")[2], int(row[1].split("/")[0]), int(row[1].split("/")[1])))
     if messy:
-        for _ in range(5):  # rows with no date
+        for _ in range(5):  # Test rows with missing dates.
             row = list(random.choice(rows))
             row[1] = ""
             rows.insert(random.randint(0, len(rows)), row)
-        for _ in range(8):  # exact duplicates, right after the original
+        for _ in range(8):  # Test duplicate removal.
             spot = random.randint(0, len(rows) - 1)
             rows.insert(spot + 1, list(rows[spot]))
     return rows
@@ -329,7 +327,7 @@ def make_payments(members):
         package = member["package"]
 
         def pay(day, description, amount, payment_type="Credit Card", status=None):
-            # Planted cases get no random declines, so only payment_problem members have them on purpose
+            # Keep random declines out of planted payment cases.
             if status is None:
                 planted = member["case"] not in ("normal",) and not member["case"].startswith("decoy")
                 status = "Declined" if random.random() < 0.03 and not planted else "Approved"
@@ -353,7 +351,7 @@ def make_payments(members):
                 pay(day, package, CLASS_PACK_PAYMENT)
                 day += timedelta(days=random.randint(28, 42))
 
-        if random.random() < 0.1:  # personal training clients
+        if random.random() < 0.1:  # Add PT purchases for category data.
             pay(first_day, "PT Package - 20 Sessions", 1400)
             day = first_day + timedelta(days=3)
             while day <= AS_OF:
@@ -361,13 +359,13 @@ def make_payments(members):
                 day += timedelta(days=14)
 
         if member["case"] == "spending_stop":
-            # A protein shake on most visits, then nothing for the last 4+ weeks
+            # Stop repeat purchases for the spending-stop cases.
             stop = AS_OF - timedelta(days=random.randint(29, 35))
             for day in member["visits"]:
                 if day <= stop and random.random() < 0.7:
                     pay(day, "Protein Shake", RETAIL["Protein Shake"], "Cash")
             member["note"] = f"about {member['rate']:.1f} visits/wk, bought a protein shake most visits until {us_date(stop)}"
-        elif random.random() < 0.15:  # retail buyers, one item per visit day at most
+        elif random.random() < 0.15:  # Limit retail buyers to one item per visit day.
             for day in random.sample(member["visits"], min(len(member["visits"]), random.randint(1, 6))):
                 item = random.choice(list(RETAIL))
                 pay(day, item, RETAIL[item], random.choice(["Cash", "Credit Card"]))
@@ -379,14 +377,14 @@ def make_member_rows(members, messy):
     rows = [member_row(member) for member in members]
     if messy:
         rows.append(["", "Nobody, Noah", "0000000042", "Yes", "noah.nobody@example.com", phone(), "", "",
-                     0, "Basic Monthly"])  # blank User ID
-        rows += [list(rows[3]), list(rows[10])]  # exact duplicates
+                     0, "Basic Monthly"])
+        rows += [list(rows[3]), list(rows[10])]
     rows.sort(key=lambda row: row[1])
     return rows
 
 
 def month_of(row, column):
-    """'11/3/2026' -> '2026-11'. Rows with no date go in the last month, like a messy export would."""
+    """Get a row's month, or the final month when its date is blank."""
     if not row[column]:
         return f"{AS_OF.year}-{AS_OF.month:02d}"
     month, _, year = row[column].split("/")
@@ -394,7 +392,7 @@ def month_of(row, column):
 
 
 def write_by_month(folder, name, columns, rows, date_column):
-    """One file per month, in folders like 2026-11/. Returns the number of rows."""
+    """Write one CSV per month and return its row count."""
     months = {}
     for row in rows:
         months.setdefault(month_of(row, date_column), []).append(row)
@@ -404,7 +402,7 @@ def write_by_month(folder, name, columns, rows, date_column):
 
 
 def make_dataset(folder, member_count, planted, messy, by_month=True):
-    """Write the four exports. by_month=False writes one file of each (used by the 2,000-member speed test)."""
+    """Write synthetic member, check-in, class, and payment files."""
     members = make_members(member_count, planted)
     if messy:
         accented = random.choice([m for m in members if m["case"] == "normal"])
@@ -417,7 +415,7 @@ def make_dataset(folder, member_count, planted, messy, by_month=True):
     member_rows = make_member_rows(members, messy)
     counts = {}
     if by_month:
-        # The member list has no dates, so every month gets the full list
+        # Member exports repeat the full list each month.
         months = sorted({month_of(row, 1) for row in checkins})
         for month in months:
             write_csv(os.path.join(folder, month, "members_by_package.csv"), MEMBER_COLUMNS, member_rows)
@@ -437,7 +435,7 @@ def case_type(case):
 
 
 def load_test_members(folder):
-    """The same kind of files for 2,000 members, in one folder (no month split), for the speed test."""
+    """Make a 2,000-member dataset for the speed test."""
     random.seed(7)
     scale = 2000 / 350
     planted = {case: round(n * scale) for case, n in PLANTED.items()}
@@ -451,7 +449,7 @@ def main():
     write_csv(os.path.join(OUT, "plan_prices.csv"), ["Plan", "Monthly Price"],
               [[plan, f"{price:.2f}"] for plan, price in PACKAGES.items()])
 
-    # The answer key: every planted member and what was planted (decoys look a bit off but shouldn't be flagged)
+    # Keep the answer key for tests only.
     planted_rows = [[m["id"], m["barcode"], case_type(m["case"]), m["note"]]
                     for m in members if m["case"] != "normal"]
     planted_rows.sort(key=lambda row: (row[2], row[0]))

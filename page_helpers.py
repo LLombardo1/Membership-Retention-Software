@@ -5,12 +5,13 @@ from backend import auth, database, explain, flags, queries
 
 @st.cache_resource
 def create_database(db_path):
+    """Create the database and demo accounts."""
     database.create_tables()
     auth.create_default_users()
 
 
 def setup_database():
-    """Once per server start, or again if the file was deleted."""
+    """Set up the database if needed."""
     path = database.get_db_path()
     if not os.path.exists(path):
         create_database.clear()
@@ -43,7 +44,7 @@ def show_sidebar():
 
 
 def page_header(title, button=None):
-    """button is (label, page). Returns the two right-hand columns, for a filter or another button."""
+    """Show a page title and an optional navigation button."""
     left, middle, right = st.columns([3, 1.2, 1], vertical_alignment="bottom")
     left.title(title)
     if button and right.button(button[0], type="primary", width="stretch"):
@@ -52,13 +53,13 @@ def page_header(title, button=None):
 
 
 def stat_row(cards):
-    """cards is a list of (label, value)."""
+    """Show metric cards."""
     for column, (label, value) in zip(st.columns(len(cards)), cards):
         column.metric(label, value)
 
 
 def show_message():
-    """The message saved before the page reloaded, like "Moved Ana to Contacted"."""
+    """Show the last saved action message."""
     if "action_message" in st.session_state:
         st.toast(st.session_state.pop("action_message"))
 
@@ -69,13 +70,13 @@ def open_member(member_id):
 
 
 def money(amount):
-    """948 -> '$948', 79.5 -> '$79.50'"""
+    """Format an amount as dollars."""
     amount = amount or 0
     return f"${amount:,.0f}" if amount == int(amount) else f"${amount:,.2f}"
 
 
 def progress_box(label, steps):
-    """A status box with a bar. Returns (box, progress): progress(step, text) writes one line per step."""
+    """Show progress for a multi-step task."""
     box = st.status(label, expanded=True)
     bar, lines = box.progress(0.0), {}
 
@@ -89,7 +90,7 @@ def progress_box(label, steps):
 
 @st.dialog("Run report")
 def report_dialog():
-    """Run saves the choice and reloads the page, which closes the pop-up and starts the report."""
+    """Choose whether the report uses AI."""
     key, _ = explain.get_ai_settings()
     use_ai = st.toggle("Write explanations with AI", value=bool(key), disabled=not key)
     st.caption("Only numbers are sent to the AI, never names." if key else "No AI key set, so template sentences are used.")
@@ -104,7 +105,7 @@ def run_report_button(where=st):
 
 
 def show_report():
-    """If Run was just clicked, run the report and show what it found."""
+    """Run the requested report and show its results."""
     if "report_ai" not in st.session_state:
         return
     use_ai = st.session_state.pop("report_ai")

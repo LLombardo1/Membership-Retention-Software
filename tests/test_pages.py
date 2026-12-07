@@ -21,7 +21,7 @@ def add_flagged_member():
 
 
 def names(app):
-    """The member names on the At-Risk rows."""
+    """Get member names shown in the risk list."""
     return [m.value.split("**")[1] for m in app.markdown if m.value.startswith("**") and ":gray-badge[" in m.value]
 
 

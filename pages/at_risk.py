@@ -15,7 +15,7 @@ st.session_state["back_to"] = ("pages/at_risk.py", "At-Risk Members")
 _, right = page_header("At-Risk Members")
 show_message()
 run_report_button(right)
-show_report()  # Refresh flags before reading the list.
+show_report()  # Refresh flags before loading this list.
 
 with closing(get_connection()) as conn:
     items = actions.get_open_flags(conn)
@@ -39,7 +39,7 @@ flag_type = col3.selectbox("Flag type", ["All"] + sorted({flag_label(item) for i
 staff = col4.selectbox("Assigned staff", ["All", "Not assigned"] + auth.list_staff())
 
 shown = [item for item in items
-         if (not search or search.strip().lower() in item["name"].lower())  # Treat search text literally.
+         if (not search or search.strip().lower() in item["name"].lower())
          and severity in ("All", item["severity"])
          and flag_type in ("All", flag_label(item))
          and staff in ("All", item["assigned_to"] or "Not assigned")]

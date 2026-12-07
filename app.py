@@ -9,7 +9,7 @@ if auth.get_db_key() is None:
     st.code('python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"')
     st.stop()
 setup_database()
-# A different key would show gibberish as names
+# Stop if saved names cannot be decrypted.
 try:
     row = database.fetch_one("SELECT name FROM members WHERE name IS NOT NULL LIMIT 1")
     auth.decrypt(row["name"] if row else None)
@@ -29,7 +29,7 @@ if "username" not in st.session_state:
     st.navigation([st.Page("pages/login.py", title="Login")], position="hidden").run()
     st.stop()
 
-# Each page also checks the role itself
+# Keep access checks on each page too.
 if st.session_state["role"] == "Owner":
     pages = {
         "Overview": [st.Page("pages/dashboard.py", title="Dashboard", default=True)],

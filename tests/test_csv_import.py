@@ -75,10 +75,10 @@ def test_bad_rows_are_skipped_with_reasons(empty_db):
     assert "Exact duplicate" in found
     assert "Amount is negative" in found
     assert "Amount is not a number" in found
-    assert (count("members"), count("checkins"), count("purchases")) == (3, 1, 0)  # bad prices keep the member
+    assert (count("members"), count("checkins"), count("purchases")) == (3, 1, 0)  # Bad member prices use plan prices.
 
     unknown_member = result["skipped"][result["skipped"]["Reason"] == "Member ID not found in members"]
-    assert list(unknown_member["Row"]) == [5]  # row 1 is the header
+    assert list(unknown_member["Row"]) == [5]  # CSV row numbers include the header.
 
 
 def test_messy_dates_and_prices(empty_db):
@@ -149,7 +149,7 @@ def test_clubready_style_names_and_dates(empty_db):
     member = fetch_one("SELECT decrypt(name) AS name, decrypt(barcode) AS barcode, status FROM members")
     assert (member["name"], member["barcode"], member["status"]) == ("José Peña", "0004821937", "active")
     times = run_query("SELECT checkin_time FROM checkins ORDER BY checkin_time")["checkin_time"].tolist()
-    assert times == ["2026-11-29 07:15:00", "2026-11-30 18:30:00"]  # 2nd row found by barcode
+    assert times == ["2026-11-29 07:15:00", "2026-11-30 18:30:00"]  # Match the second row by barcode.
     assert reasons(result) == ["Denied check-in (not a visit)"]
 
 

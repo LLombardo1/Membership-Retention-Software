@@ -44,10 +44,10 @@ def test_healthy_member_fires_nothing():
 
 
 def test_rule_declining_regular():
-    assert fires("declining_regular", recent_visits_per_week=1.5)          # exactly 50%, drop 1.5
-    assert not fires("declining_regular", recent_visits_per_week=1.6)      # just over 50%
-    assert not fires("declining_regular", baseline_visits_per_week=1.5, recent_visits_per_week=0.75)  # drop < 1
-    assert not fires("declining_regular", baseline_visits_per_week=0.9, recent_visits_per_week=0)    # not a regular
+    assert fires("declining_regular", recent_visits_per_week=1.5)          # Exactly 50% and 1.5 fewer visits.
+    assert not fires("declining_regular", recent_visits_per_week=1.6)      # Just above 50%.
+    assert not fires("declining_regular", baseline_visits_per_week=1.5, recent_visits_per_week=0.75)  # Drop under 1.
+    assert not fires("declining_regular", baseline_visits_per_week=0.9, recent_visits_per_week=0)    # Baseline under 1.
 
 
 def test_rule_gone_silent():
@@ -59,9 +59,9 @@ def test_rule_gone_silent():
 
 def test_rule_steady_slide():
     assert fires("steady_slide", weekly_counts=[3] * 7 + [4, 3, 2, 1], recent_visits_per_week=2.0)
-    assert not fires("steady_slide", weekly_counts=[3] * 7 + [4, 3, 3, 1], recent_visits_per_week=2.3)  # not every week
-    assert not fires("steady_slide", weekly_counts=[3] * 7 + [6, 5, 4, 3], recent_visits_per_week=4.0)  # still at baseline
-    # Rule 1 already covers a big drop, so rule 3 stays quiet
+    assert not fires("steady_slide", weekly_counts=[3] * 7 + [4, 3, 3, 1], recent_visits_per_week=2.3)  # One flat week.
+    assert not fires("steady_slide", weekly_counts=[3] * 7 + [6, 5, 4, 3], recent_visits_per_week=4.0)  # Last week above 70%.
+    # The declining rule covers this larger drop.
     assert not fires("steady_slide", weekly_counts=[3] * 7 + [3, 2, 1, 0], recent_visits_per_week=1.0)
 
 
@@ -69,7 +69,7 @@ def test_rule_routine_break():
     assert fires("routine_break", recent_usual_day_hits=1)
     assert not fires("routine_break", recent_usual_day_hits=2)
     assert not fires("routine_break", recent_usual_day_hits=0, time_consistency=0.59)
-    assert not fires("routine_break", recent_usual_day_hits=0, usual_day_hits_before=2.5)  # never came that often
+    assert not fires("routine_break", recent_usual_day_hits=0, usual_day_hits_before=2.5)  # Baseline under 3 usual days.
     assert fires("routine_break", recent_off_hours_share=0.67)
     assert not fires("routine_break", recent_off_hours_share=0.5)
 
@@ -86,16 +86,16 @@ def test_rule_class_dropoff():
     assert not fires("class_dropoff", attended_regular_class_recent=1)
     assert fires("class_dropoff", no_shows_recent=1, late_cancels_recent=1)
     assert not fires("class_dropoff", no_shows_recent=1)
-    assert not fires("class_dropoff", classes_attended_baseline=None, attended_regular_class_recent=0)  # no class file
+    assert not fires("class_dropoff", classes_attended_baseline=None, attended_regular_class_recent=0)  # No class data.
 
 
 def test_rule_spending_stop():
-    assert fires("spending_stop", last_purchase_date="2026-11-02")             # 28 days ago
-    assert not fires("spending_stop", last_purchase_date="2026-11-03")         # 27 days ago
+    assert fires("spending_stop", last_purchase_date="2026-11-02")             # 28-day threshold.
+    assert not fires("spending_stop", last_purchase_date="2026-11-03")         # One day below threshold.
     assert fires("spending_stop", recurring_purchase=None, spend_recent_per_month=15.0)
     assert not fires("spending_stop", recurring_purchase=None, spend_recent_per_month=15.1)
     assert not fires("spending_stop", recurring_purchase=None, spend_recent_per_month=0, purchases_baseline=2)
-    assert not fires("spending_stop", purchases_baseline=None, last_purchase_date="2026-01-01")  # no payment file
+    assert not fires("spending_stop", purchases_baseline=None, last_purchase_date="2026-01-01")  # No payment data.
 
 
 def test_rule_payment_problem():
@@ -121,7 +121,7 @@ def test_reason_uses_the_real_numbers():
     found = flags.find_signals(profile)
     assert list(found) == ["declining_regular", "routine_break", "class_dropoff"]
     reason = " ".join(signal["text"] for signal in found.values())
-    assert reason.startswith("Went from about 3 to 1 visit a week.")  # "1 visit", never "visit(s)"
+    assert reason.startswith("Went from about 3 to 1 visit a week.")  # One visit uses singular wording.
     assert "Usually comes Mon/Wed/Fri 6-8 AM but didn't come on any of those days in the last 3 weeks" in reason
     assert "Stopped attending Spin." in reason
 
@@ -205,7 +205,7 @@ def test_dismissed_member_waits_28_days_unless_high(empty_db):
     run()
     execute("UPDATE flags SET status = 'Dismissed'")
     assert run()["new"] == 0
-    add_declined("DOWN", 2)  # now High
+    add_declined("DOWN", 2)  # A payment problem plus falling visits is High.
     assert run()["new"] == 1
     execute("UPDATE flags SET status = 'Dismissed'")
     execute("DELETE FROM declined_payments")
@@ -272,7 +272,7 @@ def import_folder(folder, by_month=True):
 
 
 def run_clubready():
-    """Returns the run's result, the open flags, {member_id: (severity, signals)}, and who could be flagged."""
+    """Run the sample and return its flags and eligible members."""
     if not (CLUBREADY / "2026-11" / "checkin_export.csv").exists():
         subprocess.run([sys.executable, str(TESTS / "make_clubready.py")], check=True, capture_output=True)
     import_folder(CLUBREADY)
@@ -303,7 +303,7 @@ def read_planted():
 
 
 def score(planted, flagged):
-    """{case type: (planted members flagged with that signal, planted members)}"""
+    """Count planted members caught by each signal."""
     recall = {}
     for case in flags.RULES:
         ids = [row["User ID"] for row in planted if row["case_type"] == case]
@@ -314,14 +314,14 @@ def score(planted, flagged):
 
 
 def test_answer_key(empty_db, tmp_path):
-    """A2 targets: 85%+ recall on the planted cases, 15% or fewer false flags, the list in under 5 s."""
+    """Check sample recall, false flags, and list speed."""
     if not ANSWER_KEY.exists():
         subprocess.run([sys.executable, str(TESTS / "make_clubready.py")], check=True, capture_output=True)
     result, _, flagged, eligible = run_clubready()
     planted = read_planted()
     recall = score(planted, flagged)
 
-    # False flags: unplanted members (normal members and decoys) with a High or Medium flag
+    # Measure high and medium flags on members not planted with a case.
     planted_ids = {row["User ID"] for row in planted if row["case_type"] != "decoy"}
     unplanted = [m for m in eligible if m not in planted_ids]
     false_flags = [m for m in unplanted if m in flagged and flagged[m][0] in ("High", "Medium")]
@@ -329,7 +329,7 @@ def test_answer_key(empty_db, tmp_path):
     false_rate = len(false_flags) / len(unplanted)
 
     timing = time_load_test()
-    # docs/validation_results.md is only rewritten on purpose: WRITE_VALIDATION=1 python -m pytest
+    # Update the checked-in report only when requested.
     folder = Path(__file__).parent.parent / "docs" if os.environ.get("WRITE_VALIDATION") == "1" else tmp_path
     write_validation_results(folder, recall, false_rate, false_flags, any_flags, unplanted, flagged, result, timing)
     assert (folder / "validation_results.md").exists()
@@ -341,7 +341,7 @@ def test_answer_key(empty_db, tmp_path):
 
 
 def time_load_test():
-    """2,000 members in a second database: time one flagging run and loading the At-Risk list."""
+    """Measure report and list time with a large sample."""
     sys.path.insert(0, str(TESTS))
     import tempfile
 

@@ -18,12 +18,12 @@ GEMINI_URL = "https://generativelanguage.googleapis.com/v1beta/models/{model}:ge
 MODELS = ["gemini-3.5-flash-lite", "gemini-3.1-flash-lite", "gemma-4-31b-it"]
 BATCH_SIZE = 25
 GEMMA_BATCH_SIZE = 10
-MAX_REQUESTS_PER_DAY = 50  # Count all models in the activity log.
+MAX_REQUESTS_PER_DAY = 50  # Daily limit across all models.
 SECONDS_BETWEEN_REQUESTS = 5
 TIMEOUT = 45
 MAX_WORDS = 30
-PROMPT_VERSION = "4-no-plan"  # part of the saved hash, so answers from an older prompt are written again
-WINDOWS = {3.0, 8.0}  # "the last 3 weeks" and "the 8 weeks before": in the prompt, so not invented numbers
+PROMPT_VERSION = "4-no-plan"  # A prompt change makes old answers eligible for a rewrite.
+WINDOWS = {3.0, 8.0}  # Allowed time-window numbers in explanations.
 
 PROMPT = f"""You write notes for gym front-desk staff about members who may be drifting away.
 Each line below is one member: id, rule, weekly visits in their normal 8 weeks (before) and in the last 3 weeks
@@ -41,7 +41,7 @@ URL = re.compile(r"https?://|www\.|\.(com|net|org|io)\b", re.IGNORECASE)
 
 
 def get_ai_settings():
-    """(key, the models to try in order), or (None, None). LLM_MODEL in secrets, if set, is tried first."""
+    """Read the Gemini key and optional model from Streamlit secrets."""
     try:
         key = st.secrets["GEMINI_API_KEY"]
         first = st.secrets.get("LLM_MODEL")
@@ -57,7 +57,7 @@ def batch_size(model):
 
 
 def facts_for(flag, profile):
-    """Only the rule and the numbers the sentences need."""
+    """Get the rule and visit statistics for one flag."""
     p = profile or {}
     facts = {"rule": flag["flag_type"]}
     for name, key in [("weekly_avg_before", "baseline_visits_per_week"), ("weekly_avg_now", "recent_visits_per_week"),
@@ -68,7 +68,7 @@ def facts_for(flag, profile):
 
 
 def numbers_line(facts):
-    """'weekly_avg_before=3.2; weekly_avg_now=0.7; days_since_last_visit=9'"""
+    """Format rule facts for the prompt."""
     return "; ".join(f"{name}={value}" for name, value in facts.items() if name != "rule")
 
 
@@ -77,13 +77,13 @@ def member_line(number, facts):
 
 
 def evidence_hash(facts):
-    """Same rule and numbers = same hash, so a member isn't sent again until something changes."""
+    """Make a key so unchanged facts are not sent again."""
     text = PROMPT_VERSION + facts["rule"] + numbers_line(facts)
     return hashlib.sha256(text.encode("utf-8")).hexdigest()[:16]
 
 
 def numbers_in(text):
-    """Every number in a piece of text, rounded to 1 decimal. Words "one" to "twelve" count too."""
+    """Find digits and number words in text."""
     text = re.sub(r"(\d),(\d)", r"\1\2", text)  # Remove thousands separators before parsing.
     found = [float(n) for n in re.findall(r"\d+(?:\.\d+)?", text)]
     found += [WORD_NUMBERS[word] for word in re.findall(r"[a-z]+", text.lower()) if word in WORD_NUMBERS]
@@ -131,7 +131,7 @@ def has_personal_info(text, name):
 
 
 def check(text, facts, name):
-    """C6: None if the 2 sentences are safe to show, otherwise the name of the check that failed."""
+    """Return why an explanation failed its checks, or None."""
     text = plain_times(text if isinstance(text, str) else "")
     sentences = split_sentences(text)
     if len(sentences) != 2 or sentences[-1][-1] not in ".!?":
@@ -150,7 +150,7 @@ def check(text, facts, name):
 
 
 def ask(key, model, facts_list):
-    """One request. Returns (answers {id: text}, usageMetadata, problem). problem is None or short, like "HTTP 429"."""
+    """Send one batch to a model and return its answers."""
     lines = "\n".join(member_line(number, facts) for number, facts in enumerate(facts_list, start=1))
     config = {"maxOutputTokens": 2000, "temperature": 0.2}
     if not model.startswith("gemma"):  # Gemma doesn't support JSON mode.
@@ -192,7 +192,7 @@ def requests_today(conn):
 
 
 def open_flags(conn):
-    """High, then Medium, then Low (biggest revenue at risk first), with their facts."""
+    """Get open flags in severity and revenue order."""
     rows = conn.execute("""
         SELECT f.id, f.member_id, f.flag_type, f.explained_evidence, f.explanation, f.explanation_source,
                decrypt(m.name) AS name  -- only so the checker can reject a sentence that names them

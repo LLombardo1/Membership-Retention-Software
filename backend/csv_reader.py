@@ -1,4 +1,4 @@
-"""Reading an uploaded CSV, the column names the app understands, and working out what kind of data is in it."""
+"""Read uploaded CSV files and recognize their columns."""
 
 import io
 import json
@@ -24,7 +24,6 @@ FIELDS = {
     "purchases": ["member_id", "barcode", "item", "amount", "purchase_date", "payment_status"],
 }
 
-# A file must have these to count as that kind of data
 REQUIRED = {
     "members": ["member_id", "name"],
     "checkins": ["member_id", "checkin_time"],
@@ -32,7 +31,6 @@ REQUIRED = {
     "purchases": ["member_id", "item", "amount", "purchase_date"],
 }
 
-# Other columns that can stand in for a required field
 ALTERNATIVES = {
     "member_id": ["barcode"],
     "name": ["first_name", "last_name"],
@@ -40,7 +38,6 @@ ALTERNATIVES = {
     "class_time": ["class_date"],
 }
 
-# Header names accepted for each field, best match first
 ALIASES = {
     "member_id": ["member_id", "id", "member", "member_number", "member_no", "client_id",
                   "user_id", "clubready_member_id"],
@@ -69,24 +66,24 @@ ALIASES = {
 NOT_IN_FILE = "Not in this file"
 MAX_FILE_MB = 50
 MAX_ROWS = 250_000
-# Class bookings and purchases go first so they claim shared headers like "date" and "price"
+# Resolve shared headers before check-in and member fields.
 DETECT_ORDER = ["class_bookings", "purchases", "checkins", "members"]
 SHARED_FIELDS = ["member_id", "barcode"]
 
 
 def message(level, text, fix=""):
-    """level is "error", "warning" or "info"."""
+    """Make a message for the upload page."""
     return {"level": level, "text": text, "fix": fix}
 
 
 def normalize_header(header):
-    """'  Visit-Date ' -> 'visit_date'"""
+    """Make a column name lowercase with underscores."""
     header = re.sub(r"[\s\-]+", "_", str(header).replace("﻿", "").strip().lower())
     return re.sub(r"_+", "_", re.sub(r"[^a-z0-9_]", "", header)).strip("_")
 
 
 def read_file(file):
-    """Returns (a DataFrame of text or None, a list of messages)."""
+    """Read CSV rows and return any import messages."""
     data = file.read()
     if isinstance(data, bytes):
         if len(data) > MAX_FILE_MB * 1024 * 1024:
@@ -146,7 +143,7 @@ def find_column(columns, field, taken=()):
 
 
 def has_required(record_type, mapping):
-    """A required field can also be covered by all of its ALTERNATIVES."""
+    """Check required columns, including accepted alternatives."""
     for field in REQUIRED[record_type]:
         others = ALTERNATIVES.get(field, [])
         if not mapping.get(field) and not (others and all(mapping.get(o) for o in others)):
@@ -155,7 +152,7 @@ def has_required(record_type, mapping):
 
 
 def detect_types(columns):
-    """{record_type: {field: column}} from the headers."""
+    """Match columns to supported data types."""
     found, taken = {}, set()
     for record_type in DETECT_ORDER:
         mapping = {}
@@ -167,22 +164,22 @@ def detect_types(columns):
             found[record_type] = mapping
             taken.update(column for field, column in mapping.items() if field not in SHARED_FIELDS)
 
-    # A members file's plain "date" column isn't a check-in
+    # A member list's plain "date" column is not a check-in.
     if "members" in found and found.get("checkins", {}).get("checkin_time") == "date":
         del found["checkins"]
-    # An activity file with names (some check-in exports list names) is only a member list if it has member details
+    # Activity files need member details to count as member lists.
     if "members" in found and len(found) > 1 and not {"monthly_price", "join_date", "status"} & set(found["members"]):
         del found["members"]
     return {record_type: found[record_type] for record_type in TYPE_LABELS if record_type in found}
 
 
 def guess_mapping(record_type, df):
-    """Pre-fills the column-matching form."""
+    """Suggest columns for the matching form."""
     return {field: find_column(list(df.columns), field) for field in FIELDS[record_type]}
 
 
 def prepare_file(name, file):
-    """Returns {name, df, signature, types ({record_type: mapping}), how, error, messages}."""
+    """Read a file and identify its data columns."""
     try:
         df, messages = read_file(file)
     except Exception as error:
@@ -195,7 +192,7 @@ def prepare_file(name, file):
         return item
 
     columns = list(df.columns)
-    item["signature"] = ",".join(sorted(columns))  # same headers in any order match
+    item["signature"] = ",".join(sorted(columns))  # Header order does not affect a saved mapping.
     saved = get_saved_mapping(item["signature"])
     if saved:
         item["types"], item["how"] = {saved[0]: saved[1]}, "Used saved mapping"
@@ -225,7 +222,7 @@ def prepare_file(name, file):
 
 
 def get_saved_mapping(signature):
-    """(record_type, mapping) or None."""
+    """Find a saved mapping for these headers."""
     rows = run_query("SELECT record_type, mapping_json FROM column_mappings WHERE header_signature = ? "
                      "ORDER BY id DESC LIMIT 1", (signature,))
     return None if rows.empty else (rows["record_type"][0], json.loads(rows["mapping_json"][0]))

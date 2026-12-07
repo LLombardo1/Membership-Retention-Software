@@ -1,4 +1,4 @@
-"""Plan prices (used when a member has no price of their own) and revenue at risk."""
+"""Save plan prices and calculate revenue at risk."""
 
 import pandas as pd
 
@@ -10,7 +10,7 @@ MONTHS_AT_RISK = 12
 
 
 def get_plan_prices():
-    """Every plan members are on (plus any priced plan), with how many members use it."""
+    """Get plan prices and member counts."""
     return run_query("""
         SELECT plans.plan, p.monthly_price, COUNT(m.member_id) AS members
         FROM (SELECT plan FROM members WHERE plan IS NOT NULL UNION SELECT plan FROM plan_prices) plans
@@ -22,7 +22,7 @@ def get_plan_prices():
 
 
 def set_plan_price(plan, monthly_price, username):
-    """Returns True if the price changed."""
+    """Save a plan price and report whether it changed."""
     old = fetch_one("SELECT monthly_price FROM plan_prices WHERE plan = ?", (plan,))
     if old and old["monthly_price"] == monthly_price:
         return False
@@ -47,7 +47,7 @@ def remove_plan_price(plan, username):
 
 
 def save_plan_prices(edited, username, original=None):
-    """The Gym Setup table. With original, deleted rows are removed. Blank prices are left alone."""
+    """Save edited plan prices and remove deleted plans."""
     changed, removed, problems, seen = 0, 0, [], set()
     for plan, price in zip(edited["plan"], edited["monthly_price"]):
         plan = "" if pd.isna(plan) else str(plan).strip()
@@ -73,7 +73,7 @@ def save_plan_prices(edited, username, original=None):
 
 
 def refresh_revenue_at_risk():
-    """After a price changes, open flags get the new revenue at risk."""
+    """Update open flags after a plan price changes."""
     execute(f"""
         UPDATE flags SET revenue_at_risk = (
             SELECT COALESCE(m.monthly_price, p.monthly_price) * {MONTHS_AT_RISK}
@@ -84,7 +84,7 @@ def refresh_revenue_at_risk():
 
 
 def save_price_table(table, username):
-    """table is a price list already read, or a CSV file with Plan and Monthly Price columns."""
+    """Read and save a plan price table or CSV file."""
     if not isinstance(table, pd.DataFrame):
         table, messages = read_file(table)
         if table is None:
@@ -108,7 +108,7 @@ def save_price_table(table, username):
 
 
 def revenue_at_risk(member_id):
-    """A year of the member's own price or their plan's price, or None if neither is known."""
+    """Calculate one year of dues, or return None if price is unknown."""
     price = fetch_value("""
         SELECT COALESCE(m.monthly_price, p.monthly_price)
         FROM members m LEFT JOIN plan_prices p ON p.plan = m.plan
@@ -118,7 +118,7 @@ def revenue_at_risk(member_id):
 
 
 def unpriced_plans():
-    """Plans members are on where neither the member nor the plan has a price."""
+    """List plans that have no member or plan price."""
     rows = run_query("""
         SELECT DISTINCT m.plan
         FROM members m LEFT JOIN plan_prices p ON p.plan = m.plan

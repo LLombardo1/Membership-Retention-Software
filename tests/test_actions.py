@@ -27,7 +27,7 @@ def last_history(flag_id):
                      "FROM flag_history WHERE flag_id = ? ORDER BY id DESC LIMIT 1", (flag_id,))
 
 
-STEPS = [  # step, note, status after, outcome after
+STEPS = [
     ("Note only", "Left a voicemail", "New", "Open"),
     ("Contacted", "Talked at the desk", "Contacted", "Open"),
     ("Escalate", "Asked for 20% off", "Escalated", "Open"),
@@ -62,7 +62,7 @@ def test_owner_approves_or_declines_escalations(empty_db):
     flag_id = make_flag("M1")
     run(actions.record, flag_id, "staff", "Escalate", "Wants a freeze")
     assert run(actions.record, flag_id, "owner", "Approve", "OK for one month") == "Saved: Member M1 - Approve"
-    assert flag(flag_id) == ("Contacted", "Open")  # back to staff, to tell the member
+    assert flag(flag_id) == ("Contacted", "Open")  # The owner sends the decision back to staff.
     assert last_history(flag_id)["decision"] == "Approved"
 
 
@@ -94,13 +94,13 @@ def test_staff_can_only_change_their_own_follow_ups(empty_db):
     for flag_id in [other, nobody]:
         with pytest.raises(PermissionError, match="isn't assigned to staff"):
             run(actions.record, flag_id, "staff", "Contacted", "Called")
-    run(actions.record, nobody, "owner", "Dismiss", "")  # the owner can act on any flag
+    run(actions.record, nobody, "owner", "Dismiss", "")
 
 
 def test_owner_assigns_one_or_all(empty_db):
     auth.add_staff("sam", "password1")
     a, b = make_flag("A", assigned_to=None), make_flag("B", assigned_to=None)
-    make_flag("C", "Dismissed", assigned_to=None)  # done: never handed out
+    make_flag("C", "Dismissed", assigned_to=None)
     assert run(actions.assign, a, "owner", "sam") == "Assigned Member A to sam"
     assert run(actions.assign, a, "owner", "sam") is None
     assert run(actions.assign_all, "owner", "staff") == 1
@@ -111,7 +111,7 @@ def test_owner_assigns_one_or_all(empty_db):
 def test_assignment_rules(empty_db):
     flag_id = make_flag("A", assigned_to=None)
     with pytest.raises(PermissionError):
-        run(actions.assign, flag_id, "staff", "staff")  # staff can't assign
+        run(actions.assign, flag_id, "staff", "staff")
     for name in ["owner", "nobody"]:
         with pytest.raises(ValueError, match="isn't a staff account"):
             run(actions.assign, flag_id, "owner", name)
@@ -158,11 +158,11 @@ def test_history_notes_and_dashboard_numbers(empty_db):
         notes = actions.get_notes(conn, "A")
         everyone, mine = actions.get_counts(conn), actions.get_counts(conn, "staff")
         recent = actions.get_recent_changes(conn)
-    assert list(history["Note"]) == ["Will come Friday", "Called"]  # newest first
+    assert list(history["Note"]) == ["Will come Friday", "Called"]
     assert [n["note"] for n in notes] == ["Will come Friday", "Called"]
     assert (everyone["open"], everyone["high"], everyone["To do"], everyone["revenue_open"]) == (3, 2, 2, 400)
     assert (mine["open"], mine["To do"], mine["contacted_week"], mine["done_week"]) == (1, 0, 1, 0)
-    assert [(r["name"], r["status"]) for r in recent] == [("Member A", "Contacted")]  # notes aren't changes
+    assert [(r["name"], r["status"]) for r in recent] == [("Member A", "Contacted")]
 
 
 def test_staff_record_a_follow_up_on_the_card(open_page):
@@ -170,7 +170,7 @@ def test_staff_record_a_follow_up_on_the_card(open_page):
     make_flag("B", "Contacted")
     make_flag("C", "Escalated")
     make_flag("D", "Dismissed")
-    make_flag("E", assigned_to=None)  # not theirs: not shown
+    make_flag("E", assigned_to=None)
     app = open_page("pages/follow_ups.py", "staff", "Staff")
     assert [button.label for button in app.button if "(" in button.label] == [
         "To do (1)", "Contacted (1)", "Escalated (1)", "Done (1)"]

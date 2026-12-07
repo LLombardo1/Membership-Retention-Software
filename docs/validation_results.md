@@ -1,37 +1,29 @@
-# Flagging validation results
+# Validation results
 
-Written by `tests/test_flagging.py::test_answer_key` on 2026-12-06 01:00.
-Data: `tests/test_files/01_clubready` (350 members, Aug 25 - Nov 30 2026), uploaded month by month,
-compared with the answer key `tests/answer_key/planted_cases.csv`.
+I ran `tests/test_flagging.py::test_answer_key` on 2026-12-06.
 
-**Note:** the data and the answer key are both synthetic and made by the same generator
-(`tests/make_clubready.py`). So these numbers show the rules work as designed on the cases they were
-built for, not how accurate they would be on a real gym's members. The app never reads the answer key.
+The input was the synthetic ClubReady-style data in `tests/test_files/01_clubready/`. It has 350 members and covers August 25 to November 30, 2026. The answer key is `tests/answer_key/planted_cases.csv`.
 
-## Recall per planted case type (target: at least 85%)
+The generator created the sample data and answer key. These results check the rules against those generated cases. They do not measure results on real gym data. The app does not load the answer key.
 
-| Case type | Planted | Flagged with that signal | Recall |
-|-----------|---------|--------------------------|--------|
-| gone_silent | 4 | 4 | 100% |
-| declining_regular | 45 | 45 | 100% |
-| new_no_routine | 20 | 20 | 100% |
-| routine_break | 4 | 4 | 100% |
-| payment_problem | 4 | 4 | 100% |
-| class_dropoff | 4 | 4 | 100% |
-| spending_stop | 4 | 4 | 100% |
+## Planted cases
 
-## False flags (target: at most 15%)
+Each planted case was flagged with its matching signal:
 
-Members checked: 206 active members on a renewing plan that weren't planted (ordinary members plus the 20 decoys).
+- `declining_regular`: 45 of 45.
+- `new_no_routine`: 20 of 20.
+- `gone_silent`: 4 of 4.
+- `routine_break`: 4 of 4.
+- `class_dropoff`: 4 of 4.
+- `spending_stop`: 4 of 4.
+- `payment_problem`: 4 of 4.
 
-- Given a High or Medium flag: **0.5%** (1 member)
-- Flagged for any reason, Low included: 8.3% (17 members). Signals among them: payment_problem 8, routine_break 2, spending_stop 8.
-  Most are real but small things in the generated data: random declined cards (3% of payments)
-  and occasional shoppers who stopped buying.
+## Other members
 
-Open flags after the run: 29 high, 44 medium, 29 low.
+I checked 206 active members on a renewing plan that were not planted cases. One received a High or Medium flag (0.5%). Seventeen received any flag, including Low (8.3%). These flags included generated declined payments and occasional shoppers who stopped buying.
 
-## Speed (target: the list loads in under 5 seconds)
+The sample run produced 102 open flags: 29 High, 44 Medium, and 29 Low.
 
-- Loading the At-Risk list (570 open flags, 2,000 members): **0.005 seconds**
-- Building profiles and flagging 2,000 members (84,984 check-ins): 0.63 seconds (570 flags)
+## Speed
+
+In the separate load test, the At-Risk Members list took 0.005 seconds to load for 2,000 members and 570 open flags. Building profiles and flags for 2,000 members with 84,984 check-ins took 0.63 seconds.

@@ -15,7 +15,7 @@ TEST_USERS = [("staff", auth.hash_password("staff123"), "Staff"),
 
 @pytest.fixture
 def empty_db(tmp_path, monkeypatch):
-    """A new database with demo accounts and short test-only usernames."""
+    """Create a temporary database and test accounts."""
     path = tmp_path / "test.db"
     monkeypatch.setenv("RETENTION_DB", str(path))
     database.create_tables()
@@ -28,7 +28,7 @@ def empty_db(tmp_path, monkeypatch):
 
 @pytest.fixture
 def open_page(empty_db):
-    """open_page("pages/dashboard.py", "owner", "Owner", member="M1") runs a page as that user."""
+    """Run a page with optional user and member data."""
     def load(path, username=None, role=None, member=None, timeout=30):
         app = AppTest.from_file(os.path.join(ROOT, path), default_timeout=timeout)
         if username:
@@ -41,9 +41,9 @@ def open_page(empty_db):
 
 @pytest.fixture(autouse=True)
 def never_call_gemini(monkeypatch):
-    """Blocks the real Gemini API and the real keys. Returns the list of sleeps between requests."""
+    """Block Gemini requests and record request delays."""
     def blocked(*args, **kwargs):
-        pytest.fail("A test tried to send a real request to Gemini")  # can't be caught by "except Exception"
+        pytest.fail("A test tried to send a real request to Gemini")
     monkeypatch.setattr(explain.requests, "post", blocked)
     monkeypatch.setattr(st, "secrets", {"DB_KEY": TEST_DB_KEY})
     sleeps = []

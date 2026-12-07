@@ -1,10 +1,10 @@
-"""Everything the pages read from the database, plus the activity log."""
+"""Read app data and write activity log entries."""
 
 from backend.database import execute, fetch_one, fetch_value, run_query
 
 
 def log_action(username, action, details="", conn=None):
-    """With conn, the log row is saved in the same transaction as the change."""
+    """Write an activity log entry."""
     sql, params = "INSERT INTO audit_log (username, action, details) VALUES (?, ?, ?)", (username, action, details)
     if conn is None:
         execute(sql, params)
@@ -34,7 +34,7 @@ def count_members():
 
 
 def get_all_members(assigned_to=None):
-    """assigned_to: only members with a follow-up assigned to this staff member."""
+    """Get all members or only members assigned to one staff member."""
     return run_query("""
         SELECT m.member_id, decrypt(m.name) AS name, m.plan, COALESCE(m.monthly_price, p.monthly_price) AS monthly_price,
                m.join_date, m.status,
@@ -49,7 +49,7 @@ def get_all_members(assigned_to=None):
 
 
 def get_member(member_id):
-    """With their plan's price, last visit and latest flag, or None."""
+    """Get a member with their latest visit and flag."""
     member = fetch_one("""
         SELECT m.member_id, decrypt(m.name) AS name, decrypt(m.barcode) AS barcode, m.join_date, m.plan,
                m.monthly_price, m.status, p.monthly_price AS plan_price

@@ -1,4 +1,4 @@
-"""Passwords, logging in, and encrypting member data (names, barcodes, notes) with the DB_KEY secret."""
+"""Manage logins and encrypt member details with DB_KEY."""
 
 import hashlib
 import hmac
@@ -24,7 +24,7 @@ def hash_password(password):
 
 def check_password(password, password_hash):
     password = password.encode("utf-8")
-    if len(password) > 72:  # bcrypt can't check anything longer
+    if len(password) > 72:  # bcrypt only checks up to 72 bytes.
         return False
     return bcrypt.checkpw(password, password_hash.encode("utf-8"))
 
@@ -61,7 +61,7 @@ def list_staff():
 
 
 def add_staff(username, password):
-    """Returns an error message, or None if it worked."""
+    """Add a staff account or return an error."""
     username = (username or "").strip().lower()
     if not re.fullmatch(r"[a-z0-9_.]{3,30}", username):
         return "Usernames are 3-30 letters, numbers, dots or underscores."
@@ -82,7 +82,7 @@ def check_login(username, password):
 
 
 def get_db_key():
-    """None if it's missing or not a valid Fernet key."""
+    """Return a valid DB_KEY or None."""
     try:
         key = st.secrets["DB_KEY"]
         Fernet(key)
@@ -110,13 +110,13 @@ def decrypt(token):
     try:
         return Fernet(need_key()).decrypt(token.encode("utf-8")).decode("utf-8")
     except InvalidToken:
-        if str(token).startswith("gAAAAA"):  # encrypted, but with a different key
+        if str(token).startswith("gAAAAA"):  # This token was encrypted with another key.
             raise RuntimeError("DB_KEY doesn't match this database")
-        return token  # saved before encryption was added: it's still plain text
+        return token  # Keep reading names saved before encryption was added.
 
 
 def hash_id(text):
-    """HMAC-SHA256 of a barcode, so imports can still match it without storing it in the clear."""
+    """Hash a barcode so imports can match it without storing it as text."""
     if text is None:
         return None
     return hmac.new(need_key().encode("utf-8"), str(text).encode("utf-8"), hashlib.sha256).hexdigest()

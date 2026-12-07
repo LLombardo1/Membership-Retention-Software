@@ -7,7 +7,6 @@ from backend.queries import log_action
 SEVERITIES = ["High", "Medium", "Low"]
 OUTCOMES = ["Re-engaged", "Canceled"]
 
-# Shared by the UI and backend checks.
 STEPS = {"Contacted": "Contacted", "Note only": None, "Escalate": "Escalated", "Dismiss": "Dismissed",
          "Re-engaged": None, "Canceled": None}
 DECISIONS = {"Approve": "Approved", "Decline": "Declined"}
@@ -48,7 +47,7 @@ def role_of(conn, username):
 
 
 def record(conn, flag_id, username, step, note=""):
-    """Save one follow-up step with its note. Returns the message for the page."""
+    """Save a follow-up action and its note."""
     flag = get_flag(conn, flag_id)
     if flag is None:
         raise ValueError(f"Flag {flag_id} doesn't exist.")
@@ -62,7 +61,7 @@ def record(conn, flag_id, username, step, note=""):
         raise ValueError("Please write a note.")
 
     old = flag["status"]
-    new = "Contacted" if step in DECISIONS else (STEPS.get(step) or old)  # Return decisions to staff for follow-up.
+    new = "Contacted" if step in DECISIONS else (STEPS.get(step) or old)  # Staff tell the member after the owner decides.
     outcome = step if step in OUTCOMES else None
     conn.execute("UPDATE flags SET status = ?, outcome = ?, updated_at = datetime('now', 'localtime') WHERE id = ?",
                  (new, outcome or "Open", flag_id))
@@ -75,7 +74,7 @@ def record(conn, flag_id, username, step, note=""):
 
 
 def assign(conn, flag_id, username, staff):
-    """staff None takes the follow-up back."""
+    """Assign a follow-up or take it back."""
     if role_of(conn, username) != "Owner":
         refuse(conn, username, f"only the owner can assign follow-ups (flag {flag_id})")
     flag = get_flag(conn, flag_id)
@@ -90,7 +89,7 @@ def assign(conn, flag_id, username, staff):
         return None
     conn.execute("UPDATE flags SET assigned_to = ?, updated_at = datetime('now', 'localtime') WHERE id = ?",
                  (staff, flag_id))
-    # Empty assignment marker means the owner took it back.
+    # Empty text marks an assignment the owner took back.
     conn.execute("INSERT INTO flag_history (flag_id, username, old_status, new_status, assigned_to) "
                  "VALUES (?, ?, ?, ?, ?)", (flag_id, username, flag["status"], flag["status"], staff or ""))
     log_action(username, "assigned follow-up", f"flag {flag_id} -> {staff or 'nobody'}", conn)
@@ -99,7 +98,7 @@ def assign(conn, flag_id, username, staff):
 
 
 def assign_all(conn, username, staff):
-    """Every open, unassigned follow-up. Returns how many."""
+    """Assign every open follow-up with no assignee."""
     ids = [row[0] for row in conn.execute(f"SELECT f.id FROM flags f WHERE {OPEN} AND f.assigned_to IS NULL")]
     for flag_id in ids:
         assign(conn, flag_id, username, staff)
@@ -138,7 +137,7 @@ def get_flag(conn, flag_id):
 
 
 def get_counts(conn, staff=None):
-    """Numbers for the Dashboard (FR-09). staff: only the follow-ups assigned to them."""
+    """Count open work for the Dashboard."""
     mine = " AND f.assigned_to = ?" if staff else ""
     params = (staff,) if staff else ()
 
@@ -163,7 +162,7 @@ def get_counts(conn, staff=None):
 
 
 def get_recent_changes(conn, limit=10, staff=None):
-    """Status changes only, not assignments or notes."""
+    """Get recent status changes for the activity panel."""
     mine = " AND f.assigned_to = ?" if staff else ""
     rows = conn.execute(f"""
         SELECT decrypt(m.name) AS name, f.member_id, COALESCE(h.outcome, h.new_status) AS status, h.username, h.changed_at
@@ -187,7 +186,7 @@ def get_notes(conn, member_id, limit=3):
 
 
 def can_open_member(conn, username, role, member_id):
-    """Staff can only open members with a follow-up assigned to them."""
+    """Check whether this user can open a member."""
     if role == "Owner":
         return True
     return conn.execute("SELECT 1 FROM flags WHERE member_id = ? AND assigned_to = ?",

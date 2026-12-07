@@ -6,7 +6,7 @@ from page_helpers import money, open_member
 
 
 def show_card(item, key="", compact=False, open_button=True):
-    """compact: just the name line and an Open button (for the Dashboard)."""
+    """Show one member's follow-up card."""
     role = st.session_state["role"]
     k = f"{key}{item['flag_id']}"
     with st.container(border=True):

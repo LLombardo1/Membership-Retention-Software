@@ -16,7 +16,7 @@ plans_tab, staff_tab, gym_tab, mappings_tab, log_tab = st.tabs(
 with plans_tab:
     st.caption("Revenue at risk = monthly price x 12. Use 0 for plans that don't renew, like class packs.")
     plans = prices.get_plan_prices()
-    # A new key after each save, so the table starts fresh from the database
+    # Reset the editor after prices are saved.
     version = st.session_state.get("plan_table_version", 0)
     edited = st.data_editor(
         plans,

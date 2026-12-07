@@ -19,7 +19,7 @@ def add_checkin(member_id, days_ago, time="07:00"):
 
 
 def add_weeks(member_id, counts, weekdays=(0, 2, 4), time="07:00"):
-    """counts: visits in each of the last 11 weeks, oldest first. Visits go on `weekdays` first (0 = Monday)."""
+    """Add weekly check-ins for a test member."""
     for i, visits in enumerate(counts):
         weeks_ago = len(counts) - 1 - i
         days = [7 * weeks_ago + d for d in range(7)]
@@ -45,14 +45,14 @@ def add_declined(member_id, days_ago, item="Basic Monthly", amount=29):
 
 
 def add_anchor(weeks=14):
-    """A canceled member whose check-ins set "today" to AS_OF and give the gym `weeks` of history."""
+    """Add an inactive member spanning the test date range."""
     add_member("ANCHOR", status="inactive")
     add_checkin("ANCHOR", 0, "12:00")
     add_checkin("ANCHOR", weeks * 7 - 1, "12:00")
 
 
 def build():
-    """Build every profile. Returns an open connection (close it when done)."""
+    """Build profiles and return the database connection."""
     conn = get_connection()
     patterns.build_profiles(conn)
     return conn

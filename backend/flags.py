@@ -8,12 +8,12 @@ from backend.database import get_connection
 
 
 def num(value):
-    """3.5 -> '3.5', 3.0 -> '3'"""
+    """Format a number without extra zeros."""
     return f"{value:.1f}".rstrip("0").rstrip(".")
 
 
 def visits(n):
-    """1 -> '1 visit', 0.7 -> '0.7 visits'"""
+    """Format a visit count with the right singular or plural."""
     return f"{num(n)} visit" + ("" if n == 1 else "s")
 
 
@@ -22,7 +22,7 @@ def regular(p):
 
 
 def rule_gone_silent(p):
-    """Baseline at least 1 visit/week and no visit for 14 days (21 days if the baseline is under 2/week)."""
+    """Flag regular members after 14 days away, or 21 days if they visit under twice a week."""
     days = p["days_since_last_visit"]
     if regular(p) and days is not None and days >= (14 if p["baseline_visits_per_week"] >= 2 else 21):
         return (f"Hasn't visited in {days} days (usually about {visits(p['baseline_visits_per_week'])} a week).",
@@ -30,14 +30,14 @@ def rule_gone_silent(p):
 
 
 def rule_declining_regular(p):
-    """Baseline at least 1 visit/week, last 3 weeks at or below 50% of it, and at least 1 visit/week fewer."""
+    """Flag regular members after a drop of at least 50% and one visit per week."""
     before, now = p["baseline_visits_per_week"], p["recent_visits_per_week"]
     if regular(p) and now <= 0.5 * before and before - now >= 1:
         return f"Went from about {num(before)} to {visits(now)} a week.", {"baseline": before, "recent": now}
 
 
 def rule_new_no_routine(p):
-    """Joined 14 days to 6 weeks ago, with fewer than 2 visits in their first 14 days."""
+    """Flag members 14 to 42 days in with fewer than two visits in their first 14 days."""
     tenure = p["tenure_days"]
     known = p["join_date_source"] in ("members file", "first check-in")
     if known and tenure is not None and 14 <= tenure <= 42 and p["visits_first_14_days"] < 2:
@@ -47,7 +47,7 @@ def rule_new_no_routine(p):
 
 
 def rule_steady_slide(p):
-    """Weekly visits fell 3 weeks in a row and last week was at or below 70% of the baseline (if rule 1 didn't fire)."""
+    """Flag three weekly drops when the last week is at most 70% of baseline."""
     last = p["weekly_counts"][-4:]
     if (p["baseline_visits_per_week"] and not rule_declining_regular(p) and last[0] > last[1] > last[2] > last[3]
             and last[3] <= 0.7 * p["baseline_visits_per_week"]):
@@ -55,7 +55,7 @@ def rule_steady_slide(p):
 
 
 def rule_routine_break(p):
-    """Flag a break in the member's usual visit days or times."""
+    """Flag missed usual days or most recent visits three hours off schedule."""
     if not regular(p) or (p["time_consistency"] or 0) < 0.6:
         return None
     when = " ".join(x for x in [(p["usual_days"] or "").replace(", ", "/"), p["usual_time_window"]] if x)
@@ -72,7 +72,7 @@ def rule_routine_break(p):
 
 
 def rule_payment_problem(p):
-    """At least 1 declined payment in the last 30 days."""
+    """Flag a declined payment in the last 30 days."""
     if (p["declined_payments_30d"] or 0) >= 1:
         n = p["declined_payments_30d"]
         return (f"{n} declined payment{'' if n == 1 else 's'} in the last 30 days.",
@@ -80,7 +80,7 @@ def rule_payment_problem(p):
 
 
 def rule_class_dropoff(p):
-    """Has a regular class (attended 3+ times in the baseline) and skipped it for 3 weeks, or 2+ no-shows/late cancels."""
+    """Flag a missed regular class or two recent no-shows or late cancels."""
     if p["classes_attended_baseline"] is None:
         return None
     stopped = p["regular_class"] is not None and p["attended_regular_class_recent"] == 0
@@ -98,7 +98,7 @@ def rule_class_dropoff(p):
 
 
 def rule_spending_stop(p):
-    """Flag a drop in non-membership spending."""
+    """Flag a repeat purchase missing for 28 days or spend down 50% after three purchases."""
     if p["purchases_baseline"] is None:
         return None
     last = patterns.to_date(p["last_purchase_date"])
@@ -112,17 +112,16 @@ def rule_spending_stop(p):
         return f"Spending fell from about ${before:,.0f} to ${now:,.0f} a month.", numbers
 
 
-# Keep the main signal consistent when several rules match.
+# Use the first matching rule as the main signal.
 RULES = {"gone_silent": rule_gone_silent, "declining_regular": rule_declining_regular,
          "new_no_routine": rule_new_no_routine, "steady_slide": rule_steady_slide,
          "routine_break": rule_routine_break, "payment_problem": rule_payment_problem,
          "class_dropoff": rule_class_dropoff, "spending_stop": rule_spending_stop}
-VISIT_RULES = ["declining_regular", "gone_silent", "steady_slide", "routine_break"]  # Need a full history.
+VISIT_RULES = ["declining_regular", "gone_silent", "steady_slide", "routine_break"]  # Need 11 check-in weeks.
 MINOR_RULES = ["steady_slide", "routine_break", "class_dropoff", "spending_stop", "payment_problem"]
 LABELS = {name: name.replace("_", " ").capitalize() for name in RULES}
 SEVERITY_RANK = {"High": 3, "Medium": 2, "Low": 1}
 
-# Why a check-in helps for each main signal.
 WHY = {
     "gone_silent": "They used to come in every week, so a friendly call now could bring them back.",
     "declining_regular": "They were a steady regular, so a quick hello could catch a problem early.",
@@ -147,7 +146,7 @@ def template_step(flag_type):
 
 
 def find_signals(profile, visit_rules=True):
-    """{rule name: {"text": sentence, ...numbers}}"""
+    """Return matching rules and their evidence."""
     found = {}
     for name, rule in RULES.items():
         result = rule(profile) if visit_rules or name not in VISIT_RULES else None
@@ -167,7 +166,7 @@ def combine_severity(signals):
 
 
 def update_outcomes(conn, username, still_flagged=()):
-    """Close flags for canceled members or those who return to their baseline."""
+    """Close flags for canceled or returned members."""
     done = {"Re-engaged": 0, "Canceled": 0}
     for flag in conn.execute("SELECT id, member_id, status FROM flags "
                              "WHERE status != 'Dismissed' AND outcome = 'Open'").fetchall():
@@ -254,7 +253,7 @@ def run_flagging(conn, username):
 
 
 def run_all(username, use_ai=True, progress=None):
-    """Build profiles, flag members and write explanations when requested."""
+    """Build profiles, flag members, and write explanations."""
     key, _ = explain.get_ai_settings()
     ai_on = use_ai and bool(key)
     queries.log_action(username, f"Report run (AI {'on' if ai_on else 'off'}) by {username}",

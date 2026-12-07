@@ -1,140 +1,120 @@
 # Member Retention Advisor
 
-Helps gym owners spot members likely to cancel and track staff follow-up.
-
-[Demo](DEMO.md) · [Architecture](docs/architecture.md)
+I built this app to help gym owners spot members likely to cancel and track staff follow-up.
 
 ## Links
 - Live app: https://mrp-prototype.streamlit.app/
-- Repo: https://github.com/LLombardo1/Membership-Retention-Software
+- GitHub: https://github.com/LLombardo1/Membership-Retention-Software
+- Demo: [DEMO.md](DEMO.md)
+
+## Problem
+Gyms often learn a member is leaving only when the member cancels. I built this app to show changes in visits sooner and help staff record follow-up.
 
 ## Architecture
-- `pages/` contains the Streamlit screens.
-- `backend/` handles imports, member profiles, flags, access, and follow-ups.
-- SQLite stores app data in `retention.db`; member names, barcodes, and notes are encrypted.
-- Gemini can write flag explanations. Saved explanations are reused; template sentences are the fallback.
+I use Streamlit pages for the owner and staff screens. Python modules in `backend/` import data, build profiles, and apply eight flag rules. SQLite stores app data; member names, barcodes, and notes are encrypted. Gemini can write explanations from a rule and visit statistics. The app uses saved or template text when AI is unavailable.
+
+![Application architecture](docs/architecture.png)
+
+This image shows the app's data flow.
+
+![Follow-up states](docs/state.png)
+
+This image shows follow-up statuses. **Assigned** is an owner view, not a status.
 
 ## Prerequisites
-- macOS or Windows, Python 3.11 or newer, and `pip`.
-- On Mac, check with `python3 --version` and `python3 -m pip --version`.
-- On Windows, check with `py --version` and `py -m pip --version`. Install Python from [python.org](https://www.python.org/downloads/) if needed.
+Python 3.12 and `pip`.
 
-## Set up on Mac
-```bash
-git clone https://github.com/LLombardo1/Membership-Retention-Software.git
-cd Membership-Retention-Software
-python3 -m venv venv
-source venv/bin/activate
-python -m pip install -r requirements.txt
-```
-
-## Set up on Windows
-Open PowerShell and run:
-
-```bash
-git clone https://github.com/LLombardo1/Membership-Retention-Software.git
-cd Membership-Retention-Software
-py -3.11 -m venv venv
-.\venv\Scripts\Activate.ps1
-python -m pip install -r requirements.txt
-```
-
-If PowerShell blocks activation, allow scripts for this terminal with `Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass`, then activate again.
-
-## Configuration
-Create the settings file while in the project folder.
-
+## Setup
 On Mac:
 
 ```bash
-cp .streamlit/secrets.toml.example .streamlit/secrets.toml
+git clone https://github.com/LLombardo1/Membership-Retention-Software.git
+cd Membership-Retention-Software
+python3.12 -m venv venv
+source venv/bin/activate
+python -m pip install -r requirements.txt
 ```
 
 On Windows PowerShell:
 
 ```powershell
-Copy-Item .streamlit/secrets.toml.example .streamlit/secrets.toml
+git clone https://github.com/LLombardo1/Membership-Retention-Software.git
+cd Membership-Retention-Software
+py -3.12 -m venv venv
+.\venv\Scripts\Activate.ps1
+python -m pip install -r requirements.txt
 ```
 
-Open `.streamlit/secrets.toml` and set `DB_KEY` to a generated key. Leave `GEMINI_API_KEY` blank to run without AI.
-
-Generate a `DB_KEY` in Terminal or PowerShell:
+## Configuration
+Copy `.streamlit/secrets.toml.example` to `.streamlit/secrets.toml`. Set `DB_KEY` to a generated Fernet key. `GEMINI_API_KEY` and `LLM_MODEL` are optional. Without a Gemini key, the app uses template sentences. Do not commit `secrets.toml`.
 
 ```bash
 python -c 'from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())'
 ```
 
-`GEMINI_API_KEY` and `LLM_MODEL` are optional. Add your Gemini API key to `.streamlit/secrets.toml` to enable AI explanations; otherwise the app uses template explanations.
+## Run
+Activate `venv`, then run:
 
-For Streamlit Community Cloud, add the same settings under **App settings > Secrets**.
-
-## Run on Mac
 ```bash
 streamlit run app.py
 ```
 
-Open the local address Streamlit prints, usually `http://localhost:8501`.
+Demo accounts:
 
-## Run on Windows
-In PowerShell, start from the folder containing `Membership-Retention-Software`, then run:
+| Role | Username | Password |
+|---|---|---|
+| Owner | Owner(Demo) | 123 |
+| Staff | Staff(Demo) | 123 |
 
-```powershell
-cd Membership-Retention-Software
-.\venv\Scripts\Activate.ps1
-streamlit run app.py
-```
-
-Open the local address Streamlit prints, usually `http://localhost:8501`.
-
-Demo logins:
-- Owner: `Owner(Demo)` / `123`
-- Staff: `Staff(Demo)` / `123`
-
-## Use on iPhone or iPad
-The app runs on the Mac and opens in a browser on iOS; it is not installed as a native iPhone or iPad app. The easiest option is to open the **Live app** link above in Safari.
-
-To view your Mac's local copy, connect the Mac and iPhone or iPad to the same Wi-Fi network. Stop the local server with Control-C, then start it so other devices can reach it:
+## Test
+Run the test suite with:
 
 ```bash
-streamlit run app.py --server.address 0.0.0.0
+python -m pytest -q
 ```
 
-In another Mac Terminal window, get the Mac's Wi-Fi address:
-
-```bash
-ipconfig getifaddr en0
-```
-
-On the iPhone or iPad, open Safari and go to `http://MAC-IP:8501`, replacing `MAC-IP` with the address printed by the command. This local address works only while the Mac server is running and both devices are on the same network.
-
-## Tests
-```bash
-python -m pytest
-```
-
-Run this command from the project folder with the virtual environment activated. On Windows, use PowerShell and run `.\venv\Scripts\Activate.ps1` first.
-
-Sample flagging validation results are in [docs/validation_results.md](docs/validation_results.md).
+The tests cover CSV imports, eight flag rules, AI checks and fallbacks, roles, follow-ups, and page flows. I keep ClubReady sample validation results in [docs/validation_results.md](docs/validation_results.md).
 
 ## Sample data
-ClubReady files are in `tests/test_files/01_clubready/`. In the app, log in as the owner, open **Upload CSVs**, click **ClubReady (Main build)**, then click **Run report** and **Run**. The button loads the plan prices and monthly files for you.
+`tests/test_files/` contains synthetic CSV data. The ClubReady-style sample is in `tests/test_files/01_clubready/`. It is only for testing. Do not upload real member data to the public demo.
 
-## Known limitations
-- Each deployment is set up for one gym.
-- Streamlit Community Cloud's local database can reset when the app restarts. Load the sample again from **Upload CSVs**.
-- Gemini has a free daily request limit. Template explanations are used when the limit is reached.
-- Member records are added through CSV imports; sample data is provided for demos.
+## How to evaluate
+1. Click **Log in as Owner (Demo)**.
+2. Open **Upload CSVs** and click **ClubReady (Main build)**.
+3. Click **Run report**, then **Run**.
+4. Check **Dashboard** and open **At-Risk Members**. The sample produces 102 flags: 29 High, 44 Medium, and 29 Low.
+5. Upload an empty CSV to see the import error. See [DEMO.md](DEMO.md) for the full walkthrough.
+
+## Project structure
+```text
+app.py                 Streamlit entry point
+pages/                 Login, dashboard, members, uploads, follow-ups, settings
+backend/               Imports, database, profiles, flags, explanations, actions
+tests/                 Tests, helpers, synthetic CSVs, answer key
+docs/                  Diagrams and validation results
+```
 
 ## How AI was used
 ### What AI helped with
-TODO
+I used Claude to plan and review. I used Claude Code to write code from my prompts.
 
 ### What I reviewed or changed
-TODO
+I reviewed, tested, and committed the project code. I changed two follow-up steps after trying them:
+- I changed assignment from saving on selection to requiring **Save assignment**.
+- I changed navigation so saving an action opens the member's next status view.
 
 ### How it was checked
-TODO
+I ran `python -m pytest -q`; all 180 tests passed. I checked the ClubReady sample against the answer key.
 
-## License and contributing
-- License: [LICENSE](LICENSE)
-- Contributing: [CONTRIBUTING.md](CONTRIBUTING.md)
+## Known limitations
+- Streamlit Community Cloud stores SQLite locally. The database can reset on restart. There is no hosted database.
+- The bundled data is synthetic. The importer is tailored to ClubReady-style files, though it also reads other formats.
+- Each deployment is set up for one gym.
+- Gemini has a free daily limit of 50 requests. It receives rule names and visit statistics, not names or member IDs.
+- The public demo uses shared Owner and Staff accounts. Do not upload real member data.
+
+## Contributing
+See [CONTRIBUTING.md](CONTRIBUTING.md).
+
+## License
+This project uses the [MIT License](LICENSE).

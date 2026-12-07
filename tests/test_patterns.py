@@ -21,8 +21,8 @@ def test_baseline_and_recent_visits(empty_db):
 def test_usual_days_time_window_and_consistency(empty_db):
     add_anchor()
     add_member("M1")
-    add_weeks("M1", STEADY, weekdays=(0, 2, 4), time="07:10")  # Mon, Wed, Fri mornings
-    add_checkin("M1", 30, "13:00")  # one lunchtime visit in the baseline
+    add_weeks("M1", STEADY, weekdays=(0, 2, 4), time="07:10")
+    add_checkin("M1", 30, "13:00")
     p = profile("M1")
     assert p["usual_days"] == "Mon, Wed, Fri"
     assert p["usual_hour"] == round(7 + 10 / 60, 2)
@@ -65,7 +65,7 @@ def test_gaps_and_days_since_last_visit(empty_db):
     p = profile("M1")
     assert p["days_since_last_visit"] == 5
     assert p["current_gap_days"] == p["days_since_last_visit"]
-    assert p["longest_gap_days"] == 20  # 60 -> 40 days ago
+    assert p["longest_gap_days"] == 20
 
 
 def test_classes_favorite_regular_and_attendance(empty_db):
@@ -77,7 +77,7 @@ def test_classes_favorite_regular_and_attendance(empty_db):
     add_class("M1", "Yoga", 60)
     add_class("M1", "Spin", 3, "No Show")
     add_class("M1", "Spin", 10, "Late Cancel")
-    add_class("M1", "Spin", 17, "Cancelled")  # cancelled in time: not a miss
+    add_class("M1", "Spin", 17, "Cancelled")
     p = profile("M1")
     assert p["favorite_class"] == "Spin"
     assert p["regular_class"] == "Spin"
@@ -93,7 +93,7 @@ def test_purchases_skip_dues_and_find_a_recurring_item(empty_db):
     add_weeks("M1", STEADY)
     for days_ago in [25, 32, 39, 46]:
         add_purchase("M1", "Protein Shake", 7, days_ago)
-    add_purchase("M1", "Basic Monthly", 29, 30)  # membership dues are not a purchase
+    add_purchase("M1", "Basic Monthly", 29, 30)
     add_purchase("M1", "Personal Training - Single Session", 70, 5)
     p = profile("M1")
     assert p["recurring_purchase"] == "Protein Shake"

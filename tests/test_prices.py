@@ -35,7 +35,7 @@ def test_saving_prices_is_logged(empty_db):
     table = prices.get_plan_prices()
     table["monthly_price"] = [29.0]
     assert prices.save_plan_prices(table, "owner")["changed"] == 1
-    assert prices.save_plan_prices(table, "owner")["changed"] == 0  # nothing changed the second time
+    assert prices.save_plan_prices(table, "owner")["changed"] == 0
     assert fetch_value("SELECT COUNT(*) FROM audit_log WHERE action = 'changed plan price'") == 1
 
 
@@ -57,10 +57,10 @@ def test_settings_table_adds_changes_and_removes_plans(empty_db):
     add_member("M1", "Basic Monthly")
     prices.set_plan_price("Old Promo", 10, "owner")
     original = prices.get_plan_prices()
-    edited = original[original["plan"] != "Old Promo"].copy()  # the owner deleted Old Promo's row
+    edited = original[original["plan"] != "Old Promo"].copy()
     edited.loc[edited["plan"] == "Basic Monthly", "monthly_price"] = 29
-    edited.loc[len(edited)] = {"plan": "  Premium  ", "monthly_price": 59, "members": None}  # a new plan
-    edited.loc[len(edited)] = {"plan": "premium", "monthly_price": 99, "members": None}  # same name twice
+    edited.loc[len(edited)] = {"plan": "  Premium  ", "monthly_price": 59, "members": None}
+    edited.loc[len(edited)] = {"plan": "premium", "monthly_price": 99, "members": None}
     result = prices.save_plan_prices(edited, "owner", original)
     assert (result["changed"], result["removed"]) == (2, 1)
     assert any("twice" in problem for problem in result["problems"])
@@ -75,6 +75,6 @@ def test_price_change_updates_open_flags(empty_db):
     execute("INSERT INTO flags (member_id, flag_type, severity, status) VALUES ('M1', 'gone_silent', 'High', 'Dismissed')")
     prices.set_plan_price("Basic Monthly", 30, "owner")
     assert fetch_value("SELECT revenue_at_risk FROM flags WHERE status = 'New'") == 360
-    assert fetch_value("SELECT revenue_at_risk FROM flags WHERE status = 'Dismissed'") is None  # closed: left alone
+    assert fetch_value("SELECT revenue_at_risk FROM flags WHERE status = 'Dismissed'") is None
     prices.remove_plan_price("Basic Monthly", "owner")
-    assert fetch_value("SELECT revenue_at_risk FROM flags WHERE status = 'New'") is None  # unknown again
+    assert fetch_value("SELECT revenue_at_risk FROM flags WHERE status = 'New'") is None

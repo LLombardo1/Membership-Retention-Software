@@ -63,7 +63,7 @@ if right.button("All members", width="stretch"):
     st.rerun()
 show_message()
 
-# Without a join date in the members file, the first check-in is the earliest date we know
+# Use the first check-in when the members file has no join date.
 joined = "First seen" if profile and profile["join_date_source"] == "first check-in" else "Joined"
 join_date = (profile["join_date"] if profile else None) or member["join_date"]
 plan = member["plan"] or "No plan"

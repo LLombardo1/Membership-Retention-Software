@@ -20,13 +20,12 @@ def get_db_path():
 
 
 def get_connection():
-    """Waits up to 30 s for another writer instead of failing with "database is locked"."""
+    """Wait up to 30 seconds for another database writer."""
     conn = sqlite3.connect(get_db_path(), timeout=30, check_same_thread=False)
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA journal_mode=WAL")
     conn.execute("PRAGMA busy_timeout=30000")
     conn.execute("PRAGMA foreign_keys = ON")
-    # Register encryption helpers for SQL queries.
     conn.create_function("encrypt", 1, auth.encrypt)
     conn.create_function("decrypt", 1, auth.decrypt)
     conn.create_function("hash_id", 1, auth.hash_id)

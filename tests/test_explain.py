@@ -27,7 +27,7 @@ def set_key(model=None):
 
 
 def fake_gemini(monkeypatch, reply):
-    """reply(model, ids) returns the answer text, an HTTP error code, or a whole body (dict)."""
+    """Fake Gemini replies and record each request."""
     calls = []
 
     def post(url, json=None, headers=None, timeout=None):
@@ -51,7 +51,7 @@ def answer(text=GOOD):
 
 
 def make_flag(member_id="M1", name="Ana Ruiz", severity="High", recent=0.7):
-    """Visits went from 3 a week to `recent`, last visit 9 days ago."""
+    """Add a flag with a known visit history."""
     execute("INSERT INTO members (member_id, barcode, name, plan, monthly_price) VALUES (?, ?, ?, 'Basic', 29)",
             (member_id, f"BC-{member_id}", name))
     execute("INSERT INTO member_profiles (member_id, baseline_visits_per_week, recent_visits_per_week, "
@@ -176,7 +176,7 @@ def test_high_first_in_batches_five_seconds_apart(empty_db, monkeypatch, never_c
     explain.explain_open_flags("owner")
     assert [len(call["lines"]) for call in calls] == [25, 25, 10]
     assert never_call_gemini == [5, 5]
-    assert {flag(i)["severity"] for i in range(41, 61)} == {"High"}  # in the first request
+    assert {flag(i)["severity"] for i in range(41, 61)} == {"High"}
 
 
 def test_same_numbers_are_not_sent_twice(empty_db, monkeypatch):
@@ -358,7 +358,7 @@ def test_no_database_lock_while_gemini_answers(empty_db, monkeypatch):
     writes = []
 
     def slow_gemini(model, ids):
-        other = sqlite3.connect(get_db_path(), timeout=0)  # fails at once if anything holds a lock
+        other = sqlite3.connect(get_db_path(), timeout=0)  # Fail immediately if a connection holds the lock.
         other.execute("INSERT INTO audit_log (username, action) VALUES ('staff', 'clicked something')")
         other.commit()
         other.close()
