@@ -82,8 +82,17 @@ The tests cover CSV imports, eight flag rules, AI checks and fallbacks, roles, f
 1. Click **Log in as Owner (Demo)**.
 2. Open **Upload CSVs** and click **ClubReady (Main build)**.
 3. Click **Run report**, then **Run**.
-4. Check **Dashboard** and open **At-Risk Members**. The sample produces 102 flags: 29 High, 44 Medium, and 29 Low.
-5. Upload an empty CSV to see the import error. See [DEMO.md](DEMO.md) for the full walkthrough.
+4. The sample produces 102 flags: 29 High, 44 Medium, and 29 Low.
+
+	![Report results](docs/screenshots/06-report-done.png)
+
+5. Open **At-Risk Members** and click **Open** on a member.
+
+	![At-Risk Members](docs/screenshots/07-at-risk-members.png)
+
+	![Member AI explanation](docs/screenshots/10-member-ai-explanation.png)
+
+See [DEMO.md](DEMO.md) for the full walkthrough.
 
 ## Project structure
 ```text
@@ -96,7 +105,7 @@ docs/                  Diagrams and validation results
 
 ## How AI was used
 ### What AI helped with
-I used Claude to plan and review. I used Claude Code to write code from my prompts.
+I used AI as an assistant while I led the work. I used it to help draw the architecture and state diagrams, to build the sample test files filled with gym data and planted at-risk members, to organize and run the tests, and to help write and fix code from my prompts. I decided what to build, reviewed every change, ran the app and the tests after each one, and committed the code myself. I rejected or changed some AI suggestions, such as the first Flask version and storing member emails and phone numbers. The app also uses Gemini to write the two-sentence explanation for each flag, but the flagging itself is done by fixed rules in Python.
 
 ### What I reviewed or changed
 I reviewed, tested, and committed the project code. I changed two follow-up steps after trying them:
